@@ -27,19 +27,23 @@ export interface CustomizerResult {
 /** The creator's tabs. Each shows one part's styles, plus a row of colours where it has them. */
 const TABS: readonly { part: Part; title: string }[] = [
   { part: "body", title: "Body" },
-  { part: "ears", title: "Ears" },
+  { part: "kind", title: "Magic" },
+  { part: "animal", title: "Animal" },
+  { part: "brows", title: "Brows" },
   { part: "eyes", title: "Eyes" },
   { part: "hair", title: "Hair" },
   { part: "hat", title: "Hat" },
+  { part: "glasses", title: "Glasses" },
   { part: "top", title: "Tops" },
   { part: "bottom", title: "Bottoms" },
   { part: "shoes", title: "Shoes" },
-  { part: "glasses", title: "Glasses" },
 ];
 
 /** The slice of the character (in drawing units, top to bottom) a chip zooms in on; null = a portrait. */
 const FOCUS: Partial<Record<Part, [number, number, number]>> = {
   body: [-14, 134, 0.46],
+  kind: [-14, 134, 0.46],
+  animal: [-14, 134, 0.46],
   top: [50, 112, 0.92],
   bottom: [90, 130, 1.15],
   shoes: [112, 132, 1.7],
@@ -56,7 +60,7 @@ export class Customizer {
   part: Part = "body";
 
   private tab(i: number, ox: number, oy: number): Rect {
-    return { x: ox + 270 + (i % 5) * 92, y: oy + Math.floor(i / 5) * 38, w: 86, h: 32 };
+    return { x: ox + 270 + (i % 6) * 77, y: oy + Math.floor(i / 6) * 38, w: 72, h: 32 };
   }
 
   private chip(j: number, ox: number, oy: number): Rect {
@@ -173,7 +177,7 @@ export class Customizer {
       const active = tab.part === this.part;
       const hover = inside(r, mx, my);
       fillRRect(g, r.x, r.y, r.w, r.h, 18, active ? WOOD : hover ? rgb(226, 206, 178) : rgb(240, 226, 204));
-      centered(g, tab.title, r.x + r.w / 2, r.y + 21, font(13), active ? WHITE : INK);
+      centered(g, tab.title, r.x + r.w / 2, r.y + 21, fit(g, tab.title, font(13), r.w - 8), active ? WHITE : INK);
     });
 
     // styles, each shown on the barista
@@ -232,6 +236,9 @@ export class Customizer {
       : owned ? "click to wear" : p.coins >= info.option.cost ? `$${info.option.cost} · click to buy` : `$${info.option.cost} · keep saving!`;
     let line = `${info.option.label}  ·  ${status}`;
     if (this.part === "bottom" && !hovered && isDress(p.barista.top)) line = "Hidden under your dress. Pick one to swap the dress for a tee.";
+    if ((this.part === "bottom" || this.part === "shoes") && p.barista.kind === "mermaid") {
+      line = this.part === "bottom" ? "Mermaids have a tail! It takes the bottom colour." : "Mermaids don't need shoes. Swim on!";
+    }
     text(g, line, ox + 270, oy + 316, fit(g, line, font(14), 450), owned ? INK : SOFT_INK);
     const coins = `You have $${p.coins} to spend on outfits. Your apron goes on top at work.`;
     text(g, coins, ox + 270, oy + 337, fit(g, coins, font(12, false), 450), SOFT_INK);

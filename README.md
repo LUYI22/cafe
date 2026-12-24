@@ -18,7 +18,7 @@ npm run serve      # optional: serves the game at http://localhost:8000
 
 ## How to play
 
-When you start a new café, you first **make your barista**. Pick a boy or girl body, ears, fur, eyes, hair, a hat and glasses, then dress them in a top, bottoms and shoes. Your barista sits in the corner of the top bar during each shift, hops when you nail an order, and sweats when you get one wrong.
+When you start a new café, you first **make your barista**. Pick a boy or girl body, a skin tone, eyebrows, eyes, hair, a hat and glasses, then dress them in a top, bottoms and shoes. You can also make them a fairy or a mermaid, or give them animal ears and a tail. Your barista sits in the corner of the top bar during each shift, hops when you nail an order, and sweats when you get one wrong.
 
 
 1. **Take an order.** Guests either walk up to the counter or sit at one of the four seats by the window. Each one shows their order (a drink, a dessert, or both) in a speech bubble. The guest you're serving is marked **MAKING**, and their recipe appears on the order ticket at the left. Click another guest to switch.
@@ -117,9 +117,13 @@ The Decorate tab shows a live preview of your café. Hover over an option to see
 
 Open **My barista** from the top-right corner of the title screen, or the **Barista** tab at the end of a day. The big preview shows your barista head to toe. Each option is shown on your barista, and hovering over one tries it on.
 
-The tabs are **Body**, **Ears**, **Eyes**, **Hair**, **Hat**, **Tops**, **Bottoms**, **Shoes** and **Glasses**. Under Body, Hair, Tops, Bottoms and Shoes there is a row of colours as well.
+The tabs are **Body**, **Magic**, **Animal**, **Brows**, **Eyes**, **Hair**, **Hat**, **Glasses**, **Tops**, **Bottoms** and **Shoes**. Under Body (skin tone), Hair, Tops, Bottoms and Shoes there is a row of colours as well.
 
-- **Body:** boy or girl. Every piece of clothing is open to both.
+- **Body:** boy or girl, and one of eight skin tones. Every piece of clothing is open to both.
+- **Magic:** human, **fairy** (pointed ears, fluttering see-through wings and sparkles) or **mermaid** (a shimmering tail in your bottom colour instead of legs and shoes).
+- **Animal:** none, or cat, bunny, fox, bear, puppy or mouse ears with a matching tail, in your hair colour. They work with fairies and mermaids too.
+- **Brows:** soft, straight, arched, bold or dots. They frown when you're grumpy and lift when you're delighted.
+- **Hair:** short, spiky, swoop, curls, bangs, bob, bun, ponytail, pigtails or long.
 - **Tops:** T-shirt, stripy tee, collared shirt, sweater, hoodie, turtleneck and cardigan.
 - **Dresses** (also under Tops): sundress, pinafore dress and party dress. A dress has its own skirt, so picking a bottom swaps the dress for a T-shirt.
 - **Bottoms:** trousers, shorts, skirt, pleated skirt, long skirt and overalls.
@@ -141,7 +145,7 @@ At the café your apron goes on over your clothes. Most looks are free. Some cos
 | Flower crown | $60 |
 | Golden crown | $150 |
 
-**Surprise me!** puts together a random outfit from what you own. Guests use the same parts and clothes, so every one looks a little different.
+**Surprise me!** puts together a random outfit from what you own. Guests use the same parts and clothes, so every one looks a little different, and now and then a fairy or a mermaid drops in.
 
 ## Home
 
@@ -178,7 +182,7 @@ The game's source lives in `web/src`:
 | `game.ts` | The game itself: screens (title, barista creator, shift, end of day; the home lives in `home.ts`), orders, serving, the shop and all the screen drawing |
 | `data.ts` | Game data: stations, recipes, upgrades and decorations |
 | `drink.ts` | The cup or plate being built, layer by layer, and how liquids blend |
-| `character.ts` | The character parts (body, ears, fur, eyes, hair, hats, glasses, tops, dresses, bottoms, shoes) and how to draw a character or a round portrait |
+| `character.ts` | The character parts (body, skin, magic kind, animal ears and tails, brows, eyes, hair, hats, glasses, tops, dresses, bottoms, shoes) and how to draw a character or a round portrait |
 | `customizer.ts` | The barista creator screen and wardrobe purchases |
 | `audio.ts` | Sound effects and the background music, made with the Web Audio API |
 | `home.ts` | The home screen: rooms, decorating, the house map, choosing a style, the pet's day and adopting a pet |

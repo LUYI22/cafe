@@ -8,7 +8,7 @@ import {
 // ============================================================================================
 
 export type Part =
-  | "body" | "ears" | "fur" | "eyes" | "hair" | "hairColor" | "hat" | "glasses"
+  | "body" | "kind" | "animal" | "brows" | "skin" | "eyes" | "hair" | "hairColor" | "hat" | "glasses"
   | "top" | "topColor" | "bottom" | "bottomColor" | "shoes" | "shoeColor";
 
 export interface PartOption {
@@ -21,8 +21,10 @@ export interface PartOption {
 
 export const PARTS: readonly { id: Part; title: string }[] = [
   { id: "body", title: "Body" },
-  { id: "fur", title: "Fur" },
-  { id: "ears", title: "Ears" },
+  { id: "kind", title: "Magic" },
+  { id: "animal", title: "Animal" },
+  { id: "skin", title: "Skin" },
+  { id: "brows", title: "Brows" },
   { id: "eyes", title: "Eyes" },
   { id: "hair", title: "Hair" },
   { id: "hairColor", title: "Hair colour" },
@@ -54,17 +56,22 @@ export const DRESSES: readonly string[] = ["sundress", "pinafore", "party"];
 
 export const OPTIONS: Record<Part, readonly PartOption[]> = {
   body: [opt("boy", "Boy"), opt("girl", "Girl")],
-  ears: [opt("bear", "Bear"), opt("cat", "Cat"), opt("bunny", "Bunny"), opt("pup", "Pup"), opt("mouse", "Mouse")],
-  fur: [
-    opt("honey", "Honey", 0, rgb(214, 170, 122)), opt("cocoa", "Cocoa", 0, rgb(150, 108, 80)),
-    opt("cream", "Cream", 0, rgb(240, 214, 182)), opt("ginger", "Ginger", 0, rgb(226, 146, 88)),
-    opt("grey", "Grey", 0, rgb(172, 164, 160)), opt("snow", "Snow", 0, rgb(248, 244, 238)),
-    opt("caramel", "Caramel", 0, rgb(196, 140, 96)), opt("charcoal", "Charcoal", 0, rgb(108, 98, 94)),
+  kind: [opt("human", "Human"), opt("fairy", "Fairy"), opt("mermaid", "Mermaid")],
+  animal: [
+    opt("none", "None"), opt("cat", "Cat"), opt("bunny", "Bunny"), opt("fox", "Fox"), opt("bear", "Bear"),
+    opt("pup", "Puppy"), opt("mouse", "Mouse"),
+  ],
+  brows: [opt("soft", "Soft"), opt("straight", "Straight"), opt("arched", "Arched"), opt("bold", "Bold"), opt("dots", "Dots")],
+  skin: [
+    opt("porcelain", "Porcelain", 0, rgb(255, 230, 216)), opt("fair", "Fair", 0, rgb(250, 216, 192)),
+    opt("peach", "Peach", 0, rgb(242, 198, 166)), opt("warm", "Warm", 0, rgb(228, 176, 136)),
+    opt("tan", "Tan", 0, rgb(206, 150, 108)), opt("golden", "Golden", 0, rgb(186, 128, 86)),
+    opt("brown", "Brown", 0, rgb(146, 98, 66)), opt("deep", "Deep", 0, rgb(102, 66, 46)),
   ],
   eyes: [opt("sparkly", "Sparkly"), opt("round", "Round"), opt("lashes", "Lashes"), opt("happy", "Happy"), opt("sleepy", "Sleepy")],
   hair: [
-    opt("none", "None"), opt("tuft", "Tuft"), opt("bangs", "Bangs"), opt("swoop", "Swoop"),
-    opt("curls", "Curls"), opt("bun", "Bun"), opt("long", "Long"),
+    opt("short", "Short"), opt("spiky", "Spiky"), opt("swoop", "Swoop"), opt("curls", "Curls"), opt("bangs", "Bangs"),
+    opt("bob", "Bob"), opt("bun", "Bun"), opt("ponytail", "Ponytail"), opt("pigtails", "Pigtails"), opt("long", "Long"),
   ],
   hairColor: [
     opt("chestnut", "Chestnut", 0, rgb(122, 78, 52)), opt("black", "Black", 0, rgb(52, 44, 44)),
@@ -97,7 +104,7 @@ export const OPTIONS: Record<Part, readonly PartOption[]> = {
 
 /** Which colour goes with a style part, so the creator can show them side by side. */
 export const COLOR_OF: Partial<Record<Part, Part>> = {
-  body: "fur", hair: "hairColor", top: "topColor", bottom: "bottomColor", shoes: "shoeColor",
+  body: "skin", hair: "hairColor", top: "topColor", bottom: "bottomColor", shoes: "shoeColor",
 };
 
 /** One option id per part. This is what gets saved. */
@@ -106,8 +113,10 @@ export type Choice = Record<Part, string>;
 /** A Choice with colours looked up, ready to draw. */
 export interface Look {
   readonly body: string;
-  readonly ears: string;
-  readonly fur: Color;
+  readonly kind: string;
+  readonly animal: string;
+  readonly brows: string;
+  readonly skin: Color;
   readonly eyes: string;
   readonly hair: string;
   readonly hairColor: Color;
@@ -122,7 +131,7 @@ export interface Look {
 }
 
 export const DEFAULT_BARISTA: Choice = {
-  body: "boy", ears: "bear", fur: "honey", eyes: "sparkly", hair: "bangs", hairColor: "chestnut", hat: "cap", glasses: "none",
+  body: "boy", kind: "human", animal: "none", brows: "soft", skin: "peach", eyes: "sparkly", hair: "short", hairColor: "chestnut", hat: "cap", glasses: "none",
   top: "tee", topColor: "mint", bottom: "trousers", bottomColor: "denim", shoes: "sneakers", shoeColor: "white",
 };
 
@@ -138,7 +147,7 @@ export function resolve(choice: Partial<Choice>): Look {
   const id = (part: Part) => (option(part, choice[part] ?? "") ?? option(part, DEFAULT_BARISTA[part]) ?? OPTIONS[part][0]).id;
   const color = (part: Part) => option(part, id(part))!.color!;
   return {
-    body: id("body"), ears: id("ears"), fur: color("fur"), eyes: id("eyes"), hair: id("hair"),
+    body: id("body"), kind: id("kind"), animal: id("animal"), brows: id("brows"), skin: color("skin"), eyes: id("eyes"), hair: id("hair"),
     hairColor: color("hairColor"), hat: id("hat"), glasses: id("glasses"),
     top: id("top"), topColor: color("topColor"), bottom: id("bottom"), bottomColor: color("bottomColor"),
     shoes: id("shoes"), shoeColor: color("shoeColor"),
@@ -149,7 +158,7 @@ function pickFrom<T>(items: readonly T[]): T {
   return items[Math.floor(Math.random() * items.length)];
 }
 
-/** A random guest: any ears, fur and hair; clothes to suit; a hat or glasses now and then. */
+/** A random guest: any skin tone and hair; clothes to suit; a hat or glasses now and then. */
 export function randomGuest(): Look {
   const ids = (part: Part) => OPTIONS[part].map((o) => o.id);
   const girl = Math.random() < 0.5;
@@ -162,10 +171,12 @@ export function randomGuest(): Look {
     : pickFrom(["trousers", "trousers", "shorts", "overalls"]);
   return resolve({
     body: girl ? "girl" : "boy",
-    ears: pickFrom(ids("ears")),
-    fur: pickFrom(ids("fur")),
+    kind: Math.random() < 0.12 ? "fairy" : Math.random() < 0.1 ? "mermaid" : "human",
+    animal: Math.random() < 0.3 ? pickFrom(ids("animal").slice(1)) : "none",
+    brows: pickFrom(ids("brows")),
+    skin: pickFrom(ids("skin")),
     eyes: pickFrom(girl ? ["sparkly", "lashes", "lashes", "round", "sleepy"] : ["sparkly", "sparkly", "round", "sleepy", "happy"]),
-    hair: pickFrom(girl ? ["bangs", "bun", "long", "long", "curls", "swoop"] : ["none", "tuft", "bangs", "swoop", "curls"]),
+    hair: pickFrom(girl ? ["bangs", "bob", "bun", "ponytail", "pigtails", "long", "long", "curls"] : ["short", "short", "spiky", "swoop", "curls", "bangs"]),
     hairColor: pickFrom(ids("hairColor")),
     hat: Math.random() < 0.3 ? pickFrom(["beret", "beanie", "bandana", "bow", "flowers", "cap"]) : "none",
     glasses: Math.random() < 0.16 ? pickFrom(["round", "square", "heart", "star"]) : "none",
@@ -176,7 +187,7 @@ export function randomGuest(): Look {
 }
 
 // ============================================================================================
-// Drawing. Coordinates are for scale 1: the top of a bear's ears is near y=0, the head is centred
+// Drawing. Coordinates are for scale 1: the top of the head is near y=14, the head is centred
 // on (0, 42) and the body ends at y=106, the same anchor the rest of the game positions against.
 // ============================================================================================
 
@@ -194,7 +205,6 @@ export interface DrawOptions {
 }
 
 const INK = rgb(58, 44, 40);
-const NOSE = rgb(112, 70, 62);
 const HEAD_Y = 42;
 
 function circle(g: G, cx: number, cy: number, r: number): void {
@@ -212,16 +222,21 @@ export function drawCharacter(g: G, cx: number, top: number, scale: number, look
   g.lineCap = "round";
   g.lineJoin = "round";
 
-  backEars(g, look);
   // long hair falls behind the shoulders, so it goes down before the body
-  if (look.hair === "long") longHairBack(g, look.hairColor);
-  legs(g, look, o.walk);
+  if (look.kind === "fairy") wings(g, look, time);
+  tail(g, look, time);
+  hairBack(g, look);
+  if (look.kind === "mermaid") mermaidTail(g, look, o.walk, time);
+  else legs(g, look, o.walk);
   body(g, look, o.apron ?? false);
+  if (look.kind === "fairy") elfEars(g, look.skin);
+  else if (look.animal === "none") ears(g, look.skin);
   head(g, look);
   const blink = Math.floor(time * 10 + (o.seed ?? 0)) % 37 === 0;
   face(g, look, mood, blink);
   hairFront(g, look);
-  if (look.ears === "pup") pupEars(g, look.fur);
+  animalEars(g, look);
+  if (look.kind === "fairy") sparkles(g, time);
   glasses(g, look.glasses);
   hat(g, look.hat);
   g.restore();
@@ -246,73 +261,256 @@ export function drawPortrait(g: G, cx: number, cy: number, r: number, look: Look
   }
 }
 
-function innerEar(fur: Color): Color {
-  return mix(fur, rgb(246, 168, 172), 0.55);
+function outline(skin: Color): Color {
+  return alpha(mix(skin, BLACK, 0.38), 0.55);
 }
 
-function outline(fur: Color): Color {
-  return alpha(mix(fur, BLACK, 0.38), 0.55);
-}
-
-function backEars(g: G, look: Look): void {
-  const fur = look.fur;
-  const inner = innerEar(fur);
-  setStroke(g, outline(fur), 1.2);
+/** Two small ears at the sides of the head. */
+function ears(g: G, skin: Color): void {
   for (const s of [-1, 1]) {
-    switch (look.ears) {
+    fillEllipse(g, s * 29.5 - 5, 41, 10, 13, skin);
+    setStroke(g, outline(skin), 1.1);
+    ellipsePath(g, s * 29.5 - 5, 41, 10, 13);
+    g.stroke();
+    fillEllipse(g, s * 29.5 - 2.4, 44, 4.8, 7, mix(skin, rgb(220, 120, 110), 0.25));
+  }
+}
+
+/** Pointed fairy ears. */
+function elfEars(g: G, skin: Color): void {
+  for (const s of [-1, 1]) {
+    g.beginPath();
+    g.moveTo(s * 27, 40);
+    g.quadraticCurveTo(s * 40, 30, s * 43, 28);
+    g.quadraticCurveTo(s * 38, 44, s * 27, 52);
+    g.closePath();
+    setFill(g, skin);
+    g.fill();
+    setStroke(g, outline(skin), 1.1);
+    g.stroke();
+    g.beginPath();
+    g.moveTo(s * 29, 42);
+    g.quadraticCurveTo(s * 37, 35, s * 39, 33);
+    g.quadraticCurveTo(s * 35, 44, s * 29, 49);
+    g.closePath();
+    setFill(g, mix(skin, rgb(220, 120, 110), 0.22));
+    g.fill();
+  }
+}
+
+/** See-through fairy wings that flutter. */
+function wings(g: G, look: Look, time: number): void {
+  const flap = 1 + Math.sin(time * 9) * 0.06;
+  const tint = mix(look.topColor, rgb(190, 230, 255), 0.55);
+  for (const s of [-1, 1]) {
+    g.save();
+    g.translate(s * 10, 74);
+    g.scale(s * flap, 1);
+    for (const [rx, ry, rot, oy] of [[30, 19, -0.55, -10], [21, 13, 0.5, 14]]) {
+      g.save();
+      g.translate(26, oy);
+      g.rotate(rot);
+      ellipsePath(g, -rx, -ry, rx * 2, ry * 2);
+      const grad = g.createRadialGradient(-rx * 0.6, 0, 2, 0, 0, rx);
+      grad.addColorStop(0, css(alpha(WHITE, 0.85)));
+      grad.addColorStop(1, css(alpha(tint, 0.7)));
+      g.fillStyle = grad;
+      g.fill();
+      setStroke(g, alpha(mix(tint, BLACK, 0.25), 0.7), 1.2);
+      g.stroke();
+      setStroke(g, alpha(mix(tint, BLACK, 0.2), 0.4), 0.9);
+      line(g, -rx * 0.8, 0, rx * 0.7, 0);
+      g.restore();
+    }
+    g.restore();
+  }
+}
+
+function sparkles(g: G, time: number): void {
+  setFill(g, rgb(255, 236, 150));
+  const spots = [[-42, 28], [44, 42], [-46, 70], [40, 86]];
+  for (let i = 0; i < spots.length; i++) {
+    const x = spots[i][0] + Math.sin(time * 1.3 + i) * 3;
+    const y = spots[i][1] + Math.cos(time * 1.1 + i * 2) * 4;
+    const r = 0.8 + (Math.sin(time * 5 + i * 1.9) + 1) * 1.1;
+    g.beginPath();
+    g.moveTo(x, y - r * 2);
+    g.lineTo(x + r * 0.6, y - r * 0.6);
+    g.lineTo(x + r * 2, y);
+    g.lineTo(x + r * 0.6, y + r * 0.6);
+    g.lineTo(x, y + r * 2);
+    g.lineTo(x - r * 0.6, y + r * 0.6);
+    g.lineTo(x - r * 2, y);
+    g.lineTo(x - r * 0.6, y - r * 0.6);
+    g.closePath();
+    g.fill();
+  }
+}
+
+/** A shimmering fish tail in the bottom colour, in place of legs. */
+function mermaidTail(g: G, look: Look, walk: number | undefined, time: number): void {
+  const c = look.bottomColor;
+  const sway = walk === undefined ? Math.sin(time * 2) * 1.5 : Math.sin(walk) * 5;
+  g.save();
+  g.translate(0, 0);
+  g.beginPath();
+  g.moveTo(-22, 96);
+  g.bezierCurveTo(-24, 108, -12 + sway, 118, -5 + sway, 122);
+  g.lineTo(5 + sway, 122);
+  g.bezierCurveTo(12 + sway, 118, 24, 108, 22, 96);
+  g.closePath();
+  const grad = g.createLinearGradient(0, 96, 0, 124);
+  grad.addColorStop(0, css(mix(c, WHITE, 0.12)));
+  grad.addColorStop(1, css(mix(c, BLACK, 0.12)));
+  g.fillStyle = grad;
+  g.fill();
+  setStroke(g, alpha(mix(c, BLACK, 0.35), 0.7), 1.1);
+  g.stroke();
+  // scales
+  g.save();
+  g.clip();
+  setStroke(g, alpha(mix(c, WHITE, 0.5), 0.7), 1);
+  for (let row = 0; row < 4; row++) {
+    for (let k = -3; k <= 3; k++) {
+      const x = k * 7 + (row % 2) * 3.5 + sway * (row / 4);
+      g.beginPath();
+      g.arc(x, 104 + row * 5.5, 3.5, 0.15 * Math.PI, 0.85 * Math.PI);
+      g.stroke();
+    }
+  }
+  g.restore();
+  // the fin
+  const fin = mix(c, WHITE, 0.25);
+  for (const s of [-1, 1]) {
+    g.beginPath();
+    g.moveTo(sway, 120);
+    g.quadraticCurveTo(s * 10 + sway, 120, s * 20 + sway, 131);
+    g.quadraticCurveTo(s * 9 + sway, 127, sway, 127);
+    g.closePath();
+    setFill(g, fin);
+    g.fill();
+    setStroke(g, alpha(mix(c, BLACK, 0.3), 0.6), 1);
+    g.stroke();
+  }
+  g.restore();
+}
+
+function earColor(look: Look): Color {
+  return look.hairColor;
+}
+
+/** Animal ears on top of the hair, in the hair colour. */
+function animalEars(g: G, look: Look): void {
+  if (look.animal === "none") return;
+  const c = earColor(look);
+  const inner = mix(c, rgb(246, 168, 172), 0.55);
+  setStroke(g, alpha(mix(c, BLACK, 0.4), 0.6), 1.2);
+  for (const s of [-1, 1]) {
+    switch (look.animal) {
+      case "cat":
+      case "fox": {
+        const big = look.animal === "fox" ? 1.2 : 1;
+        polyPath(g, [[s * 28, 30], [s * 24 * big, 30 - 26 * big], [s * 9, 19]], true);
+        setFill(g, c);
+        g.fill();
+        g.stroke();
+        polyPath(g, [[s * 24, 27], [s * 22.5 * big, 30 - 20 * big], [s * 14, 20]], true);
+        setFill(g, look.animal === "fox" ? rgb(255, 246, 236) : inner);
+        g.fill();
+        break;
+      }
+      case "bunny":
+        g.save();
+        g.translate(s * 11, 12);
+        g.rotate(s * 0.18);
+        fillEllipse(g, -7.5, -30, 15, 40, c);
+        ellipsePath(g, -7.5, -30, 15, 40);
+        g.stroke();
+        fillEllipse(g, -3.8, -25, 7.6, 30, inner);
+        g.restore();
+        break;
       case "bear":
-        setFill(g, fur);
-        circle(g, s * 20, 21, 11);
+        setFill(g, c);
+        circle(g, s * 21, 18, 9);
         g.fill();
         g.stroke();
         setFill(g, inner);
-        circle(g, s * 20, 22, 6);
+        circle(g, s * 21, 19, 5);
         g.fill();
         break;
       case "mouse":
-        setFill(g, fur);
-        circle(g, s * 25, 22, 14);
+        setFill(g, c);
+        circle(g, s * 25, 17, 12);
         g.fill();
         g.stroke();
         setFill(g, inner);
-        circle(g, s * 25, 23, 9);
+        circle(g, s * 25, 18, 7.5);
         g.fill();
         break;
-      case "cat":
-        polyPath(g, [[s * 29, 34], [s * 22, 2], [s * 6, 22]], true);
-        setFill(g, fur);
-        g.fill();
-        g.stroke();
-        polyPath(g, [[s * 24.5, 28], [s * 21, 9], [s * 12, 22]], true);
-        setFill(g, inner);
-        g.fill();
-        break;
-      case "bunny":
+      case "pup":
         g.save();
-        g.translate(s * 12, 10);
-        g.rotate(s * 0.16);
-        fillEllipse(g, -8.5, -24, 17, 46, fur);
-        ellipsePath(g, -8.5, -24, 17, 46);
+        g.translate(s * 27, 24);
+        g.rotate(s * 0.25);
+        fillEllipse(g, -7, -4, 14, 30, mix(c, BLACK, 0.1));
+        ellipsePath(g, -7, -4, 14, 30);
         g.stroke();
-        fillEllipse(g, -4.2, -18, 8.4, 34, inner);
         g.restore();
         break;
     }
   }
 }
 
-function pupEars(g: G, fur: Color): void {
-  const ear = mix(fur, BLACK, 0.2);
-  for (const s of [-1, 1]) {
-    g.save();
-    g.translate(s * 31, 28);
-    g.rotate(s * 0.2);
-    fillEllipse(g, -8, -4, 16, 34, ear);
-    setStroke(g, outline(fur), 1.2);
-    ellipsePath(g, -8, -4, 16, 34);
-    g.stroke();
-    g.restore();
+/** A tail to match the animal ears, poking out behind. */
+function tail(g: G, look: Look, time: number): void {
+  if (look.animal === "none") return;
+  const c = earColor(look);
+  const wag = Math.sin(time * (look.animal === "pup" ? 8 : 2.5)) * (look.animal === "pup" ? 0.25 : 0.1);
+  g.save();
+  g.translate(18, 96);
+  g.rotate(wag);
+  setStroke(g, alpha(mix(c, BLACK, 0.4), 0.6), 1.2);
+  switch (look.animal) {
+    case "cat":
+    case "mouse": {
+      setStroke(g, look.animal === "mouse" ? mix(look.skin, rgb(240, 160, 170), 0.5) : c, look.animal === "mouse" ? 3 : 6);
+      g.beginPath();
+      g.moveTo(0, 0);
+      g.bezierCurveTo(18, 4, 26, -12, 20, -26);
+      g.bezierCurveTo(17, -33, 24, -38, 28, -34);
+      g.stroke();
+      break;
+    }
+    case "fox":
+      g.beginPath();
+      g.moveTo(0, 2);
+      g.bezierCurveTo(16, 10, 36, -2, 34, -26);
+      g.bezierCurveTo(26, -20, 12, -14, 0, -6);
+      g.closePath();
+      setFill(g, c);
+      g.fill();
+      g.stroke();
+      g.beginPath();
+      g.moveTo(34, -26);
+      g.bezierCurveTo(33, -16, 30, -12, 26, -10);
+      g.bezierCurveTo(26, -16, 29, -22, 34, -26);
+      setFill(g, rgb(255, 246, 236));
+      g.fill();
+      break;
+    case "bunny":
+      fillEllipse(g, 2, -6, 13, 13, rgb(255, 250, 244));
+      break;
+    case "bear":
+      fillEllipse(g, 2, -6, 11, 11, c);
+      break;
+    case "pup":
+      setStroke(g, c, 6);
+      g.beginPath();
+      g.moveTo(0, 0);
+      g.quadraticCurveTo(14, -4, 18, -20);
+      g.stroke();
+      break;
   }
+  g.restore();
 }
 
 /** Short legs with shoes, under the body. The bottom of the shoes is at y = 130. */
@@ -332,9 +530,9 @@ function legs(g: G, look: Look, walk: number | undefined): void {
     const w = look.body === "girl" ? 12 : 13;
     g.beginPath();
     g.roundRect(x - w / 2, LEG_TOP, w, ANKLE + 2 - LEG_TOP - lift, 6);
-    setFill(g, mix(look.fur, BLACK, 0.06));
+    setFill(g, mix(look.skin, BLACK, 0.06));
     g.fill();
-    setStroke(g, alpha(mix(look.fur, BLACK, 0.4), 0.6), 1.3, false);
+    setStroke(g, alpha(mix(look.skin, BLACK, 0.4), 0.6), 1.3, false);
     g.stroke();
     if (pants) {
       g.beginPath();
@@ -373,7 +571,7 @@ function shoe(g: G, look: Look, x: number, s: number, lift: number): void {
       fillEllipse(g, x + s * 2 - 10, y + 3, 20, 3.4, dark);
       break;
     case "sandals":
-      fillEllipse(g, x + s * 2 - 9, y - 4, 18, 9, mix(look.fur, BLACK, 0.06));
+      fillEllipse(g, x + s * 2 - 9, y - 4, 18, 9, mix(look.skin, BLACK, 0.06));
       fillEllipse(g, x + s * 2 - 10, y + 2.5, 20, 3.6, dark);
       setStroke(g, c, 2.4);
       line(g, x + s * 2 - 7, y - 1, x + s * 2 + 7, y - 1);
@@ -475,7 +673,7 @@ function body(g: G, look: Look, apron: boolean): void {
     g.save();
     g.translate(s * 23, 81);
     g.rotate(s * -0.28);
-    fillEllipse(g, -7, -13, 14, 27, mix(look.fur, BLACK, 0.05));
+    fillEllipse(g, -7, -13, 14, 27, mix(look.skin, BLACK, 0.05));
     if (!sleeveless) {
       const sc = mix(shirt, BLACK, 0.12);
       if (top === "party") {
@@ -555,7 +753,7 @@ function body(g: G, look: Look, apron: boolean): void {
       break;
     case "sundress":
       // fur shows around the neck: a scooped neckline with thin straps
-      fillEllipse(g, -16, 52, 32, 22, mix(look.fur, BLACK, 0.04));
+      fillEllipse(g, -16, 52, 32, 22, mix(look.skin, BLACK, 0.04));
       setStroke(g, tc, 3);
       line(g, -12, 70, -15, 60);
       line(g, 12, 70, 15, 60);
@@ -608,6 +806,9 @@ function body(g: G, look: Look, apron: boolean): void {
       setStroke(g, alpha(mix(tc, BLACK, 0.3), 0.5), 1.1, false);
       for (const x of [-16, -6, 6, 16]) line(g, x * 0.8, 98, x, hem - 2);
     }
+  } else if (look.kind === "mermaid") {
+    // a mermaid's tail starts at the waist: a band of shells hides the join
+    for (let x = -18; x <= 18; x += 9) fillEllipse(g, x - 4, 99, 8, 7, rgb(250, 226, 214));
   } else if (look.bottom === "skirt" || look.bottom === "pleated" || look.bottom === "long") {
     const bc = look.bottomColor;
     const hem = look.bottom === "long" ? 124 : 116;
@@ -660,77 +861,120 @@ function body(g: G, look: Look, apron: boolean): void {
   }
 
   for (const s of [-1, 1]) {
-    setFill(g, look.fur);
+    setFill(g, look.skin);
     circle(g, s * 24, 93, 6.2);
     g.fill();
-    setStroke(g, outline(look.fur), 1);
+    setStroke(g, outline(look.skin), 1);
     g.stroke();
-    fillEllipse(g, s * 24 - 2.6, 93, 5.2, 3.2, mix(look.fur, WHITE, 0.35));
+    fillEllipse(g, s * 24 - 2.6, 93, 5.2, 3.2, mix(look.skin, WHITE, 0.35));
   }
 }
 
 const GOLD_BUTTON = rgb(232, 196, 104);
 
 function head(g: G, look: Look): void {
-  const fur = look.fur;
-  const grad = g.createRadialGradient(-9, 30, 3, 0, HEAD_Y, 38);
-  grad.addColorStop(0, css(mix(fur, WHITE, 0.24)));
-  grad.addColorStop(1, css(fur));
-  ellipsePath(g, -30, 15, 60, 54);
+  const skin = look.skin;
+  const grad = g.createRadialGradient(-9, 32, 3, 0, HEAD_Y + 2, 38);
+  grad.addColorStop(0, css(mix(skin, WHITE, 0.2)));
+  grad.addColorStop(1, css(skin));
+  // a round face that narrows a little towards the chin
+  g.beginPath();
+  g.moveTo(-29.5, 40);
+  g.bezierCurveTo(-29.5, 18, -16, 13, 0, 13);
+  g.bezierCurveTo(16, 13, 29.5, 18, 29.5, 40);
+  g.bezierCurveTo(29.5, 58, 17, 69, 0, 69);
+  g.bezierCurveTo(-17, 69, -29.5, 58, -29.5, 40);
+  g.closePath();
   g.fillStyle = grad;
   g.fill();
-  setStroke(g, outline(fur), 1.2);
+  setStroke(g, outline(skin), 1.1);
   g.stroke();
-  // soft cream face
-  fillEllipse(g, -22, 35, 44, 32, mix(fur, rgb(255, 242, 228), 0.72));
 }
 
 function face(g: G, look: Look, mood: Mood, blink: boolean): void {
   // blush
   for (const s of [-1, 1]) {
-    const b = g.createRadialGradient(s * 19, 55, 0, s * 19, 55, 7.5);
-    b.addColorStop(0, `rgba(240,136,140,${mood === "grumpy" ? 0.25 : 0.55})`);
-    b.addColorStop(1, "rgba(240,136,140,0)");
+    const b = g.createRadialGradient(s * 18, 56, 0, s * 18, 56, 7);
+    b.addColorStop(0, `rgba(240,128,128,${mood === "grumpy" ? 0.2 : 0.42})`);
+    b.addColorStop(1, "rgba(240,128,128,0)");
     g.fillStyle = b;
-    g.fillRect(s * 19 - 8, 47, 16, 16);
+    g.fillRect(s * 18 - 8, 48, 16, 16);
   }
   const closedHappy = mood === "delighted" || look.eyes === "happy";
-  for (const s of [-1, 1]) eye(g, s * 11, 46, s, look.eyes, closedHappy, blink && !closedHappy);
+  for (const s of [-1, 1]) eye(g, s * 11.5, 47, s, look.eyes, closedHappy, blink && !closedHappy);
   if (look.body === "girl" && !closedHappy && !blink && look.eyes !== "lashes") {
     // a single flick at the outer corner of each eye
     setStroke(g, INK, 1.4);
-    for (const s of [-1, 1]) line(g, s * 15.6, 42, s * 18.6, 39.4);
+    for (const s of [-1, 1]) line(g, s * 16.1, 43, s * 19.1, 40.4);
   }
-  if (mood === "grumpy") {
-    setStroke(g, INK, 1.8);
-    line(g, -17, 35.5, -7, 39);
-    line(g, 17, 35.5, 7, 39);
-  }
-  // nose
-  fillEllipse(g, -3.1, 50.6, 6.2, 4.4, NOSE);
-  fillEllipse(g, -1.4, 51.1, 2, 1.2, rgba(255, 255, 255, 0.5));
+  brows(g, look, mood);
+  // a small nose
+  const nose = mix(look.skin, rgb(120, 60, 50), 0.38);
+  setStroke(g, nose, 1.4);
+  g.beginPath();
+  g.arc(0, 51.5, 2.2, Math.PI * 0.2, Math.PI * 0.8);
+  g.stroke();
   // mouth
-  setStroke(g, NOSE, 1.4);
+  const lip = mix(look.skin, rgb(150, 60, 64), 0.6);
+  setStroke(g, lip, 1.5);
   if (mood === "delighted") {
     g.beginPath();
-    g.moveTo(-4.6, 56);
-    g.quadraticCurveTo(0, 65, 4.6, 56);
+    g.moveTo(-4.8, 57);
+    g.quadraticCurveTo(0, 66, 4.8, 57);
     g.closePath();
     setFill(g, rgb(150, 66, 72));
     g.fill();
-    fillEllipse(g, -2.4, 59, 4.8, 3.2, rgb(236, 128, 140));
+    fillEllipse(g, -2.4, 60, 4.8, 3.2, rgb(236, 128, 140));
   } else if (mood === "grumpy") {
     g.beginPath();
-    g.arc(0, 62, 3.8, Math.PI * 1.15, Math.PI * 1.85);
+    g.arc(0, 62.5, 3.8, Math.PI * 1.15, Math.PI * 1.85);
     g.stroke();
   } else {
-    line(g, 0, 54.6, 0, 56);
     g.beginPath();
-    g.arc(-2.3, 56, 2.3, 0, Math.PI);
+    g.arc(0, 55.5, 3.8, Math.PI * 0.18, Math.PI * 0.82);
     g.stroke();
-    g.beginPath();
-    g.arc(2.3, 56, 2.3, 0, Math.PI);
-    g.stroke();
+  }
+}
+
+/** Eyebrows in a darker shade of the hair. They frown when grumpy and lift when delighted. */
+function brows(g: G, look: Look, mood: Mood): void {
+  const c = mix(look.hairColor, INK, 0.45);
+  const lift = mood === "delighted" ? -1.6 : 0;
+  const tilt = mood === "grumpy" ? 0.32 : 0;
+  for (const s of [-1, 1]) {
+    g.save();
+    g.translate(s * 11.5, 37.5 + lift);
+    g.rotate(s * tilt);
+    switch (look.brows) {
+      case "straight":
+        setStroke(g, c, 2.2);
+        line(g, -4.5, 0, 4.5, 0);
+        break;
+      case "arched":
+        setStroke(g, c, 1.8);
+        g.beginPath();
+        g.moveTo(-s * 5, 1);
+        g.quadraticCurveTo(s * 0.5, -3.8, s * 5.5, 0.6);
+        g.stroke();
+        break;
+      case "bold":
+        setStroke(g, c, 3.4);
+        g.beginPath();
+        g.moveTo(-s * 5, 0.8);
+        g.quadraticCurveTo(0, -1.8, s * 5, -0.2);
+        g.stroke();
+        break;
+      case "dots":
+        fillEllipse(g, -2.6, -1.8, 5.2, 3.6, c);
+        break;
+      default: // soft
+        setStroke(g, c, 1.7);
+        g.beginPath();
+        g.moveTo(-4.8, 0.8);
+        g.quadraticCurveTo(0, -2.4, 4.8, 0.8);
+        g.stroke();
+    }
+    g.restore();
   }
 }
 
@@ -801,7 +1045,7 @@ function eye(g: G, x: number, y: number, side: number, style: string, happy: boo
 /** The top of the head, as a path from the left side over the top to the right side. */
 function capArc(g: G): void {
   g.beginPath();
-  g.ellipse(0, HEAD_Y, 31.5, 29, 0, Math.PI, Math.PI * 2);
+  g.ellipse(0, HEAD_Y, 31.5, 30, 0, Math.PI, Math.PI * 2);
 }
 
 /** Joins [x, y] points with rounded scallops dipping `dip` px below the straight line. */
@@ -816,84 +1060,166 @@ function scallops(g: G, points: number[][], dip: number): void {
 function hairShine(g: G): void {
   setStroke(g, rgba(255, 255, 255, 0.28), 2.4);
   g.beginPath();
-  g.ellipse(-4, 30, 20, 11, 0, Math.PI * 1.15, Math.PI * 1.55);
+  g.ellipse(-4, 29, 20, 11, 0, Math.PI * 1.15, Math.PI * 1.55);
   g.stroke();
 }
 
-function bangs(g: G, hc: Color): void {
+function hairStroke(g: G, hc: Color): void {
+  setStroke(g, alpha(mix(hc, BLACK, 0.3), 0.6), 1);
+  g.stroke();
+}
+
+/** Hair over the top of the head, ending in a fringe through the given points (right to left). */
+function cap(g: G, hc: Color, fringe: number[][], dip: number): void {
   capArc(g);
-  scallops(g, [[31.5, 42], [26, 33], [16, 35], [5, 32.5], [-6, 35], [-17, 33.5], [-27, 36], [-31.5, 42]], 6);
+  g.lineTo(fringe[0][0], fringe[0][1]);
+  scallops(g, fringe, dip);
   g.closePath();
   setFill(g, hc);
   g.fill();
-  setStroke(g, alpha(mix(hc, BLACK, 0.3), 0.6), 1);
-  g.stroke();
+  hairStroke(g, hc);
   hairShine(g);
 }
 
-function longHairBack(g: G, hc: Color): void {
-  g.beginPath();
-  g.moveTo(-31, 40);
-  g.bezierCurveTo(-39, 62, -40, 82, -34, 90);
-  g.quadraticCurveTo(-30, 94, -24, 90);
-  g.lineTo(24, 90);
-  g.quadraticCurveTo(30, 94, 34, 90);
-  g.bezierCurveTo(40, 82, 39, 62, 31, 40);
-  g.closePath();
-  setFill(g, mix(hc, BLACK, 0.12));
-  g.fill();
-  setStroke(g, alpha(mix(hc, BLACK, 0.35), 0.5), 1);
-  g.stroke();
+function bangs(g: G, hc: Color): void {
+  cap(g, hc, [[31.5, 48], [28, 36], [16, 35], [5, 32.5], [-6, 35], [-17, 33.5], [-28, 36], [-31.5, 48]], 6);
+}
+
+function shortCut(g: G, hc: Color): void {
+  cap(g, hc, [[30.5, 44], [27, 33], [16, 29.5], [4, 28.5], [-8, 29.5], [-19, 29], [-27, 33], [-30.5, 44]], 2.4);
+}
+
+/** Hair that hangs behind the head and shoulders, drawn before the body. */
+function hairBack(g: G, look: Look): void {
+  const hc = look.hairColor;
+  const back = mix(hc, BLACK, 0.12);
+  switch (look.hair) {
+    case "long":
+      g.beginPath();
+      g.moveTo(-31, 40);
+      g.bezierCurveTo(-39, 62, -40, 82, -34, 90);
+      g.quadraticCurveTo(-30, 94, -24, 90);
+      g.lineTo(24, 90);
+      g.quadraticCurveTo(30, 94, 34, 90);
+      g.bezierCurveTo(40, 82, 39, 62, 31, 40);
+      g.closePath();
+      setFill(g, back);
+      g.fill();
+      hairStroke(g, hc);
+      break;
+    case "bob":
+      g.beginPath();
+      g.moveTo(-31.5, 38);
+      g.bezierCurveTo(-37, 52, -36, 64, -30, 68);
+      g.quadraticCurveTo(-24, 71, -18, 66);
+      g.lineTo(18, 66);
+      g.quadraticCurveTo(24, 71, 30, 68);
+      g.bezierCurveTo(36, 64, 37, 52, 31.5, 38);
+      g.closePath();
+      setFill(g, back);
+      g.fill();
+      hairStroke(g, hc);
+      break;
+    case "ponytail":
+      g.save();
+      g.translate(28, 30);
+      g.rotate(-0.35);
+      g.beginPath();
+      g.moveTo(-6, 0);
+      g.bezierCurveTo(14, 6, 16, 34, 6, 50);
+      g.bezierCurveTo(2, 40, -4, 22, -6, 0);
+      setFill(g, back);
+      g.fill();
+      hairStroke(g, hc);
+      g.restore();
+      break;
+    case "pigtails":
+      for (const s of [-1, 1]) {
+        g.save();
+        g.translate(s * 33, 44);
+        g.rotate(s * -0.3);
+        g.beginPath();
+        g.moveTo(-5, 0);
+        g.bezierCurveTo(-12, 14, -8, 30, 0, 36);
+        g.bezierCurveTo(8, 30, 12, 14, 5, 0);
+        g.closePath();
+        setFill(g, back);
+        g.fill();
+        hairStroke(g, hc);
+        g.restore();
+      }
+      break;
+    case "curls":
+      setFill(g, back);
+      for (const [x, y] of [[-30, 50], [30, 50], [-27, 60], [27, 60]]) {
+        circle(g, x, y, 8);
+        g.fill();
+      }
+      break;
+  }
 }
 
 function hairFront(g: G, look: Look): void {
   const hc = look.hairColor;
   switch (look.hair) {
-    case "tuft":
+    case "short":
+      shortCut(g, hc);
+      break;
+    case "spiky":
       setFill(g, hc);
-      for (const a of [-0.5, 0, 0.5]) {
-        g.save();
-        g.translate(0, 18);
-        g.rotate(a);
-        fillEllipse(g, -3.4, -15, 6.8, 17);
-        g.restore();
-      }
+      polyPath(g, [[-26, 26], [-24, 10], [-16, 20], [-10, 4], [-3, 17], [4, 2], [9, 16], [17, 5], [19, 20], [27, 12], [27, 28]], true);
+      g.fill();
+      hairStroke(g, hc);
+      shortCut(g, hc);
       break;
     case "bangs":
     case "long":
+    case "bob":
       bangs(g, hc);
       break;
     case "bun":
       setFill(g, hc);
       circle(g, 0, 11, 10);
       g.fill();
+      hairStroke(g, hc);
       fillRRect(g, -6, 18, 12, 4, 2, mix(hc, BLACK, 0.25));
       bangs(g, hc);
       break;
+    case "ponytail":
+      cap(g, hc, [[31.5, 46], [26, 33], [12, 27], [-4, 28], [-20, 31], [-29, 37], [-31.5, 46]], 1.5);
+      fillEllipse(g, 24, 24, 8, 8, rgb(236, 100, 128));
+      break;
+    case "pigtails":
+      bangs(g, hc);
+      for (const s of [-1, 1]) fillEllipse(g, s * 31 - 4, 40, 8, 8, rgb(236, 100, 128));
+      break;
     case "swoop":
       capArc(g);
+      g.lineTo(31, 44);
       g.lineTo(29, 37);
       g.quadraticCurveTo(12, 23, -4, 36);
-      g.quadraticCurveTo(-18, 47, -31.5, 43);
+      g.quadraticCurveTo(-18, 47, -31.5, 46);
       g.closePath();
       setFill(g, hc);
       g.fill();
-      setStroke(g, alpha(mix(hc, BLACK, 0.3), 0.6), 1);
-      g.stroke();
+      hairStroke(g, hc);
       hairShine(g);
       break;
     case "curls": {
       setFill(g, hc);
-      for (const a of [-2.75, -2.4, -2.05, -1.72, -1.42, -1.09, -0.74, -0.39]) {
-        circle(g, Math.cos(a) * 26, HEAD_Y + Math.sin(a) * 24, 8.5);
+      capArc(g);
+      g.closePath();
+      g.fill();
+      for (const a of [-2.95, -2.65, -2.35, -2.05, -1.72, -1.42, -1.09, -0.79, -0.49, -0.19]) {
+        circle(g, Math.cos(a) * 27, HEAD_Y + Math.sin(a) * 25, 8.5);
         g.fill();
       }
-      for (const [x, y] of [[-14, 30], [-4, 28], [7, 28], [16, 31]]) {
+      for (const [x, y] of [[-16, 31], [-5, 29], [6, 29], [17, 31]]) {
         circle(g, x, y, 6.5);
         g.fill();
       }
       setStroke(g, alpha(mix(hc, BLACK, 0.3), 0.5), 1);
-      for (const [x, y] of [[-14, 30], [7, 28]]) {
+      for (const [x, y] of [[-16, 31], [6, 29], [24, 38]]) {
         g.beginPath();
         g.arc(x, y, 3.5, 0.5, 3.5);
         g.stroke();

@@ -27,7 +27,7 @@ export const REGULARS: readonly Regular[] = [
   {
     id: "juniper", name: "Juniper", from: 1, gift: "monstera", giftTitle: "a monstera",
     look: look({
-      body: "girl", ears: "bunny", fur: "snow", eyes: "lashes", hair: "long", hairColor: "blonde", hat: "none", glasses: "none",
+      body: "girl", animal: "bunny", brows: "arched", skin: "porcelain", eyes: "lashes", hair: "long", hairColor: "blonde", hat: "none", glasses: "none",
       top: "cardigan", topColor: "mint", bottom: "long", bottomColor: "white", shoes: "maryjanes", shoeColor: "brown",
     }),
     favourites: ["LATTE", "VANILLA_LATTE", "MATCHA_LATTE"],
@@ -43,7 +43,7 @@ export const REGULARS: readonly Regular[] = [
   {
     id: "bramble", name: "Bramble", from: 2, gift: "globe", giftTitle: "a globe",
     look: look({
-      body: "boy", ears: "bear", fur: "cocoa", eyes: "round", hair: "swoop", hairColor: "black", hat: "none", glasses: "round",
+      body: "boy", animal: "bear", brows: "bold", skin: "brown", eyes: "round", hair: "short", hairColor: "black", hat: "none", glasses: "round",
       top: "sweater", topColor: "mustard", bottom: "trousers", bottomColor: "brown", shoes: "boots", shoeColor: "brown",
     }),
     favourites: ["AMERICANO", "DOPPIO", "DIRTY_CHAI"],
@@ -59,7 +59,7 @@ export const REGULARS: readonly Regular[] = [
   {
     id: "poppy", name: "Poppy", from: 3, gift: "fairy", giftTitle: "fairy lights",
     look: look({
-      body: "girl", ears: "cat", fur: "ginger", eyes: "sparkly", hair: "bun", hairColor: "auburn", hat: "bow", glasses: "none",
+      body: "girl", kind: "fairy", brows: "soft", skin: "fair", eyes: "sparkly", hair: "pigtails", hairColor: "auburn", hat: "bow", glasses: "none",
       top: "party", topColor: "rose", bottom: "skirt", bottomColor: "rose", shoes: "maryjanes", shoeColor: "red",
     }),
     favourites: ["HOT_CHOCOLATE", "MOCHA", "MOCHA_SUPREME"],
@@ -75,7 +75,7 @@ export const REGULARS: readonly Regular[] = [
   {
     id: "milo", name: "Milo", from: 4, gift: "beanbag", giftTitle: "a beanbag",
     look: look({
-      body: "boy", ears: "pup", fur: "honey", eyes: "sparkly", hair: "tuft", hairColor: "chestnut", hat: "beanie", glasses: "none",
+      body: "boy", animal: "pup", brows: "straight", skin: "tan", eyes: "sparkly", hair: "spiky", hairColor: "chestnut", hat: "beanie", glasses: "none",
       top: "hoodie", topColor: "teal", bottom: "shorts", bottomColor: "navy", shoes: "sneakers", shoeColor: "red",
     }),
     favourites: ["CAPPUCCINO", "ICED_LATTE", "ICED_CARAMEL_LATTE"],
@@ -91,7 +91,7 @@ export const REGULARS: readonly Regular[] = [
   {
     id: "hazel", name: "Hazel", from: 5, gift: "record", giftTitle: "a record player",
     look: look({
-      body: "girl", ears: "mouse", fur: "grey", eyes: "round", hair: "curls", hairColor: "auburn", hat: "beret", glasses: "none",
+      body: "girl", animal: "mouse", brows: "soft", skin: "deep", eyes: "round", hair: "curls", hairColor: "black", hat: "beret", glasses: "none",
       top: "pinafore", topColor: "lilac", bottom: "skirt", bottomColor: "lilac", shoes: "boots", shoeColor: "charcoal",
     }),
     favourites: ["MACCHIATO", "CARAMEL_MACCHIATO", "CHAI_LATTE"],
@@ -107,11 +107,11 @@ export const REGULARS: readonly Regular[] = [
   {
     id: "fig", name: "Fig", from: 6, gift: "aquarium", giftTitle: "an aquarium",
     look: look({
-      body: "boy", ears: "cat", fur: "charcoal", eyes: "sleepy", hair: "swoop", hairColor: "silver", hat: "none", glasses: "square",
-      top: "turtleneck", topColor: "navy", bottom: "trousers", bottomColor: "charcoal", shoes: "boots", shoeColor: "charcoal",
+      body: "boy", kind: "mermaid", brows: "straight", skin: "warm", eyes: "sleepy", hair: "swoop", hairColor: "silver", hat: "none", glasses: "square",
+      top: "turtleneck", topColor: "navy", bottom: "trousers", bottomColor: "teal", shoes: "boots", shoeColor: "charcoal",
     }),
     favourites: ["ESPRESSO", "FLAT_WHITE", "MOCHA_SUPREME"],
-    blurb: "A night-owl musician. Speaks mostly in nods.",
+    blurb: "A night-owl mermaid musician. Speaks mostly in nods.",
     lines: [
       "*a small, approving nod*",
       "\"...good.\"",
