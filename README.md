@@ -1,10 +1,22 @@
 # Mallow & Mint Café
 
-A cozy Java Swing barista game. You work the counter of a little neighbourhood café. Guests order at the counter or sit at a table, and you make each drink and dessert by following its recipe ticket. Perfect orders earn tips. Between days you spend your coins on new equipment (and so new recipes), hire a waitress to serve your seated guests, and decorate the shop.
+A cozy barista game that runs in the browser. You work the counter of a little neighbourhood café. Guests order at the counter or sit at a table, and you make each drink and dessert by following its recipe ticket. Perfect orders earn tips. Between days you spend your coins on new equipment (and so new recipes), hire a waitress to serve your seated guests, and decorate the shop.
 
 ## Run the game
 
-From the project directory, with a Java Development Kit (17 or newer) installed:
+Open `web/index.html` in any modern browser (double-clicking it works). It plays with a mouse, a keyboard or a touch screen, and fills the window at any size.
+
+To change the code, edit the TypeScript in `web/src` and rebuild the bundle (needs Node.js 18 or newer):
+
+```sh
+cd web
+npm install
+npm run build      # writes dist/game.js
+npm run typecheck  # optional: strict type check
+npm run serve      # optional: serves the game at http://localhost:8000
+```
+
+The original Java Swing version is still in `src/` until the web version replaces it. To run it, use a Java Development Kit (17 or newer):
 
 ```sh
 javac -d bin src/*.java
@@ -32,7 +44,7 @@ Press **Esc** (or the **Menu** button) to open the break menu:
 - **Save & quit to title** saves the shift and returns to the title screen.
 - On the end-of-day screen, **Save & quit to title** (or **Esc**) saves and leaves. **Continue** later opens the next day, and the recipes you just unlocked are still marked ⭐ as new.
 
-The game also saves automatically after every guest, at the end of each day, and when you close the window. Your save is kept in `~/.mallow-mint-cafe.properties`.
+The game also saves automatically after every guest, at the end of each day, and when you close or switch away from the tab (the break menu opens so guests aren't left waiting). The browser keeps your save in its local storage for the page, so it stays in that browser on that computer. The Java version saves to `~/.mallow-mint-cafe.properties` instead.
 
 ### Station keys
 
@@ -77,15 +89,21 @@ The Decorate tab shows a live preview of your café. Hover over an option to see
 
 ## Code layout
 
+The web version lives in `web/src`:
+
 | File | What it holds |
 | --- | --- |
-| `GamePanel.java` | The 60 fps game loop, screens (title, shift, end of day), input and rendering |
-| `Recipe.java`, `Ingredient.java`, `Upgrade.java`, `Decor.java` | Game data: recipes, stations, upgrades and decorations |
-| `Drink.java` | The cup or plate being built, layer by layer |
-| `Customer.java` | Guests: walking, sitting, patience, reactions and drawing |
-| `Waitress.java` | The waitress and her deliveries |
-| `Scenery.java` | The room: wall, decorations, menu board, tables and counter |
-| `Progress.java` | Coins, day, upgrades, staff, decorations and the save file |
-| `Art.java` | Shared drawing for cups, plates, desserts, icons and text |
+| `main.ts` | Sets up the canvas: scaling to the window, sharp drawing on high-resolution screens, the animation loop, and mouse, touch and keyboard input |
+| `game.ts` | The game itself: screens (title, shift, end of day), orders, serving, the shop and all the screen drawing |
+| `data.ts` | Game data: stations, recipes, upgrades and decorations |
+| `drink.ts` | The cup or plate being built, layer by layer, and how liquids blend |
+| `customer.ts` | Guests: walking, sitting, patience, reactions and drawing |
+| `waitress.ts` | The waitress and her deliveries |
+| `scenery.ts` | The room: wall, decorations, menu boards, tables and counter |
+| `progress.ts` | Coins, day, upgrades, staff, decorations and the save |
+| `art.ts` | Drawing for cups, plates, desserts, station icons, coins and stars |
+| `gfx.ts`, `color.ts` | Small canvas and colour helpers |
 
-To add a drink or dessert, add a line to `Recipe.java`. A recipe whose first step is the Plate is a dessert. To add a station, add it to `Ingredient.java` and to an upgrade's unlock list in `Upgrade.java`. To add a decoration, add a line to `Decor.java` and draw it in `Scenery.java`.
+To add a drink or dessert, add a line to `RECIPES` in `data.ts`. A recipe whose first step is the Plate is a dessert. To add a station, add it to the drink or dessert list in `data.ts`, add it to an upgrade's unlocks, and draw its icon in `art.ts`. To add a decoration, add a line to `DECOR` in `data.ts` and draw it in `scenery.ts`. Then run `npm run build`.
+
+The Java version in `src/` uses the same layout: `GamePanel.java` corresponds to `game.ts`, `Art.java` to `art.ts`, and so on.

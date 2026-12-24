@@ -1,0 +1,16 @@
+{
+  "name": "mallow-mint-cafe",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A cozy barista game in the browser: HTML5 Canvas + TypeScript.",
+  "scripts": {
+    "build": "esbuild src/main.ts --bundle --target=es2020 --outfile=dist/game.js",
+    "watch": "esbuild src/main.ts --bundle --target=es2020 --outfile=dist/game.js --watch",
+    "serve": "esbuild src/main.ts --bundle --target=es2020 --outdir=dist --servedir=. --serve=8000",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "typescript": "^5.8.0"
+  }
+}
