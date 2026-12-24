@@ -16,13 +16,6 @@ npm run typecheck  # optional: strict type check
 npm run serve      # optional: serves the game at http://localhost:8000
 ```
 
-The original Java Swing version is still in `src/` until the web version replaces it. To run it, use a Java Development Kit (17 or newer):
-
-```sh
-javac -d bin src/*.java
-java -cp bin cafe
-```
-
 ## How to play
 
 1. **Take an order.** Guests either walk up to the counter or sit at one of the four seats by the window. Each one shows their order (a drink, a dessert, or both) in a speech bubble. The guest you're serving is marked **MAKING**, and their recipe appears on the order ticket at the left. Click another guest to switch.
@@ -44,7 +37,7 @@ Press **Esc** (or the **Menu** button) to open the break menu:
 - **Save & quit to title** saves the shift and returns to the title screen.
 - On the end-of-day screen, **Save & quit to title** (or **Esc**) saves and leaves. **Continue** later opens the next day, and the recipes you just unlocked are still marked ⭐ as new.
 
-The game also saves automatically after every guest, at the end of each day, and when you close or switch away from the tab (the break menu opens so guests aren't left waiting). The browser keeps your save in its local storage for the page, so it stays in that browser on that computer. The Java version saves to `~/.mallow-mint-cafe.properties` instead.
+The game also saves automatically after every guest, at the end of each day, and when you close or switch away from the tab (the break menu opens so guests aren't left waiting). The browser keeps your save in its local storage for the page, so it stays in that browser on that computer.
 
 ### Station keys
 
@@ -91,7 +84,7 @@ The Decorate tab shows a live preview of your café. Hover over an option to see
 
 ## Code layout
 
-The web version lives in `web/src`:
+The game's source lives in `web/src`:
 
 | File | What it holds |
 | --- | --- |
@@ -107,5 +100,3 @@ The web version lives in `web/src`:
 | `gfx.ts`, `color.ts` | Small canvas and colour helpers |
 
 To add a drink or dessert, add a line to `RECIPES` in `data.ts`. A recipe whose first step is the Plate is a dessert. To add a station, add it to the drink or dessert list in `data.ts`, add it to an upgrade's unlocks, and draw its icon in `art.ts`. To add a decoration, add a line to `DECOR` in `data.ts` and draw it in `scenery.ts`. Then run `npm run build`.
-
-The Java version in `src/` uses the same layout: `GamePanel.java` corresponds to `game.ts`, `Art.java` to `art.ts`, and so on.
