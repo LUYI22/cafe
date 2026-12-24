@@ -7,7 +7,7 @@ final class CafeGame {
         JFrame frame = new JFrame("Mallow & Mint Café");
         GamePanel panel = new GamePanel();
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        frame.setContentPane(panel);
+        frame.setContentPane(panel.component());
         frame.addWindowListener(new java.awt.event.WindowAdapter() {
             @Override
             public void windowClosing(java.awt.event.WindowEvent event) {

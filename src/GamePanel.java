@@ -26,15 +26,18 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import javax.swing.JComponent;
 import javax.swing.JPanel;
 import javax.swing.Timer;
 
 /**
  * The whole game in one canvas. Everything is drawn into a fixed 1280x800 "stage" that is scaled
  * to the window, and a 60 fps loop animates it, so movement and feedback stay smooth.
+ *
+ * The game draws onto {@link #view}, a small Swing panel it owns, instead of being a panel
+ * itself. That keeps the game's state out of Swing's (unused) serialization.
  */
-@SuppressWarnings("serial")
-final class GamePanel extends JPanel {
+final class GamePanel {
     static final int W = 1280;
     static final int H = 800;
 
@@ -139,6 +142,23 @@ final class GamePanel extends JPanel {
         }
     }
 
+    /** The Swing component the game is drawn on; it only forwards painting back here. */
+    private static final class View extends JPanel {
+        private static final long serialVersionUID = 1L;
+        private final transient GamePanel game;
+
+        View(GamePanel game) {
+            this.game = game;
+        }
+
+        @Override
+        protected void paintComponent(Graphics graphics) {
+            super.paintComponent(graphics);
+            game.paint(graphics);
+        }
+    }
+
+    private final View view = new View(this);
     private final Random random = new Random();
     private final Timer timer = new Timer(15, event -> tick());
     private long lastTick;
@@ -211,11 +231,11 @@ final class GamePanel extends JPanel {
     private Button openDayButton;
 
     GamePanel() {
-        setPreferredSize(new Dimension(W, H));
-        setBackground(new Color(52, 38, 30));
-        setDoubleBuffered(true);
-        setFocusable(true);
-        setFocusTraversalKeysEnabled(false);
+        view.setPreferredSize(new Dimension(W, H));
+        view.setBackground(new Color(52, 38, 30));
+        view.setDoubleBuffered(true);
+        view.setFocusable(true);
+        view.setFocusTraversalKeysEnabled(false);
         displayCoins = progress.coins;
         buildButtons();
         makeTitleGuests();
@@ -223,7 +243,7 @@ final class GamePanel extends JPanel {
         MouseAdapter mouse = new MouseAdapter() {
             @Override
             public void mousePressed(MouseEvent event) {
-                requestFocusInWindow();
+                view.requestFocusInWindow();
                 double[] p = toStage(event.getX(), event.getY());
                 mouseX = p[0];
                 mouseY = p[1];
@@ -249,9 +269,9 @@ final class GamePanel extends JPanel {
                 mouseY = -1;
             }
         };
-        addMouseListener(mouse);
-        addMouseMotionListener(mouse);
-        addKeyListener(new KeyAdapter() {
+        view.addMouseListener(mouse);
+        view.addMouseMotionListener(mouse);
+        view.addKeyListener(new KeyAdapter() {
             @Override
             public void keyPressed(KeyEvent event) {
                 onKey(event);
@@ -262,7 +282,7 @@ final class GamePanel extends JPanel {
     void start() {
         lastTick = System.nanoTime();
         timer.start();
-        requestFocusInWindow();
+        view.requestFocusInWindow();
     }
 
     // =====================================================================================
@@ -353,7 +373,7 @@ final class GamePanel extends JPanel {
         double dt = Math.min(0.05, (now - lastTick) / 1e9);
         lastTick = now;
         update(dt);
-        repaint();
+        view.repaint();
     }
 
     void update(double dt) {
@@ -1037,9 +1057,9 @@ final class GamePanel extends JPanel {
     // =====================================================================================
 
     private double[] toStage(int px, int py) {
-        double scale = Math.min(getWidth() / (double) W, getHeight() / (double) H);
-        double ox = (getWidth() - W * scale) / 2;
-        double oy = (getHeight() - H * scale) / 2;
+        double scale = Math.min(view.getWidth() / (double) W, view.getHeight() / (double) H);
+        double ox = (view.getWidth() - W * scale) / 2;
+        double oy = (view.getHeight() - H * scale) / 2;
         return new double[] {(px - ox) / scale, (py - oy) / scale};
     }
 
@@ -1187,8 +1207,8 @@ final class GamePanel extends JPanel {
             hand |= decorAt(mouseX, mouseY) != null;
         }
         int type = hand ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR;
-        if (getCursor().getType() != type) {
-            setCursor(Cursor.getPredefinedCursor(type));
+        if (view.getCursor().getType() != type) {
+            view.setCursor(Cursor.getPredefinedCursor(type));
         }
     }
 
@@ -1239,16 +1259,19 @@ final class GamePanel extends JPanel {
     // Rendering
     // =====================================================================================
 
-    @Override
-    protected void paintComponent(Graphics graphics) {
-        super.paintComponent(graphics);
+    /** The Swing component to put in the window. */
+    JComponent component() {
+        return view;
+    }
+
+    private void paint(Graphics graphics) {
         Graphics2D g = (Graphics2D) graphics.create();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
         g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
-        double scale = Math.min(getWidth() / (double) W, getHeight() / (double) H);
-        g.translate((getWidth() - W * scale) / 2, (getHeight() - H * scale) / 2);
+        double scale = Math.min(view.getWidth() / (double) W, view.getHeight() / (double) H);
+        g.translate((view.getWidth() - W * scale) / 2, (view.getHeight() - H * scale) / 2);
         g.scale(scale, scale);
         g.clip(new Rectangle(0, 0, W, H));
         render(g);
