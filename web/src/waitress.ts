@@ -68,13 +68,14 @@ export class Waitress {
 
   draw(g: G, time: number): void {
     const bob = -Math.abs(Math.sin(this.walkPhase)) * 6;
-    drawWaitress(g, this.x, TOP + bob, 1, time, this.current ? this.current.items : null);
+    drawWaitress(g, this.x, TOP + bob, 1, time, this.current ? this.current.items : null, bob !== 0 ? this.walkPhase : undefined);
   }
 }
 
 /** Draws the waitress (also used as her portrait on the staff screen). */
-export function drawWaitress(g: G, cx: number, top: number, scale: number, time: number, tray: Drink[] | null): void {
-  drawCharacter(g, cx, top, scale, LOOK, { time, seed: 3, apron: true });
+export function drawWaitress(g: G, cx: number, top: number, scale: number, time: number, tray: Drink[] | null,
+  walk?: number): void {
+  drawCharacter(g, cx, top, scale, LOOK, { time, seed: 3, apron: true, walk });
   g.save();
   g.translate(cx, top);
   g.scale(scale, scale);

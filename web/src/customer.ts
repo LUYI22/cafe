@@ -166,6 +166,14 @@ export class Customer {
     const grumpy = this.emote === "storm" || (this.state === "waiting" && this.patienceFraction() < 0.3);
     const delighted = this.emote === "heart" && this.state !== "waiting";
     drawCharacter(g, this.x + this.jitter(time), this.topY() + this.bob(), this.scale(), this.look,
-      { mood: grumpy ? "grumpy" : delighted ? "delighted" : "normal", time, seed: this.x });
+      {
+        mood: grumpy ? "grumpy" : delighted ? "delighted" : "normal", time, seed: this.x,
+        walk: this.isWalking() ? this.x * 0.09 : undefined,
+      });
+  }
+
+  private isWalking(): boolean {
+    const target = this.state === "leaving" ? Infinity : this.spotX;
+    return (this.state === "entering" || this.state === "leaving") && Math.abs(target - this.x) > 1;
   }
 }

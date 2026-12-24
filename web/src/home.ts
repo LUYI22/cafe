@@ -1,16 +1,20 @@
 import { card, coin, easeOutBack, heart } from "./art";
 import { GameAudio } from "./audio";
-import { drawCharacter, drawPortrait, resolve } from "./character";
-import { BLACK, WHITE, alpha, mix, rgb } from "./color";
+import { FEET_Y, drawCharacter, drawPortrait, resolve } from "./character";
+import { BLACK, Color, WHITE, alpha, mix, rgb } from "./color";
 import {
-  FURNITURE, Furniture, MAX_COMFORT, Placed, ROOM, SHELVES, Shelf, clampPlacement, drawPlaced, drawThumb, placedBounds,
+  FURNITURE, Furniture, MAX_COMFORT, Placed, SHELVES, Shelf, clampPlacement, drawPlaced, drawThumb, placedBounds,
 } from "./furniture";
 import {
-  G, centered, fillEllipse, fillRRect, fillRect, fit, font, gradientRect, italic, rightAligned, setFill, setStroke,
-  strokeRRect, text, textWidth,
+  G, centered, fillEllipse, fillRRect, fillRect, fit, font, setFill, setStroke, strokeRRect, text, textWidth, wrap,
 } from "./gfx";
+import {
+  Bounds, EXPAND_COSTS, FLOOR_COSTS, FLOOR_NAMES, LEVEL_COMFORT, LEVEL_NAMES, MAX_FLOORS, ROOM_COMFORT, ROOM_TYPES,
+  RoomType, SLOTS_PER_FLOOR, STYLES, StyleId, drawFacade, drawMiniRoom, drawRoomShell, drawView, roomBounds, roomTitle,
+  styleById,
+} from "./house";
 import { PET_COLORS, PET_NAMES, PetData, PetPose, PetWalker, SPECIES, Species, drawPet } from "./pet";
-import { Progress } from "./progress";
+import { Progress, Room } from "./progress";
 import { H, W } from "./scenery";
 import {
   Button, CREAM, GREEN, INK, LINE, MUTED, ORANGE, PAPER, RED, Rect, SOFT_INK, WOOD_DARK, contains, drawButton,
@@ -28,12 +32,12 @@ export interface HomeHost {
 }
 
 const H2 = font(24, true, true);
+const BOLD_18 = font(18);
 const BOLD_15 = font(15);
 const BOLD_13 = font(13);
 const BOLD_11 = font(11);
 const BODY = font(14, false);
 const SMALL = font(12, false);
-const SCRIPT = italic(17);
 
 const BARISTA_SCALE = 1.2;
 const PANEL_Y = 626;
@@ -42,10 +46,12 @@ const PLAY_LOVE = 3;
 const PAT_LOVE = 1;
 const PLAYS_PER_DAY = 3;
 const PATS_PER_DAY = 6;
-const PET_MIN_Y = ROOM.floorY + 60;
-const PET_MAX_Y = ROOM.bottom - 14;
+const RESTYLE_COST = 100;
 
 type PetState = "idle" | "walk" | "sleep" | "eat" | "chase" | "fetch" | "happy";
+type Overlay = "none" | "style" | "adopt" | "map";
+/** What is picked on the house map: a slot (built or empty), or the next floor to build. */
+type MapPick = { kind: "slot"; slot: number } | { kind: "floor" };
 
 interface Ball {
   fromX: number;
@@ -65,7 +71,6 @@ interface Float {
   text?: string;
 }
 
-/** Where the dragged piece was grabbed, relative to its anchor. */
 interface Drag {
   placed: Placed;
   dx: number;
@@ -73,18 +78,29 @@ interface Drag {
   moved: boolean;
 }
 
+/** A button built fresh each frame, for screens whose buttons change with what's picked. */
+interface Action {
+  button: Button;
+  run: () => void;
+}
+
 /**
- * The barista's home, visited after each shift: a room to fill with furniture, a pet to feed, pat
- * and play ball with, and a bed to sleep in, which starts the next day at the café.
+ * The barista's home, visited after each shift. The house has rooms on up to three floors: each
+ * one can be furnished, and expanded to make it wider. A pet lives here too, and sleeping in the
+ * bed starts the next day at the café.
  */
 export class Home {
+  overlay: Overlay = "none";
   decorating = false;
-  shelf: Shelf = "furniture";
+  shelf: Shelf = "bedroom";
   selected: Placed | null = null;
-  adopting = false;
+  /** Which slot of the house is on screen. */
+  slot = 0;
+  private styleChoice: StyleId = "cottage";
   private adoptSpecies: Species = "cat";
   private adoptColor = PET_COLORS[0].id;
   private adoptName = PET_NAMES[0];
+  private mapPick: MapPick = { kind: "slot", slot: 0 };
 
   readonly barista = new PetWalker(170);
   readonly pet = new PetWalker(110);
@@ -98,14 +114,15 @@ export class Home {
   private noteTime = 0;
 
   private readonly buttons: Button[] = [];
-  private readonly adoptButtons: Button[] = [];
   private feedButton!: Button;
   private playButton!: Button;
   private decorateButton!: Button;
   private sleepButton!: Button;
   private adoptOpenButton!: Button;
   private doneButton!: Button;
-  private readonly shelfButtons = new Map<Shelf, Button>();
+  private houseButton!: Button;
+  private prevButton!: Button;
+  private nextButton!: Button;
 
   constructor(private readonly host: HomeHost) {
     this.feedButton = new Button(510, 650, 170, 46, "Feed   [F]", ORANGE, () => this.feed());
@@ -113,48 +130,50 @@ export class Home {
     this.decorateButton = new Button(510, 710, 350, 46, "Decorate   [D]", rgb(170, 130, 190), () => this.setDecorating(true));
     this.sleepButton = new Button(900, 706, 326, 56, "", GREEN, () => this.sleep());
     this.adoptOpenButton = new Button(60, 690, 380, 48, "Adopt a pet", ORANGE, () => this.openAdoption());
+    this.houseButton = new Button(930, 10, 150, 36, "House   [H]", rgb(120, 150, 110), () => this.openMap());
     this.doneButton = new Button(930, 10, 150, 36, "Done   [D]", GREEN, () => this.setDecorating(false));
+    this.prevButton = new Button(70, 12, 32, 32, "<", rgb(120, 88, 64), () => this.stepRoom(-1));
+    this.nextButton = new Button(302, 12, 32, 32, ">", rgb(120, 88, 64), () => this.stepRoom(1));
     this.buttons.push(this.feedButton, this.playButton, this.decorateButton, this.sleepButton, this.adoptOpenButton,
-      this.doneButton, new Button(1090, 10, 174, 36, "Save & quit   [Esc]", MUTED, () => this.host.quitToTitle()));
-    SHELVES.forEach((s, i) => {
-      const b = new Button(46, 642 + i * 46, 124, 38, s.title, MUTED, () => {
-        this.shelf = s.id;
-        this.selected = null;
-      });
-      this.shelfButtons.set(s.id, b);
-      this.buttons.push(b);
-    });
-    this.adoptButtons.push(
-      new Button(470, 566, 200, 50, "Adopt   [Enter]", GREEN, () => this.adopt()),
-      new Button(690, 566, 120, 50, "Not now", MUTED, () => { this.adopting = false; }),
-      new Button(760, 482, 132, 34, "New name", MUTED, () => this.newName()),
-    );
+      this.houseButton, this.doneButton, this.prevButton, this.nextButton,
+      new Button(1090, 10, 174, 36, "Save & quit   [Esc]", MUTED, () => this.host.quitToTitle()));
   }
 
   private get p(): Progress {
     return this.host.progress;
   }
 
+  get room(): Room {
+    const r = this.p.house.rooms[this.slot];
+    if (r) return r;
+    this.slot = this.p.house.rooms.findIndex((x) => x !== null);
+    return this.p.house.rooms[this.slot]!;
+  }
+
+  get bounds(): Bounds {
+    return roomBounds(this.room.level);
+  }
+
+  private get petMinY(): number {
+    return this.bounds.floorY + 60;
+  }
+
+  private get petMaxY(): number {
+    return this.bounds.bottom - 14;
+  }
+
   /** Called each time the barista comes home. */
   enter(): void {
     const p = this.p;
     p.careToday();
-    this.decorating = false;
-    this.selected = null;
-    this.drag = null;
-    this.ball = null;
-    this.floats = [];
-    this.noteTime = 0;
-    this.bowlFull = false;
-    this.barista.stop();
-    this.barista.x = 140;
-    this.barista.y = ROOM.bottom - 40;
-    this.pet.stop();
-    this.pet.x = 640;
-    this.pet.y = ROOM.bottom - 70;
-    this.petState = "idle";
-    this.petTimer = 1.5;
-    this.barista.walkTo(300, ROOM.bottom - 46);
+    this.overlay = "none";
+    this.slot = Math.max(0, p.house.rooms.findIndex((r) => r?.type === "bedroom"));
+    this.arrive();
+    if (p.house.style === null) {
+      this.styleChoice = "cottage";
+      this.overlay = "style";
+      return;
+    }
     if (!p.pet) {
       this.openAdoption();
       return;
@@ -173,6 +192,46 @@ export class Home {
     }
   }
 
+  /** Puts the barista by the door and the pet nearby, in the room on screen. */
+  private arrive(): void {
+    const b = this.bounds;
+    this.decorating = false;
+    this.selected = null;
+    this.drag = null;
+    this.ball = null;
+    this.floats = [];
+    this.noteTime = 0;
+    this.bowlFull = false;
+    this.barista.stop();
+    this.barista.x = b.left + 90;
+    this.barista.y = b.bottom - 40;
+    this.barista.walkTo(b.left + 260, b.bottom - 46);
+    this.pet.stop();
+    this.pet.speed = 110;
+    this.pet.x = b.left + 160;
+    this.pet.y = b.bottom - 70;
+    this.petState = "idle";
+    this.petTimer = 1.5;
+  }
+
+  goToRoom(slot: number): void {
+    if (!this.p.house.rooms[slot] || slot === this.slot) return;
+    this.slot = slot;
+    this.arrive();
+    this.host.audio.play("door");
+  }
+
+  private stepRoom(dir: number): void {
+    const rooms = this.p.house.rooms;
+    for (let i = 1; i <= rooms.length; i++) {
+      const s = (this.slot + dir * i + rooms.length * 2) % rooms.length;
+      if (rooms[s]) {
+        this.goToRoom(s);
+        return;
+      }
+    }
+  }
+
   // ===================================================================== actions
 
   private say(message: string): void {
@@ -186,18 +245,26 @@ export class Home {
   }
 
   private placedOf(id: string): Placed | undefined {
-    return this.p.placed.find((pl) => pl.item.id === id);
+    return this.room.placed.find((pl) => pl.item.id === id);
   }
 
   setDecorating(on: boolean): void {
     this.decorating = on;
     this.selected = null;
     this.drag = null;
-    if (!on) this.p.save();
+    if (on) {
+      // open the shop on this room's own furniture
+      const shelves: Record<RoomType, Shelf> = {
+        bedroom: "bedroom", living: "living", kitchen: "kitchen", bathroom: "bathroom", study: "fun", playroom: "pets",
+      };
+      this.shelf = shelves[this.room.type];
+    } else {
+      this.p.save();
+    }
   }
 
   private openAdoption(): void {
-    this.adopting = true;
+    this.overlay = "adopt";
     this.adoptSpecies = SPECIES[Math.floor(Math.random() * SPECIES.length)].id;
     this.adoptColor = PET_COLORS[Math.floor(Math.random() * PET_COLORS.length)].id;
     this.newName();
@@ -212,13 +279,38 @@ export class Home {
   adopt(): void {
     this.p.pet = { species: this.adoptSpecies, color: this.adoptColor, name: this.adoptName, love: 10 };
     this.p.save();
-    this.adopting = false;
+    this.overlay = "none";
     this.host.audio.play("adopt");
     this.say(`Welcome home, ${this.adoptName}!`);
-    this.pet.x = 180;
-    this.pet.y = ROOM.bottom - 60;
+    this.pet.x = this.bounds.left + 150;
+    this.pet.y = this.bounds.bottom - 60;
     this.setPet("happy", 1.4);
     this.hearts(this.pet.x, this.pet.y - 70, 3);
+  }
+
+  /** Picks the house style: free the first time, a small fee to repaint later. */
+  chooseStyle(): void {
+    const p = this.p;
+    const first = p.house.style === null;
+    if (!first) {
+      if (this.styleChoice === p.house.style) {
+        this.overlay = "map";
+        return;
+      }
+      if (p.coins < RESTYLE_COST) {
+        this.nope(`Repainting costs $${RESTYLE_COST}.`);
+        return;
+      }
+      p.coins -= RESTYLE_COST;
+      this.host.audio.play("buy");
+    } else {
+      this.host.audio.play("adopt");
+    }
+    p.house.style = this.styleChoice;
+    p.save();
+    this.say(first ? `Welcome to your ${styleById(this.styleChoice).title.toLowerCase()}!` : "Fresh paint everywhere!");
+    if (first && !p.pet) this.openAdoption();
+    else this.overlay = first ? "none" : "map";
   }
 
   private love(amount: number): void {
@@ -235,7 +327,9 @@ export class Home {
     if (!p.pet) return;
     const bowl = this.placedOf("bowl");
     if (!bowl) {
-      this.nope("Put the food bowl down first: Decorate, then Cozy things.");
+      const where = p.rooms().find((r) => r.placed.some((pl) => pl.item.id === "bowl"));
+      this.nope(where ? `The food bowl is in the ${roomTitle(where.type).toLowerCase()}.`
+        : "Put a food bowl down first: Decorate, then Pets.");
       return;
     }
     if (p.petFedDay === p.day) {
@@ -251,19 +345,18 @@ export class Home {
     this.say(`Dinner time, ${p.pet.name}!`);
     this.petState = "walk";
     const side = this.pet.x < bowl.x ? -1 : 1;
-    this.pet.walkTo(bowl.x + side * 34, Math.max(PET_MIN_Y, bowl.y + 2), () => {
+    this.pet.walkTo(bowl.x + side * 34, Math.max(this.petMinY, bowl.y + 2), () => {
       this.pet.facing = -side;
       this.setPet("eat", 2.8);
     });
   }
 
   throwBall(): void {
-    const p = this.p;
-    if (!p.pet) return;
-    if (this.ball) return;
-    const dir = this.barista.x > 640 ? -1 : 1;
-    const toX = Math.max(90, Math.min(W - 90, this.barista.x + dir * (200 + Math.random() * 260)));
-    const toY = PET_MIN_Y + Math.random() * (PET_MAX_Y - PET_MIN_Y);
+    if (!this.p.pet || this.ball) return;
+    const b = this.bounds;
+    const dir = this.barista.x > (b.left + b.right) / 2 ? -1 : 1;
+    const toX = Math.max(b.left + 60, Math.min(b.right - 60, this.barista.x + dir * (200 + Math.random() * 260)));
+    const toY = this.petMinY + Math.random() * (this.petMaxY - this.petMinY);
     const fromX = this.barista.x + 24;
     const fromY = this.barista.y - 70;
     this.ball = { fromX, fromY, x: fromX, y: fromY, toX, toY, age: 0, state: "flying" };
@@ -277,7 +370,6 @@ export class Home {
     const ball = this.ball;
     if (!ball) return;
     if (ball.state === "flying") {
-      // got there first: wait for it
       this.petState = "chase";
       return;
     }
@@ -285,7 +377,7 @@ export class Home {
     this.host.audio.play("squeak");
     this.petState = "fetch";
     const side = this.pet.x < this.barista.x ? -1 : 1;
-    this.pet.walkTo(this.barista.x + side * 56, Math.max(PET_MIN_Y, this.barista.y - 4), () => this.dropBall());
+    this.pet.walkTo(this.barista.x + side * 56, Math.max(this.petMinY, this.barista.y - 4), () => this.dropBall());
   }
 
   private dropBall(): void {
@@ -326,48 +418,42 @@ export class Home {
 
   private setPet(state: PetState, seconds: number): void {
     this.petState = state;
-    this.pet.speed = 110;
     this.petTimer = seconds;
+    this.pet.speed = 110;
   }
 
   // ----------------------------------------------------------- furniture
 
   private pressCard(f: Furniture): void {
     const p = this.p;
-    const placed = this.placedOf(f.id);
-    if (placed) {
-      this.selected = placed;
-      this.host.audio.play("click");
-      return;
-    }
-    if (!p.ownsFurniture(f.id)) {
+    if (p.stored(f.id) <= 0) {
       if (p.coins < f.cost) {
         this.nope(`You need $${f.cost} for the ${f.title.toLowerCase()}.`);
         return;
       }
       p.coins -= f.cost;
-      p.furniture.add(f.id);
+      p.furniture.set(f.id, p.ownedCount(f.id) + 1);
       this.host.audio.play("buy");
       this.say(`Bought the ${f.title.toLowerCase()}! Drag it where you like.`);
     } else {
       this.host.audio.play("place");
     }
-    const spot = f.spot === "wall" ? { x: 380, y: 200 } : f.spot === "rug" ? { x: 640, y: 520 } : { x: 640, y: 520 };
+    const b = this.bounds;
+    const spot = f.spot === "wall" ? { x: b.left + 160, y: 200 } : { x: (b.left + b.right) / 2, y: 520 };
     const piece: Placed = { item: f, x: spot.x, y: spot.y, flip: false };
-    clampPlacement(piece);
-    p.placed.push(piece);
+    clampPlacement(piece, b);
+    this.room.placed.push(piece);
     this.selected = piece;
     p.save();
   }
 
   private putAway(piece: Placed): void {
-    const p = this.p;
-    p.placed = p.placed.filter((pl) => pl !== piece);
+    this.room.placed = this.room.placed.filter((pl) => pl !== piece);
     if (piece.item.id === "bowl") this.bowlFull = false;
     this.selected = null;
     this.host.audio.play("pop");
     this.say(`${piece.item.title} put away. It's still yours to place again.`);
-    p.save();
+    this.p.save();
   }
 
   private flip(piece: Placed): void {
@@ -376,10 +462,70 @@ export class Home {
     this.p.save();
   }
 
+  // ----------------------------------------------------------- the house
+
+  openMap(): void {
+    this.overlay = "map";
+    this.decorating = false;
+    this.selected = null;
+    this.mapPick = { kind: "slot", slot: this.slot };
+  }
+
+  buildRoom(slot: number, type: RoomType): void {
+    const p = this.p;
+    const info = ROOM_TYPES.find((r) => r.id === type)!;
+    if (p.house.rooms[slot] || p.hasRoom(type)) return;
+    if (p.coins < info.cost) {
+      this.nope(`You need $${info.cost} for the ${info.title.toLowerCase()}.`);
+      return;
+    }
+    p.coins -= info.cost;
+    p.house.rooms[slot] = { type, level: 1, placed: [] };
+    p.save();
+    this.host.audio.play("buy");
+    this.say(`The ${info.title.toLowerCase()} is ready! Go and furnish it.`);
+  }
+
+  buildFloor(): void {
+    const p = this.p;
+    if (p.house.floors >= MAX_FLOORS) return;
+    const cost = FLOOR_COSTS[p.house.floors];
+    if (p.coins < cost) {
+      this.nope(`You need $${cost} to build the ${FLOOR_NAMES[p.house.floors].toLowerCase()}.`);
+      return;
+    }
+    p.coins -= cost;
+    p.house.floors++;
+    for (let i = 0; i < SLOTS_PER_FLOOR; i++) p.house.rooms.push(null);
+    p.save();
+    this.host.audio.play("buy");
+    this.say(`The ${FLOOR_NAMES[p.house.floors - 1].toLowerCase()} is built! Add some rooms.`);
+    this.mapPick = { kind: "slot", slot: (p.house.floors - 1) * SLOTS_PER_FLOOR };
+  }
+
+  expand(room: Room): void {
+    const p = this.p;
+    if (room.level >= 3) return;
+    const cost = EXPAND_COSTS[room.level];
+    if (p.coins < cost) {
+      this.nope(`You need $${cost} to expand the ${roomTitle(room.type).toLowerCase()}.`);
+      return;
+    }
+    p.coins -= cost;
+    room.level++;
+    p.save();
+    this.host.audio.play("buy");
+    this.say(`The ${roomTitle(room.type).toLowerCase()} is now ${LEVEL_NAMES[room.level - 1].toLowerCase()}!`);
+  }
+
   // ===================================================================== layout
 
+  private shelfTab(i: number): Rect {
+    return { x: 46 + i * 148, y: 634, w: 140, h: 26 };
+  }
+
   private cardRect(i: number): Rect {
-    return { x: 186 + i * 116, y: 638, w: 108, h: 142 };
+    return { x: 46 + i * 116, y: 666, w: 108, h: 116 };
   }
 
   private shelfItems(): Furniture[] {
@@ -394,10 +540,9 @@ export class Home {
     return { flip: { x: cx - 92, y, w: 80, h: 28 }, away: { x: cx - 6, y, w: 98, h: 28 } };
   }
 
-  /** Placed pieces in drawing order: wall, then rugs, then floor pieces from back to front. */
   private drawOrder(): Placed[] {
     const rank = { wall: 0, rug: 1, floor: 2 } as const;
-    return [...this.p.placed].sort((a, b) => rank[a.item.spot] - rank[b.item.spot] || (a.item.spot === "floor" ? a.y - b.y : 0));
+    return [...this.room.placed].sort((a, b) => rank[a.item.spot] - rank[b.item.spot] || (a.item.spot === "floor" ? a.y - b.y : 0));
   }
 
   private pieceAt(x: number, y: number): Placed | null {
@@ -409,12 +554,12 @@ export class Home {
   }
 
   private petHit(x: number, y: number): boolean {
-    return this.p.pet !== null && Math.abs(x - this.pet.x) < 36 && y > this.pet.y - 66 && y < this.pet.y + 6;
+    return this.p.pet !== null && Math.abs(x - this.pet.x) < 36 && y > this.pet.y - 70 && y < this.pet.y + 6;
   }
 
-  private visibleButtons(): Button[] {
-    if (this.adopting) return this.adoptButtons;
-    return this.buttons.filter((b) => b.visible);
+  private doorRect(): Rect {
+    const b = this.bounds;
+    return { x: b.left + 36, y: 160, w: 104, h: b.floorY - 160 };
   }
 
   private refreshButtons(): void {
@@ -427,30 +572,102 @@ export class Home {
     this.sleepButton.visible = care;
     this.adoptOpenButton.visible = care && pet === null;
     this.doneButton.visible = this.decorating;
+    this.houseButton.visible = !this.decorating;
+    const several = p.rooms().length > 1;
+    this.prevButton.visible = several;
+    this.nextButton.visible = several;
     this.sleepButton.label = `Sleep  ·  off to Day ${p.day}   [Enter]`;
     this.feedButton.enabled = pet !== null && p.petFedDay !== p.day;
     this.feedButton.label = this.feedButton.enabled ? "Feed   [F]" : "Fed  ✓";
     this.playButton.enabled = this.ball === null;
-    for (const [shelf, b] of this.shelfButtons) {
-      b.visible = this.decorating;
-      b.color = shelf === this.shelf ? WOOD_DARK : rgb(200, 180, 154);
+  }
+
+  // ===================================================================== overlays' buttons
+
+  private overlayActions(): Action[] {
+    const out: Action[] = [];
+    const add = (x: number, y: number, w: number, h: number, label: string, color: Color, run: () => void, enabled = true) => {
+      const button = new Button(x, y, w, h, label, color, run);
+      button.enabled = enabled;
+      button.hover = button.hit(this.host.mouseX, this.host.mouseY) ? 1 : 0;
+      out.push({ button, run });
+    };
+    const p = this.p;
+    switch (this.overlay) {
+      case "style": {
+        if (p.house.style === null) {
+          add(490, 586, 300, 52, "Move in   [Enter]", GREEN, () => this.chooseStyle());
+        } else {
+          const same = this.styleChoice === p.house.style;
+          add(430, 586, 260, 52, same ? "Keep this style" : `Repaint  ·  $${RESTYLE_COST}`, GREEN, () => this.chooseStyle(),
+            same || p.coins >= RESTYLE_COST);
+          add(710, 586, 140, 52, "Back", MUTED, () => { this.overlay = "map"; });
+        }
+        break;
+      }
+      case "adopt":
+        add(470, 566, 200, 50, "Adopt   [Enter]", GREEN, () => this.adopt());
+        add(690, 566, 120, 50, "Not now", MUTED, () => { this.overlay = "none"; });
+        add(760, 482, 132, 34, "New name", MUTED, () => this.newName());
+        break;
+      case "map": {
+        const x = 830, w = 270;
+        const pick = this.mapPick;
+        if (pick.kind === "floor") {
+          const cost = FLOOR_COSTS[p.house.floors];
+          add(x, 300, w, 50, `Build it  ·  $${cost}`, ORANGE, () => this.buildFloor(), p.coins >= cost);
+        } else {
+          const room = p.house.rooms[pick.slot];
+          if (room) {
+            const here = pick.slot === this.slot;
+            add(x, 280, w, 50, here ? "You're here  ·  close map" : "Go to this room   [Enter]", GREEN, () => {
+              this.goToRoom(pick.slot);
+              this.overlay = "none";
+            });
+            if (room.level < 3) {
+              const cost = EXPAND_COSTS[room.level];
+              add(x, 342, w, 46, `Expand to ${LEVEL_NAMES[room.level]}  ·  $${cost}`, ORANGE, () => this.expand(room), p.coins >= cost);
+            }
+          } else {
+            ROOM_TYPES.filter((t) => !p.hasRoom(t.id)).forEach((t, i) => {
+              add(x, 250 + i * 50, w, 42, `${t.title}  ·  $${t.cost}`, ORANGE, () => this.buildRoom(pick.slot, t.id), p.coins >= t.cost);
+            });
+          }
+        }
+        add(x, 616, 130, 44, "Repaint", rgb(170, 130, 190), () => {
+          this.styleChoice = p.house.style ?? "cottage";
+          this.overlay = "style";
+        });
+        add(x + 140, 616, 130, 44, "Close   [Esc]", MUTED, () => { this.overlay = "none"; });
+        break;
+      }
+      case "none":
+        break;
     }
+    return out;
   }
 
   // ===================================================================== input
 
   press(x: number, y: number): void {
+    if (this.overlay !== "none") {
+      for (const a of this.overlayActions()) {
+        if (a.button.hit(x, y)) {
+          this.host.audio.play("click");
+          a.run();
+          return;
+        }
+      }
+      this.pressOverlay(x, y);
+      return;
+    }
     this.refreshButtons();
-    for (const b of this.visibleButtons()) {
+    for (const b of this.buttons) {
       if (b.hit(x, y)) {
         this.host.audio.play("click");
         b.action();
         return;
       }
-    }
-    if (this.adopting) {
-      this.pressAdoption(x, y);
-      return;
     }
     if (this.decorating) {
       this.pressDecorating(x, y);
@@ -461,33 +678,77 @@ export class Home {
       return;
     }
     const piece = this.pieceAt(x, y);
-    if (piece?.item.id === "bowl" && this.p.pet && this.p.petFedDay !== this.p.day) {
+    const id = piece?.item.id;
+    if (id === "bowl" && this.p.pet && this.p.petFedDay !== this.p.day) {
       this.feed();
       return;
     }
-    if (piece?.item.id === "record") {
+    if (id === "record") {
       this.host.audio.toggleMusic();
       this.say(this.host.audio.musicOn ? "The record spins up again." : "You lift the needle. Nice and quiet.");
       return;
     }
-    if (y > ROOM.floorY + 30 && y < ROOM.bottom) {
-      this.barista.walkTo(Math.max(70, Math.min(W - 70, x)), Math.max(ROOM.floorY + 70, Math.min(ROOM.bottom - 10, y + 40)));
+    if (id === "piano") {
+      this.host.audio.play("adopt");
+      return;
+    }
+    if (id === "duck") {
+      this.host.audio.play("squeak");
+      return;
+    }
+    if (contains(this.doorRect(), x, y)) {
+      this.host.audio.play("click");
+      this.openMap();
+      return;
+    }
+    const b = this.bounds;
+    if (y > b.floorY + 30 && y < b.bottom && x > b.left && x < b.right) {
+      this.barista.walkTo(Math.max(b.left + 40, Math.min(b.right - 40, x)), Math.max(b.floorY + 70, Math.min(b.bottom - 10, y + 40)));
     }
   }
 
-  private pressAdoption(x: number, y: number): void {
-    SPECIES.forEach((s, i) => {
-      if (contains(this.speciesRect(i), x, y)) {
-        this.adoptSpecies = s.id;
-        this.host.audio.play("pat");
+  private pressOverlay(x: number, y: number): void {
+    switch (this.overlay) {
+      case "style":
+        STYLES.forEach((s, i) => {
+          if (contains(this.styleRect(i), x, y)) {
+            this.styleChoice = s.id;
+            this.host.audio.play("click");
+          }
+        });
+        break;
+      case "adopt":
+        SPECIES.forEach((s, i) => {
+          if (contains(this.speciesRect(i), x, y)) {
+            this.adoptSpecies = s.id;
+            this.host.audio.play("pat");
+          }
+        });
+        PET_COLORS.forEach((c, i) => {
+          if (contains(this.colorRect(i), x, y)) {
+            this.adoptColor = c.id;
+            this.host.audio.play("click");
+          }
+        });
+        break;
+      case "map": {
+        const floors = this.p.house.floors;
+        for (let s = 0; s < floors * SLOTS_PER_FLOOR; s++) {
+          if (contains(this.cellRect(s), x, y)) {
+            this.mapPick = { kind: "slot", slot: s };
+            this.host.audio.play("click");
+            return;
+          }
+        }
+        if (floors < MAX_FLOORS && contains(this.ghostFloorRect(), x, y)) {
+          this.mapPick = { kind: "floor" };
+          this.host.audio.play("click");
+        }
+        break;
       }
-    });
-    PET_COLORS.forEach((c, i) => {
-      if (contains(this.colorRect(i), x, y)) {
-        this.adoptColor = c.id;
-        this.host.audio.play("click");
-      }
-    });
+      case "none":
+        break;
+    }
   }
 
   private pressDecorating(x: number, y: number): void {
@@ -503,6 +764,13 @@ export class Home {
       }
     }
     if (y >= PANEL_Y) {
+      SHELVES.forEach((s, i) => {
+        if (contains(this.shelfTab(i), x, y)) {
+          this.shelf = s.id;
+          this.selected = null;
+          this.host.audio.play("click");
+        }
+      });
       this.shelfItems().forEach((f, i) => {
         if (contains(this.cardRect(i), x, y)) this.pressCard(f);
       });
@@ -525,18 +793,35 @@ export class Home {
   }
 
   key(key: string): boolean {
-    if (this.adopting) {
-      if (key === "Enter" || key === " ") {
-        this.adopt();
-        return true;
-      }
-      if (key === "Escape") {
-        this.adopting = false;
-        return true;
-      }
-      return false;
-    }
     const k = key.length === 1 ? key.toLowerCase() : key;
+    const enter = k === "Enter" || k === " ";
+    switch (this.overlay) {
+      case "style":
+        if (enter) this.chooseStyle();
+        else if (k === "Escape" && this.p.house.style !== null) this.overlay = "map";
+        else return false;
+        return true;
+      case "adopt":
+        if (enter) this.adopt();
+        else if (k === "Escape") this.overlay = "none";
+        else return false;
+        return true;
+      case "map": {
+        if (k === "Escape" || k === "h") {
+          this.overlay = "none";
+          return true;
+        }
+        const pick = this.mapPick;
+        if (enter && pick.kind === "slot" && this.p.house.rooms[pick.slot]) {
+          this.goToRoom(pick.slot);
+          this.overlay = "none";
+          return true;
+        }
+        return false;
+      }
+      case "none":
+        break;
+    }
     if (this.decorating) {
       if (k === "d" || k === "Escape" || k === "Enter") {
         this.setDecorating(false);
@@ -569,28 +854,47 @@ export class Home {
       case "b":
         this.throwBall();
         return true;
+      case "h":
+        this.openMap();
+        return true;
+      case "ArrowLeft":
+        this.stepRoom(-1);
+        return true;
+      case "ArrowRight":
+        this.stepRoom(1);
+        return true;
     }
     return false;
   }
 
   wantsHand(): boolean {
     const mx = this.host.mouseX, my = this.host.mouseY;
-    this.refreshButtons();
-    if (this.visibleButtons().some((b) => b.hit(mx, my))) return true;
-    if (this.adopting) {
-      return SPECIES.some((_, i) => contains(this.speciesRect(i), mx, my))
-        || PET_COLORS.some((_, i) => contains(this.colorRect(i), mx, my));
+    if (this.overlay !== "none") {
+      if (this.overlayActions().some((a) => a.button.hit(mx, my))) return true;
+      switch (this.overlay) {
+        case "style": return STYLES.some((_, i) => contains(this.styleRect(i), mx, my));
+        case "adopt": return SPECIES.some((_, i) => contains(this.speciesRect(i), mx, my))
+          || PET_COLORS.some((_, i) => contains(this.colorRect(i), mx, my));
+        case "map": {
+          const n = this.p.house.floors * SLOTS_PER_FLOOR;
+          for (let s = 0; s < n; s++) if (contains(this.cellRect(s), mx, my)) return true;
+          return this.p.house.floors < MAX_FLOORS && contains(this.ghostFloorRect(), mx, my);
+        }
+      }
     }
+    this.refreshButtons();
+    if (this.buttons.some((b) => b.hit(mx, my))) return true;
     if (this.decorating) {
       if (this.selected) {
         const bar = this.toolbar(this.selected);
         if (contains(bar.flip, mx, my) || contains(bar.away, mx, my)) return true;
       }
-      return this.pieceAt(mx, my) !== null || this.shelfItems().some((_, i) => contains(this.cardRect(i), mx, my));
+      return this.pieceAt(mx, my) !== null || this.shelfItems().some((_, i) => contains(this.cardRect(i), mx, my))
+        || SHELVES.some((_, i) => contains(this.shelfTab(i), mx, my));
     }
-    if (this.petHit(mx, my)) return true;
-    const piece = this.pieceAt(mx, my);
-    return piece?.item.id === "record" || (piece?.item.id === "bowl" && this.p.pet !== null && this.p.petFedDay !== this.p.day);
+    if (this.petHit(mx, my) || contains(this.doorRect(), mx, my)) return true;
+    const id = this.pieceAt(mx, my)?.item.id;
+    return id === "record" || id === "piano" || id === "duck" || (id === "bowl" && this.p.pet !== null && this.p.petFedDay !== this.p.day);
   }
 
   // ===================================================================== update
@@ -598,7 +902,7 @@ export class Home {
   update(dt: number): void {
     const mx = this.host.mouseX, my = this.host.mouseY;
     this.refreshButtons();
-    for (const b of [...this.buttons, ...this.adoptButtons]) b.updateHover(mx, my, dt);
+    for (const b of this.buttons) b.updateHover(mx, my, dt);
     this.noteTime -= dt;
     for (const f of this.floats) f.age += dt;
     this.floats = this.floats.filter((f) => f.age < 1.4);
@@ -610,7 +914,7 @@ export class Home {
       if (Math.abs(nx - d.placed.x) + Math.abs(ny - d.placed.y) > 1) d.moved = true;
       d.placed.x = nx;
       d.placed.y = ny;
-      clampPlacement(d.placed);
+      clampPlacement(d.placed, this.bounds);
     }
 
     this.barista.update(dt);
@@ -632,7 +936,7 @@ export class Home {
         ball.y = this.pet.y - 22;
       }
     }
-    if (this.p.pet && !this.adopting) this.updatePet(dt);
+    if (this.p.pet && this.overlay !== "adopt") this.updatePet(dt);
   }
 
   private updatePet(dt: number): void {
@@ -669,22 +973,22 @@ export class Home {
 
   private choosePetActivity(): void {
     const roll = Math.random();
-    const bed = this.placedOf("petbed") ?? this.placedOf("rug") ?? this.placedOf("striperug");
+    const b = this.bounds;
+    const bed = this.placedOf("petbed") ?? this.placedOf("rug") ?? this.placedOf("striperug") ?? this.placedOf("bathmat");
     if (roll < 0.2 && bed) {
       const y = bed.item.spot === "rug" ? bed.y + 4 : bed.y + 1;
       this.petState = "walk";
-      this.pet.walkTo(bed.x, Math.max(PET_MIN_Y, Math.min(PET_MAX_Y + 10, y)), () => this.setPet("sleep", 8 + Math.random() * 6));
+      this.pet.walkTo(bed.x, Math.max(this.petMinY, Math.min(this.petMaxY + 10, y)), () => this.setPet("sleep", 8 + Math.random() * 6));
     } else if (roll < 0.4) {
-      // come say hi
       this.petState = "walk";
       const side = this.pet.x < this.barista.x ? -1 : 1;
-      this.pet.walkTo(this.barista.x + side * 60, Math.max(PET_MIN_Y, this.barista.y - 6), () => {
+      this.pet.walkTo(this.barista.x + side * 60, Math.max(this.petMinY, this.barista.y - 6), () => {
         this.pet.facing = -side;
         this.setPet("idle", 3);
       });
     } else if (roll < 0.85) {
       this.petState = "walk";
-      this.pet.walkTo(80 + Math.random() * (W - 160), PET_MIN_Y + Math.random() * (PET_MAX_Y - PET_MIN_Y));
+      this.pet.walkTo(b.left + 60 + Math.random() * (b.right - b.left - 120), this.petMinY + Math.random() * (this.petMaxY - this.petMinY));
     } else {
       this.setPet("idle", 3);
     }
@@ -699,73 +1003,53 @@ export class Home {
     this.drawTopBar(g);
     this.drawPanel(g, t);
     for (const b of this.buttons) drawButton(g, b);
+    switch (this.overlay) {
+      case "style": this.drawStyleChooser(g, t); break;
+      case "adopt": this.drawAdoption(g, t); break;
+      case "map": this.drawMap(g); break;
+      case "none": break;
+    }
+    if (this.overlay !== "none") for (const a of this.overlayActions()) drawButton(g, a.button);
     this.drawNote(g);
-    if (this.adopting) this.drawAdoption(g, t);
   }
 
   private drawRoom(g: G, t: number): void {
-    // the walls of the flat
-    fillRect(g, 0, 0, W, H, rgb(92, 66, 50));
-    const { left, right, top, floorY, bottom } = ROOM;
-    gradientRect(g, left, top, right - left, floorY - top, top, rgb(250, 236, 222), floorY, rgb(240, 220, 204));
-    setFill(g, rgb(238, 214, 196, 160));
-    for (let y = top + 22; y < floorY - 30; y += 34) {
-      for (let x = left + 20 + ((y / 34) % 2) * 22; x < right; x += 44) fillEllipse(g, x - 3, y - 3, 6, 6);
-    }
-    fillRect(g, left, floorY - 28, right - left, 28, rgb(222, 190, 160));
-    fillRect(g, left, floorY - 30, right - left, 4, rgb(206, 170, 136));
-    // wooden floor
-    gradientRect(g, left, floorY, right - left, bottom - floorY, floorY, rgb(196, 146, 104), bottom, rgb(170, 120, 84));
-    setStroke(g, rgb(150, 104, 72, 110), 1.2, false);
-    for (let y = floorY + 26, row = 0; y < bottom; y += 26, row++) {
-      g.beginPath();
-      g.moveTo(left, y);
-      g.lineTo(right, y);
-      g.stroke();
-      for (let x = left + (row % 2) * 90 + 40; x < right; x += 180) {
-        g.beginPath();
-        g.moveTo(x, y - 26);
-        g.lineTo(x, y);
-        g.stroke();
-      }
-    }
-    fillRect(g, left, floorY, right - left, 6, rgb(150, 106, 74));
-    this.drawWindow(g, t);
-    this.drawDoor(g);
+    const room = this.room;
+    drawRoomShell(g, this.p.house.style ?? "cottage", room.type, this.bounds, t);
+    this.drawDoor(g, room.type === "bedroom");
 
     const order = this.drawOrder();
     for (const pl of order) {
       if (pl.item.spot !== "floor") this.drawPiece(g, pl, t);
     }
-    // floor pieces, the barista and the pet, back to front
     type Thing = { y: number; draw: () => void };
     const things: Thing[] = order.filter((pl) => pl.item.spot === "floor").map((pl) => ({ y: pl.y, draw: () => this.drawPiece(g, pl, t) }));
     const look = resolve(this.p.barista);
-    const bob = this.barista.walking ? Math.abs(Math.sin(this.barista.phase * 9)) * 4 : 0;
+    const bob = this.barista.walking ? Math.abs(Math.sin(this.barista.phase * 9)) * 3 : 0;
     things.push({
       y: this.barista.y,
       draw: () => {
         fillEllipse(g, this.barista.x - 34, this.barista.y - 6, 68, 12, rgb(60, 40, 28, 50));
-        drawCharacter(g, this.barista.x, this.barista.y - 116 * BARISTA_SCALE - bob, BARISTA_SCALE, look,
-          { time: t, seed: 5, feet: true, mood: this.petState === "happy" ? "delighted" : "normal" });
+        drawCharacter(g, this.barista.x, this.barista.y - FEET_Y * BARISTA_SCALE - bob, BARISTA_SCALE, look, {
+          time: t, seed: 5, walk: this.barista.walking ? this.barista.phase * 9 : undefined,
+          mood: this.petState === "happy" ? "delighted" : "normal",
+        });
       },
     });
     const pet = this.p.pet;
-    if (pet && !this.adopting) {
-      things.push({ y: this.pet.y + 0.5, draw: () => this.drawThePet(g, pet, t) });
-    }
-    things.sort((a, b) => a.y - b.y);
+    if (pet && this.overlay !== "adopt") things.push({ y: this.pet.y + 0.5, draw: () => this.drawThePet(g, pet, t) });
+    things.sort((a, c) => a.y - c.y);
     for (const thing of things) thing.draw();
 
     if (this.ball && this.ball.state !== "carried") {
-      const b = this.ball;
-      if (b.state === "flying") fillEllipse(g, b.x - 8, b.toY - 4, 16, 6, rgb(60, 40, 28, 40));
-      this.drawBall(g, b.x, b.y - 8);
+      const ball = this.ball;
+      if (ball.state === "flying") fillEllipse(g, ball.x - 8, ball.toY - 4, 16, 6, rgb(60, 40, 28, 40));
+      this.drawBall(g, ball.x, ball.y - 8);
     }
     for (const f of this.floats) {
       if (f.age < 0) continue;
       const a = 1 - f.age / 1.4;
-      if (f.text) centered(g, f.text, f.x, f.y - f.age * 40, font(18), alpha(GREEN, a));
+      if (f.text) centered(g, f.text, f.x, f.y - f.age * 40, BOLD_18, alpha(GREEN, a));
       else heart(g, f.x, f.y - f.age * 40, 20, alpha(rgb(236, 110, 130), a));
     }
     if (this.decorating && this.selected) this.drawSelection(g, this.selected);
@@ -777,17 +1061,17 @@ export class Home {
     if (this.decorating && !this.drag) {
       const hover = this.pieceAt(this.host.mouseX, this.host.mouseY) === pl && this.host.mouseY < PANEL_Y;
       if (hover && this.selected !== pl) {
-        const b = placedBounds(pl);
+        const r = placedBounds(pl);
         setStroke(g, rgb(255, 255, 255, 200), 2, false);
         g.setLineDash([6, 5]);
-        strokeRRect(g, b.x - 4, b.y - 4, b.w + 8, b.h + 8, 14);
+        strokeRRect(g, r.x - 4, r.y - 4, r.w + 8, r.h + 8, 14);
         g.setLineDash([]);
       }
     }
   }
 
   private drawThePet(g: G, pet: PetData, t: number): void {
-    let pose: PetPose = "sit";
+    let pose: PetPose;
     switch (this.petState) {
       case "sleep": pose = "sleep"; break;
       case "eat": pose = "eat"; break;
@@ -796,8 +1080,8 @@ export class Home {
     }
     drawPet(g, this.pet.x, this.pet.y, 1.15, pet, pose, this.pet.facing, t, this.pet.phase);
     if (this.ball?.state === "carried") this.drawBall(g, this.ball.x, this.ball.y);
-    if (!this.decorating && this.petHit(this.host.mouseX, this.host.mouseY) && pose !== "sleep") {
-      centered(g, pet.name, this.pet.x, this.pet.y - 84, BOLD_13, INK);
+    if (!this.decorating && this.overlay === "none" && this.petHit(this.host.mouseX, this.host.mouseY) && pose !== "sleep") {
+      centered(g, pet.name, this.pet.x, this.pet.y - 88, BOLD_13, INK);
     }
   }
 
@@ -812,82 +1096,37 @@ export class Home {
     g.stroke();
   }
 
-  private drawWindow(g: G, t: number): void {
-    const x = 520, y = 96, w = 240, h = 170;
-    fillRRect(g, x - 12, y - 12, w + 24, h + 24, 20, rgb(236, 220, 200));
-    g.save();
-    g.beginPath();
-    g.roundRect(x, y, w, h, 8);
-    g.clip();
-    gradientRect(g, x, y, w, h, y, rgb(70, 76, 140), y + h, rgb(236, 150, 140));
-    for (let i = 0; i < 14; i++) {
-      const sx = x + 10 + ((i * 53) % (w - 20));
-      const sy = y + 8 + ((i * 29) % 80);
-      const tw = 0.4 + 0.6 * Math.abs(Math.sin(t * 1.5 + i));
-      fillEllipse(g, sx - 1.5, sy - 1.5, 3, 3, rgb(255, 246, 220, Math.floor(255 * tw)));
-    }
-    fillEllipse(g, x + 166, y + 26, 34, 34, rgb(255, 244, 210));
-    fillEllipse(g, x + 176, y + 22, 30, 30, rgb(92, 92, 150));
-    // rooftops with lit windows
-    setFill(g, rgb(70, 60, 90));
-    const roofs = [[0, 120, 50], [46, 104, 44], [86, 128, 60], [140, 98, 46], [180, 116, 60]];
-    for (const [rx, ry, rw] of roofs) {
-      g.fillRect(x + rx, y + ry, rw, h - ry);
-      g.beginPath();
-      g.moveTo(x + rx - 4, y + ry);
-      g.lineTo(x + rx + rw / 2, y + ry - 16);
-      g.lineTo(x + rx + rw + 4, y + ry);
-      g.fill();
-    }
-    for (let i = 0; i < 8; i++) {
-      const [rx, ry, rw] = roofs[i % roofs.length];
-      fillRect(g, x + rx + 8 + (i * 13) % (rw - 16), y + ry + 12 + Math.floor(i / 5) * 18, 7, 9, rgb(255, 214, 130, 220));
-    }
-    g.restore();
-    setFill(g, rgb(236, 220, 200));
-    g.fillRect(x + w / 2 - 4, y, 8, h);
-    g.fillRect(x, y + h / 2 - 4, w, 8);
-    fillRRect(g, x - 20, y + h + 6, w + 40, 14, 8, rgb(222, 196, 168));
-    // curtains
-    for (const s of [-1, 1]) {
-      const cx = s < 0 ? x - 14 : x + w + 14;
-      g.beginPath();
-      g.moveTo(cx - 22, y - 22);
-      g.lineTo(cx + 22, y - 22);
-      g.quadraticCurveTo(cx + 6 * -s, y + h * 0.6, cx + 16 * -s, y + h + 20);
-      g.lineTo(cx + 16 * s, y + h + 20);
-      g.closePath();
-      setFill(g, rgb(232, 168, 168));
-      g.fill();
-    }
-    fillRRect(g, x - 48, y - 28, w + 96, 10, 10, WOOD_DARK);
-  }
-
-  private drawDoor(g: G): void {
-    const x = 66, y = 160, w = 104, h = ROOM.floorY - 160;
+  private drawDoor(g: G, coatHook: boolean): void {
+    const { x, y, w, h } = this.doorRect();
+    const over = !this.decorating && this.overlay === "none" && contains(this.doorRect(), this.host.mouseX, this.host.mouseY);
     fillRRect(g, x - 8, y - 8, w + 16, h + 8, 14, rgb(214, 180, 146));
-    fillRRect(g, x, y, w, h, 10, rgb(176, 120, 84));
+    fillRRect(g, x, y, w, h, 10, over ? rgb(190, 134, 96) : rgb(176, 120, 84));
     fillRRect(g, x + 14, y + 16, w - 28, 70, 10, rgb(160, 106, 74));
     fillRRect(g, x + 14, y + 100, w - 28, h - 120, 10, rgb(160, 106, 74));
     fillEllipse(g, x + w - 22, y + h / 2, 10, 10, rgb(236, 196, 110));
-    // a little coat hook with the apron hung up
-    fillRect(g, x + w + 22, y + 20, 30, 6, WOOD_DARK);
-    g.beginPath();
-    g.moveTo(x + w + 26, y + 26);
-    g.lineTo(x + w + 48, y + 26);
-    g.lineTo(x + w + 52, y + 80);
-    g.lineTo(x + w + 22, y + 80);
-    g.closePath();
-    setFill(g, resolve(this.p.barista).outfit);
-    g.fill();
-    fillRRect(g, x + w + 28, y + 34, 18, 40, 6, rgb(252, 248, 240));
+    if (over) {
+      fillRRect(g, x + w / 2 - 50, y - 34, 100, 24, 24, rgb(60, 40, 28, 190));
+      centered(g, "House map", x + w / 2, y - 17, BOLD_13, WHITE);
+    }
+    if (coatHook) {
+      fillRect(g, x + w + 22, y + 20, 30, 6, WOOD_DARK);
+      g.beginPath();
+      g.moveTo(x + w + 26, y + 26);
+      g.lineTo(x + w + 48, y + 26);
+      g.lineTo(x + w + 52, y + 80);
+      g.lineTo(x + w + 22, y + 80);
+      g.closePath();
+      setFill(g, resolve(this.p.barista).outfit);
+      g.fill();
+      fillRRect(g, x + w + 28, y + 34, 18, 40, 6, rgb(252, 248, 240));
+    }
   }
 
   private drawSelection(g: G, piece: Placed): void {
-    const b = placedBounds(piece);
+    const r0 = placedBounds(piece);
     setStroke(g, GREEN, 3, false);
     g.setLineDash([8, 6]);
-    strokeRRect(g, b.x - 6, b.y - 6, b.w + 12, b.h + 12, 16);
+    strokeRRect(g, r0.x - 6, r0.y - 6, r0.w + 12, r0.h + 12, 16);
     g.setLineDash([]);
     const bar = this.toolbar(piece);
     const mx = this.host.mouseX, my = this.host.mouseY;
@@ -904,14 +1143,18 @@ export class Home {
     fillRect(g, 0, 0, W, 56, WOOD_DARK);
     fillRect(g, 0, 52, W, 4, rgb(110, 78, 54));
     drawPortrait(g, 32, 28, 22, resolve(p.barista), { time: this.host.time, seed: 5, ring: rgb(236, 214, 180), bg: rgb(250, 240, 222) });
-    text(g, "Home sweet home", 66, 34, H2, CREAM);
-    text(g, `Evening, before Day ${p.day}`, 66 + textWidth(g, "Home sweet home", H2) + 14, 33, SCRIPT, rgb(226, 204, 170));
-    coin(g, 560, 28, 12);
-    text(g, `$${p.coins}`, 578, 36, font(18), CREAM);
+    const room = this.room;
+    const title = roomTitle(room.type);
+    const floor = FLOOR_NAMES[Math.floor(this.slot / SLOTS_PER_FLOOR)];
+    centered(g, title, 202, 30, fit(g, title, H2, 186), CREAM);
+    centered(g, `${floor}  ·  ${LEVEL_NAMES[room.level - 1]}`, 202, 47, SMALL, rgb(226, 204, 170));
+    coin(g, 390, 28, 12);
+    text(g, `$${p.coins}`, 408, 36, BOLD_18, CREAM);
     const comfort = p.comfort();
-    heart(g, 680, 28, 18, rgb(236, 130, 140));
-    text(g, `Comfort ${comfort}`, 696, 34, BOLD_15, CREAM);
-    text(g, comfort > 0 ? `tips +${comfort}% tomorrow` : "add furniture to rest better", 800, 33, SMALL, rgb(226, 204, 170));
+    heart(g, 520, 28, 18, rgb(236, 130, 140));
+    text(g, `Comfort ${comfort}`, 536, 34, BOLD_15, CREAM);
+    text(g, `tips +${comfort}% tomorrow`, 650, 33, SMALL, rgb(226, 204, 170));
+    text(g, `Evening before Day ${p.day}`, 790, 33, SMALL, rgb(226, 204, 170));
   }
 
   private drawPanel(g: G, t: number): void {
@@ -924,7 +1167,7 @@ export class Home {
     const pet = p.pet;
     if (pet) {
       fillEllipse(g, 52, 646, 104, 104, rgb(246, 234, 214));
-      drawPet(g, 104, 732, 1.1, pet, "sit", 1, t);
+      drawPet(g, 104, 736, 1.1, pet, "sit", 1, t);
       text(g, pet.name, 176, 672, H2, INK);
       const kind = SPECIES.find((s) => s.id === pet.species)!.title.toLowerCase();
       text(g, `Your ${kind}`, 176 + textWidth(g, pet.name, H2) + 10, 671, SMALL, SOFT_INK);
@@ -959,40 +1202,52 @@ export class Home {
   private drawShop(g: G, t: number): void {
     const p = this.p;
     const mx = this.host.mouseX, my = this.host.mouseY;
-    this.shelfItems().forEach((f, i) => {
+    SHELVES.forEach((s, i) => {
+      const r = this.shelfTab(i);
+      const on = s.id === this.shelf;
+      const over = contains(r, mx, my);
+      fillRRect(g, r.x, r.y, r.w, r.h, r.h, on ? WOOD_DARK : over ? rgb(226, 206, 178) : rgb(240, 226, 204));
+      centered(g, s.title, r.x + r.w / 2, r.y + 18, BOLD_13, on ? WHITE : INK);
+    });
+    const items = this.shelfItems();
+    items.forEach((f, i) => {
       const r = this.cardRect(i);
       const over = contains(r, mx, my);
-      const placed = p.isPlaced(f.id);
-      const owned = p.ownsFurniture(f.id);
+      const stored = p.stored(f.id);
+      const owned = p.ownedCount(f.id);
       const lift = over ? 2 : 0;
       fillRRect(g, r.x, r.y + 3, r.w, r.h, 18, rgb(60, 40, 25, 30));
       fillRRect(g, r.x, r.y - lift, r.w, r.h, 18, over ? rgb(255, 246, 230) : WHITE);
-      setStroke(g, placed ? GREEN : LINE, placed ? 2.5 : 1.4, false);
+      setStroke(g, stored > 0 ? GREEN : LINE, stored > 0 ? 2.5 : 1.4, false);
       strokeRRect(g, r.x, r.y - lift, r.w, r.h, 18);
       g.save();
       g.beginPath();
-      g.rect(r.x + 4, r.y + 4 - lift, r.w - 8, 92);
+      g.rect(r.x + 4, r.y + 4 - lift, r.w - 8, 70);
       g.clip();
-      if (!owned && p.coins < f.cost) g.globalAlpha = 0.55;
-      drawThumb(g, f, r.x + r.w / 2, r.y + 52 - lift, 84, t);
+      if (stored <= 0 && p.coins < f.cost) g.globalAlpha = 0.55;
+      drawThumb(g, f, r.x + r.w / 2, r.y + 44 - lift, 60, t);
       g.restore();
-      centered(g, f.title, r.x + r.w / 2, r.y + 108 - lift, fit(g, f.title, BOLD_11, r.w - 10), INK);
-      if (placed) {
-        centered(g, "In your home", r.x + r.w / 2, r.y + 128 - lift, BOLD_11, GREEN);
-      } else if (owned) {
-        centered(g, "Click to place", r.x + r.w / 2, r.y + 128 - lift, BOLD_11, SOFT_INK);
+      centered(g, f.title, r.x + r.w / 2, r.y + 88 - lift, fit(g, f.title, BOLD_11, r.w - 10), INK);
+      if (stored > 0) {
+        centered(g, stored > 1 ? `Place one (${stored})` : "Click to place", r.x + r.w / 2, r.y + 106 - lift, BOLD_11, GREEN);
       } else {
         const ok = p.coins >= f.cost;
-        fillRRect(g, r.x + r.w / 2 - 26, r.y + 116 - lift, 52, 20, 20, ok ? ORANGE : rgb(196, 184, 168));
-        centered(g, `$${f.cost}`, r.x + r.w / 2, r.y + 130 - lift, BOLD_11, WHITE);
+        fillRRect(g, r.x + r.w / 2 - 26, r.y + 94 - lift, 52, 18, 18, ok ? ORANGE : rgb(196, 184, 168));
+        centered(g, `$${f.cost}`, r.x + r.w / 2, r.y + 107 - lift, BOLD_11, WHITE);
       }
       if (f.comfort > 0) {
-        heart(g, r.x + 16, r.y + 15 - lift, 12, rgb(236, 130, 140));
-        text(g, `+${f.comfort}`, r.x + 24, r.y + 19 - lift, BOLD_11, SOFT_INK);
+        heart(g, r.x + 14, r.y + 13 - lift, 11, rgb(236, 130, 140));
+        text(g, `+${f.comfort}`, r.x + 22, r.y + 17 - lift, BOLD_11, SOFT_INK);
+      }
+      if (owned > 0) {
+        fillRRect(g, r.x + r.w - 34, r.y + 5 - lift, 28, 16, 16, rgb(236, 226, 210));
+        centered(g, `×${owned}`, r.x + r.w - 20, r.y + 17 - lift, BOLD_11, SOFT_INK);
       }
     });
-    if (!this.selected) {
-      rightAligned(g, "Drag furniture to move it", 1236, 620, SMALL, CREAM);
+    if (items.length < 9) {
+      const x = 46 + items.length * 116 + 12;
+      const lines = wrap(g, "Buy a piece and drag it into place. You can own more than one of anything.", SMALL, 1230 - x);
+      lines.slice(0, 4).forEach((l, i) => text(g, l, x, 700 + i * 17, SMALL, SOFT_INK));
     }
   }
 
@@ -1002,9 +1257,43 @@ export class Home {
     const pop = easeOutBack(Math.min(1, (3.5 - this.noteTime) / 0.3));
     const f = fit(g, this.note, BOLD_15, 700);
     const w = textWidth(g, this.note, f) + 48;
-    const y = 566 + (1 - pop) * 16;
+    const y = (this.overlay === "none" ? 566 : 740) + (1 - pop) * 16;
     fillRRect(g, 640 - w / 2, y, w, 36, 36, alpha(GREEN, a));
     centered(g, this.note, 640, y + 24, f, alpha(WHITE, a));
+  }
+
+  // ----------------------------------------------------------- choose a style
+
+  private styleRect(i: number): Rect {
+    return { x: 214 + i * 216, y: 208, w: 204, h: 350 };
+  }
+
+  private drawStyleChooser(g: G, t: number): void {
+    const first = this.p.house.style === null;
+    fillRect(g, 0, 0, W, H, rgb(40, 28, 20, 160));
+    card(g, 190, 100, 900, 570, 28, PAPER, LINE);
+    centered(g, first ? "Choose your home" : "Repaint your house", 640, 150, H2, INK);
+    centered(g, first ? "Pick the kind of house you'd like to live in. You can add rooms and floors later."
+      : "Every room takes on the new style's walls, floors and window view.", 640, 178, SMALL, SOFT_INK);
+    const mx = this.host.mouseX, my = this.host.mouseY;
+    STYLES.forEach((s, i) => {
+      const r = this.styleRect(i);
+      const on = s.id === this.styleChoice;
+      const over = contains(r, mx, my);
+      const pal = styleById(s.id);
+      fillRRect(g, r.x, r.y, r.w, r.h, 22, on ? rgb(236, 246, 230) : over ? rgb(255, 246, 230) : WHITE);
+      setStroke(g, on ? GREEN : LINE, on ? 3 : 1.4, false);
+      strokeRRect(g, r.x, r.y, r.w, r.h, 22);
+      fillRRect(g, r.x + 12, r.y + 12, r.w - 24, 150, 16, alpha(pal.outside, 0.25));
+      drawFacade(g, s.id, r.x + r.w / 2, r.y + 150, 0.95, t);
+      // a peek inside: the wall, the floor and the view from the window
+      fillRRect(g, r.x + 22, r.y + 176, r.w - 44, 88, 12, pal.wallTop);
+      fillRect(g, r.x + 22, r.y + 242, r.w - 44, 22, pal.floorA);
+      fillRRect(g, r.x + 58, r.y + 182, r.w - 116, 54, 8, pal.trim);
+      drawView(g, s.id, r.x + 62, r.y + 186, r.w - 124, 46, t);
+      centered(g, s.title, r.x + r.w / 2, r.y + 292, BOLD_15, on ? GREEN : INK);
+      wrap(g, s.blurb, SMALL, r.w - 28).forEach((l, k) => centered(g, l, r.x + r.w / 2, r.y + 314 + k * 16, SMALL, SOFT_INK));
+    });
   }
 
   // ----------------------------------------------------------- adoption
@@ -1031,8 +1320,8 @@ export class Home {
       setStroke(g, on ? GREEN : LINE, on ? 3 : 1.4, false);
       strokeRRect(g, r.x, r.y, r.w, r.h, 20);
       const data: PetData = { species: s.id, color: this.adoptColor, name: "", love: 0 };
-      drawPet(g, r.x + r.w / 2, r.y + 112, 1.25, data, on ? "happy" : "sit", 1, t);
-      centered(g, s.title, r.x + r.w / 2, r.y + 138, BOLD_13, on ? GREEN : INK);
+      drawPet(g, r.x + r.w / 2, r.y + 116, 1.2, data, on ? "happy" : "sit", 1, t);
+      centered(g, s.title, r.x + r.w / 2, r.y + 140, BOLD_13, on ? GREEN : INK);
     });
     PET_COLORS.forEach((c, i) => {
       const r = this.colorRect(i);
@@ -1045,6 +1334,122 @@ export class Home {
     });
     text(g, "Name:", 392, 506, BOLD_15, SOFT_INK);
     text(g, this.adoptName, 452, 508, H2, INK);
-    for (const b of this.adoptButtons) drawButton(g, b);
+  }
+
+  // ----------------------------------------------------------- the house map
+
+  private static readonly MAP_LEFT = 214;
+  private static readonly MAP_BASE = 690;
+  private static readonly CELL_W = 280;
+  private static readonly CELL_H = 140;
+
+  private cellRect(slot: number): Rect {
+    const floor = Math.floor(slot / SLOTS_PER_FLOOR);
+    const side = slot % SLOTS_PER_FLOOR;
+    return {
+      x: Home.MAP_LEFT + side * Home.CELL_W + 8,
+      y: Home.MAP_BASE - (floor + 1) * Home.CELL_H + 8,
+      w: Home.CELL_W - 16,
+      h: Home.CELL_H - 16,
+    };
+  }
+
+  /** The dashed outline of the next floor, drawn above the roof. */
+  private ghostFloorRect(): Rect {
+    const floors = this.p.house.floors;
+    return { x: Home.MAP_LEFT, y: Home.MAP_BASE - (floors + 1) * Home.CELL_H - 56, w: Home.CELL_W * 2, h: Home.CELL_H - 26 };
+  }
+
+  private drawMap(g: G): void {
+    const p = this.p;
+    const house = p.house;
+    const style = styleById(house.style);
+    fillRect(g, 0, 0, W, H, rgb(40, 28, 20, 160));
+    card(g, 170, 64, 960, 660, 28, PAPER, LINE);
+    text(g, "Your house", 214, 106, H2, INK);
+    text(g, `${style.title}  ·  ${house.floors} ${house.floors === 1 ? "floor" : "floors"}  ·  comfort ${p.comfort()}`, 214, 128, SMALL, SOFT_INK);
+
+    // the building: floors stacked from the ground up, with a roof on top
+    const left = Home.MAP_LEFT;
+    const width = Home.CELL_W * 2;
+    const topY = Home.MAP_BASE - house.floors * Home.CELL_H;
+    fillRect(g, left - 30, Home.MAP_BASE, width + 60, 14, rgb(130, 170, 110));
+    fillRect(g, left - 6, topY, width + 12, Home.MAP_BASE - topY, mix(style.trim, BLACK, 0.1));
+    setFill(g, house.style === "cabin" ? rgb(80, 100, 80) : house.style === "seaside" ? rgb(236, 240, 244)
+      : house.style === "apartment" ? rgb(120, 90, 90) : rgb(206, 96, 80));
+    g.beginPath();
+    g.moveTo(left - 26, topY);
+    g.lineTo(left + width / 2, topY - 50);
+    g.lineTo(left + width + 26, topY);
+    g.closePath();
+    g.fill();
+
+    const mx = this.host.mouseX, my = this.host.mouseY;
+    for (let s = 0; s < house.floors * SLOTS_PER_FLOOR; s++) {
+      const r = this.cellRect(s);
+      const room = house.rooms[s];
+      const picked = this.mapPick.kind === "slot" && this.mapPick.slot === s;
+      const over = contains(r, mx, my);
+      if (room) {
+        drawMiniRoom(g, house.style ?? "cottage", room.type, r.x, r.y, r.w, r.h);
+        for (let k = 0; k < 3; k++) {
+          fillEllipse(g, r.x + r.w / 2 - 22 + k * 16, r.y + 26, 9, 9, k < room.level ? rgb(236, 186, 76) : rgb(220, 210, 196));
+        }
+        if (s === this.slot) {
+          fillRRect(g, r.x + 8, r.y + r.h - 26, 90, 20, 20, rgb(60, 40, 28, 170));
+          centered(g, "You're here", r.x + 53, r.y + r.h - 12, BOLD_11, WHITE);
+        }
+      } else {
+        fillRect(g, r.x, r.y, r.w, r.h, over ? rgb(250, 240, 226) : rgb(240, 230, 214));
+        setStroke(g, rgb(190, 170, 150), 2, false);
+        g.setLineDash([8, 6]);
+        g.strokeRect(r.x + 6, r.y + 6, r.w - 12, r.h - 12);
+        g.setLineDash([]);
+        centered(g, "+ Add a room", r.x + r.w / 2, r.y + r.h / 2 + 5, BOLD_15, SOFT_INK);
+      }
+      if (picked || over) {
+        setStroke(g, picked ? GREEN : rgb(255, 255, 255), picked ? 4 : 2, false);
+        g.strokeRect(r.x - 2, r.y - 2, r.w + 4, r.h + 4);
+      }
+    }
+    if (house.floors < MAX_FLOORS) {
+      const r = this.ghostFloorRect();
+      const picked = this.mapPick.kind === "floor";
+      const over = contains(r, mx, my);
+      fillRect(g, r.x, r.y, r.w, r.h, over || picked ? rgb(246, 240, 226, 230) : rgb(246, 240, 226, 150));
+      setStroke(g, picked ? GREEN : rgb(190, 170, 150), picked ? 3 : 2, false);
+      g.setLineDash([10, 7]);
+      g.strokeRect(r.x, r.y, r.w, r.h);
+      g.setLineDash([]);
+      centered(g, `+ Build the ${FLOOR_NAMES[house.floors].toLowerCase()}  ·  $${FLOOR_COSTS[house.floors]}`,
+        r.x + r.w / 2, r.y + r.h / 2 + 6, BOLD_15, SOFT_INK);
+    }
+
+    // what's picked, on the right
+    const x = 830;
+    const pick = this.mapPick;
+    if (pick.kind === "floor") {
+      text(g, `The ${FLOOR_NAMES[house.floors].toLowerCase()}`, x, 200, H2, INK);
+      wrap(g, "Space for two more rooms. Build it, then add a kitchen, a bathroom or anything you like.", BODY, 270)
+        .forEach((l, i) => text(g, l, x, 228 + i * 20, BODY, SOFT_INK));
+    } else {
+      const room = house.rooms[pick.slot];
+      const floorName = FLOOR_NAMES[Math.floor(pick.slot / SLOTS_PER_FLOOR)];
+      if (room) {
+        text(g, roomTitle(room.type), x, 196, H2, INK);
+        text(g, `${floorName}  ·  ${LEVEL_NAMES[room.level - 1]}`, x, 220, BODY, SOFT_INK);
+        const roomComfort = ROOM_COMFORT + (room.level - 1) * LEVEL_COMFORT + room.placed.reduce((n, pl) => n + pl.item.comfort, 0);
+        text(g, `${room.placed.length} ${room.placed.length === 1 ? "piece" : "pieces"} of furniture  ·  comfort ${roomComfort}`, x, 244, SMALL, SOFT_INK);
+        if (room.level >= 3) text(g, "Fully expanded!", x, 370, BOLD_13, GREEN);
+        else wrap(g, `Expanding makes the room wider, with space for more furniture, and adds ${LEVEL_COMFORT} comfort.`, SMALL, 270)
+          .forEach((l, i) => text(g, l, x, 410 + i * 16, SMALL, SOFT_INK));
+      } else {
+        text(g, "Add a room", x, 196, H2, INK);
+        text(g, `${floorName}  ·  each room adds ${ROOM_COMFORT} comfort`, x, 220, SMALL, SOFT_INK);
+        if (ROOM_TYPES.every((t) => p.hasRoom(t.id))) text(g, "You have every kind of room!", x, 270, BODY, GREEN);
+      }
+    }
+    coin(g, x + 8, 594, 10);
+    text(g, `$${p.coins} to spend`, x + 24, 599, BOLD_13, INK);
   }
 }

@@ -126,8 +126,8 @@ export interface DrawOptions {
   seed?: number;
   /** A white bib apron, for café staff. */
   apron?: boolean;
-  /** Little feet under the body, for when the whole character is on show (at home). */
-  feet?: boolean;
+  /** Walk-cycle phase while walking: the legs take steps. Leave out when standing still. */
+  walk?: number;
 }
 
 const INK = rgb(58, 44, 40);
@@ -152,16 +152,7 @@ export function drawCharacter(g: G, cx: number, top: number, scale: number, look
   backEars(g, look);
   // long hair falls behind the shoulders, so it goes down before the body
   if (look.hair === "long") longHairBack(g, look.hairColor);
-  if (o.feet) {
-    for (const s of [-1, 1]) {
-      g.beginPath();
-      g.ellipse(s * 13, 106, 11, 7, 0, 0, Math.PI * 2);
-      setFill(g, mix(look.fur, BLACK, 0.08));
-      g.fill();
-      setStroke(g, alpha(mix(look.fur, BLACK, 0.4), 0.6), 1.4, false);
-      g.stroke();
-    }
-  }
+  legs(g, look, o.walk);
   body(g, look, o.apron ?? false);
   head(g, look);
   const blink = Math.floor(time * 10 + (o.seed ?? 0)) % 37 === 0;
@@ -258,6 +249,30 @@ function pupEars(g: G, fur: Color): void {
     ellipsePath(g, -8, -4, 16, 34);
     g.stroke();
     g.restore();
+  }
+}
+
+/** Short legs with little shoes, under the body. The bottom of the shoes is at y = 124. */
+export const FEET_Y = 124;
+
+function legs(g: G, look: Look, walk: number | undefined): void {
+  const swing = walk === undefined ? 0 : Math.sin(walk);
+  const shoe = mix(look.outfit, BLACK, 0.45);
+  for (const s of [-1, 1]) {
+    const lift = walk === undefined ? 0 : Math.max(0, s * swing) * 5;
+    const x = s * 11 + (walk === undefined ? 0 : s * swing * 2);
+    g.beginPath();
+    g.roundRect(x - 6.5, 96, 13, 22 - lift, 6);
+    setFill(g, mix(look.fur, BLACK, 0.06));
+    g.fill();
+    setStroke(g, alpha(mix(look.fur, BLACK, 0.4), 0.6), 1.3, false);
+    g.stroke();
+    // a rounded shoe, toe pointing a little outward
+    g.beginPath();
+    g.ellipse(x + s * 2, 119 - lift, 10, 5.5, 0, 0, Math.PI * 2);
+    setFill(g, shoe);
+    g.fill();
+    fillEllipse(g, x + s * 2 - 5, 115.5 - lift, 6, 2.6, alpha(WHITE, 0.35));
   }
 }
 

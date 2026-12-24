@@ -102,17 +102,24 @@ Open **My barista** from the top-right corner of the title screen, or the **Bari
 
 ## Home
 
-After the end-of-day screen, **Head home** takes your barista back to their flat for the evening. Click anywhere on the floor to walk there.
+After the end-of-day screen, **Head home** takes your barista back to their house for the evening. Click anywhere on the floor to walk there.
 
-- **Your pet.** On your first evening a kitten, puppy, bunny or hamster turns up at the door. Pick one and a colour, and roll for a name you like. Each evening you can:
-  - **Feed** them once (**F**, or click the bowl). They trot over and munch away.
+- **Choose your house.** On your first evening you pick a style: **Cozy cottage**, **City apartment**, **Seaside bungalow** or **Forest cabin**. Each has its own walls, floors and view from the window (a flower garden, rooftops, the sea or a pine forest). You can repaint later for $100.
+- **Grow your house.** Open the **House** map (**H**, or click the door in any room) to see the house as a dollhouse:
+  - You start with one floor and a bedroom.
+  - Add a **living room** ($150), **kitchen** ($220), **bathroom** ($180), **study** ($260) or **playroom** ($200).
+  - Each floor holds two rooms. Build an **upstairs** ($350) and a **top floor** ($700) for more.
+  - Each room can be **expanded** from Cozy to Roomy ($120) to Spacious ($260), which makes it wider.
+  - Switch rooms with the arrows by the room name, or **←** and **→**.
+- **Furniture.** **Decorate** (**D**) opens the shop, with tabs for bedroom, living room, kitchen, bathroom, study and fun, cozy things, pets and the wall. There are 45 pieces, from beds and wardrobes to a fridge, a steaming stove, a bubble bath, a piano, an aquarium, a TV and an exercise wheel. Buy a piece, then drag it where you like. Floor pieces stay on the floor and wall pieces on the wall. **Flip** (**R**) turns a piece around, and **Put away** (**Delete**) stores it so you can place it again for free. You can own more than one of anything.
+- **Comfort.** Every room adds 3 comfort, every expansion adds 2, and every placed piece adds what its card shows. Comfort makes you well rested, and the next day's tips are that many percent bigger, up to 60%.
+- **Your pet.** On your first evening a kitten, puppy, bunny or hamster turns up at the door. Pick one and a colour, and roll for a name you like. Your pet follows you from room to room. Each evening you can:
+  - **Feed** them once (**F**, or click a food bowl in the room).
   - **Play ball** (**B**). They chase the ball and bring it back.
   - Give them **pats** by clicking them.
 
-  Each of these fills their hearts. A well-loved pet sometimes finds a few coins for you. Pets also wander around, come over to say hi, and nap in their pet bed or on a rug.
-- **Furniture.** **Decorate** (**D**) opens the furniture shop: beds, a sofa, an armchair, a tea table, a bookshelf, a record player, a fireplace, lamps, plants, rugs, pet things and wall pieces. Buy a piece, then drag it where you like. Floor pieces stay on the floor and wall pieces on the wall. **Flip** (**R**) turns a piece around, and **Put away** (**Delete**) stores it. You can place it again for free.
-- **Comfort.** Every placed piece adds comfort (shown on its card). Comfort makes you well rested, and the next day's tips are that many percent bigger, up to 40%.
-- **Sleep** (**Enter**) starts the next day. The record player also works: click it to stop or start the music.
+  Each of these fills their hearts, and a well-loved pet sometimes finds a few coins for you. Pets also wander, come over to say hi, and nap in a pet bed or on a rug.
+- **Sleep** (**Enter**) starts the next day. Some furniture does things when clicked: the record player stops or starts the music, the piano plays, and the rubber duck squeaks.
 
 ## Sound
 
@@ -131,9 +138,10 @@ The game's source lives in `web/src`:
 | `character.ts` | The character parts (ears, fur, eyes, hair, hats, glasses, aprons) and how to draw a character or a round portrait |
 | `customizer.ts` | The barista creator screen and wardrobe purchases |
 | `audio.ts` | Sound effects and the background music, made with the Web Audio API |
-| `home.ts` | The home screen: the room, decorating, the pet's day and adopting a pet |
+| `home.ts` | The home screen: rooms, decorating, the house map, choosing a style, the pet's day and adopting a pet |
+| `house.ts` | House styles, room types, floors and expansions, and drawing rooms, window views and house fronts |
 | `furniture.ts` | Home furniture: prices, comfort, where each piece can go, and its drawing |
-| `pet.ts` | Pets: species, colours, names, drawing and walking around |
+| `pet.ts` | Pets: species, colours, names, drawing (with legs) and walking around |
 | `ui.ts` | The shared colours and rounded buttons |
 | `customer.ts` | Guests: walking, sitting, patience and reactions |
 | `waitress.ts` | The waitress and her deliveries |

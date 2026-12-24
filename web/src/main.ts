@@ -1,4 +1,5 @@
 import * as characters from "./character";
+import * as pets from "./pet";
 import { Game } from "./game";
 import { H, W } from "./scenery";
 
@@ -103,5 +104,6 @@ const game = start(canvas);
 (window as unknown as { cafe: object }).cafe = {
   game,
   characters,
+  pets,
   draw: () => game.render(canvas.getContext("2d")!),
 };

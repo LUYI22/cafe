@@ -1,5 +1,8 @@
 import { Choice, DEFAULT_BARISTA, OPTIONS, Part, option } from "./character";
-import { MAX_COMFORT, Placed, ROOM, clampPlacement, furnitureById } from "./furniture";
+import { MAX_COMFORT, Placed, STARTER_FURNITURE, clampPlacement, furnitureById } from "./furniture";
+import {
+  LEVEL_COMFORT, MAX_FLOORS, ROOM_COMFORT, ROOM_TYPES, RoomType, SLOTS_PER_FLOOR, STYLES, StyleId, roomBounds,
+} from "./house";
 import { PET_COLORS, PetData, SPECIES, Species } from "./pet";
 import {
   Decor, Ingredient, Look, MAX_COZINESS, Recipe, RECIPES, Upgrade, decorById, defaultLook, isStarter, upgradeById,
@@ -28,9 +31,10 @@ export class Progress {
   /** Paid outfit pieces the player owns, as "part:id". */
   readonly wardrobe = new Set<string>();
 
-  /** Furniture bought for the home (free pieces are always owned), and where each placed one stands. */
-  readonly furniture = new Set<string>();
-  placed: Placed[] = defaultPlaced();
+  /** How many of each piece of furniture you own; placed pieces count too. */
+  readonly furniture = new Map<string, number>(STARTER_FURNITURE.map((id) => [id, 1]));
+  /** The house: its style (picked on the first visit), floors, and the room in each slot. */
+  house: House = newHouse();
   pet: PetData | null = null;
   /** The evening (day number) the pet was last fed, and today's play and pat counts. */
   petFedDay = 0;
@@ -77,18 +81,38 @@ export class Progress {
     return o !== undefined && (o.cost === 0 || this.wardrobe.has(`${part}:${id}`));
   }
 
-  ownsFurniture(id: string): boolean {
-    const f = furnitureById(id);
-    return f !== undefined && (f.cost === 0 || this.furniture.has(id));
+  ownedCount(id: string): number {
+    return this.furniture.get(id) ?? 0;
   }
 
-  isPlaced(id: string): boolean {
-    return this.placed.some((p) => p.item.id === id);
+  placedCount(id: string): number {
+    let n = 0;
+    for (const room of this.rooms()) n += room.placed.filter((p) => p.item.id === id).length;
+    return n;
   }
 
-  /** Comfort from the furniture in the home: tips are this many percent bigger at work. */
+  /** Copies you own that aren't standing in any room. */
+  stored(id: string): number {
+    return this.ownedCount(id) - this.placedCount(id);
+  }
+
+  /** The rooms that have been built, in slot order. */
+  rooms(): Room[] {
+    return this.house.rooms.filter((r): r is Room => r !== null);
+  }
+
+  hasRoom(type: RoomType): boolean {
+    return this.rooms().some((r) => r.type === type);
+  }
+
+  /** Comfort from rooms and furniture: tips are this many percent bigger at work. */
   comfort(): number {
-    return Math.min(MAX_COMFORT, this.placed.reduce((sum, p) => sum + p.item.comfort, 0));
+    let total = 0;
+    for (const room of this.rooms()) {
+      total += ROOM_COMFORT + (room.level - 1) * LEVEL_COMFORT;
+      for (const p of room.placed) total += p.item.comfort;
+    }
+    return Math.min(MAX_COMFORT, total);
   }
 
   /** Resets the pet's daily care counts when a new evening starts. */
@@ -113,7 +137,7 @@ export class Progress {
   isFresh(): boolean {
     return this.day <= 1 && this.totalServed === 0 && this.coins === 0 && this.owned.size === 0
       && !this.inShift && !this.waitress && this.decor.size === 0 && this.wardrobe.size === 0
-      && this.furniture.size === 0 && this.pet === null;
+      && this.house.style === null && this.pet === null;
   }
 
   save(): void {
@@ -128,8 +152,16 @@ export class Progress {
       look: Object.values(this.look).map((d) => d.id),
       barista: this.barista,
       wardrobe: [...this.wardrobe],
-      furniture: [...this.furniture],
-      placed: this.placed.map((p) => ({ id: p.item.id, x: Math.round(p.x), y: Math.round(p.y), flip: p.flip })),
+      furnitureCount: Object.fromEntries(this.furniture),
+      house: {
+        style: this.house.style,
+        floors: this.house.floors,
+        rooms: this.house.rooms.map((r) => r && {
+          type: r.type,
+          level: r.level,
+          placed: r.placed.map((p) => ({ id: p.item.id, x: Math.round(p.x), y: Math.round(p.y), flip: p.flip })),
+        }),
+      },
       pet: this.pet,
       petCare: { fed: this.petFedDay, day: this.petCareDay, plays: this.petPlays, pats: this.petPats, gift: this.petGiftDay },
       inShift: this.inShift,
@@ -191,19 +223,7 @@ export class Progress {
         const id = data.barista?.[part];
         if (typeof id === "string" && progress.ownsOption(part, id)) progress.barista[part] = id;
       }
-      for (const id of data.furniture ?? []) {
-        if (furnitureById(String(id))) progress.furniture.add(String(id));
-      }
-      if (Array.isArray(data.placed)) {
-        progress.placed = [];
-        for (const raw of data.placed) {
-          const item = furnitureById(String(raw?.id));
-          if (!item || !progress.ownsFurniture(item.id) || progress.isPlaced(item.id)) continue;
-          const placed: Placed = { item, x: Number(raw.x) || 640, y: Number(raw.y) || 500, flip: Boolean(raw.flip) };
-          clampPlacement(placed);
-          progress.placed.push(placed);
-        }
-      }
+      loadHouse(progress, data);
       const pet = data.pet;
       if (pet && SPECIES.some((s) => s.id === pet.species)) {
         progress.pet = {
@@ -235,8 +255,90 @@ export class Progress {
   }
 }
 
-/** A new home: the starter bed and the food bowl. */
-function defaultPlaced(): Placed[] {
+export interface Room {
+  type: RoomType;
+  /** 1 Cozy, 2 Roomy, 3 Spacious: bigger rooms are wider. */
+  level: number;
+  placed: Placed[];
+}
+
+export interface House {
+  style: StyleId | null;
+  floors: number;
+  /** Two slots per floor, ground floor first; null is an empty slot. */
+  rooms: (Room | null)[];
+}
+
+/** A new home: a cozy bedroom with the starter bed and the food bowl. */
+function newHouse(): House {
   const at = (id: string, x: number, y: number): Placed => ({ item: furnitureById(id)!, x, y, flip: false });
-  return [at("bed", 1060, 486), at("bowl", 380, ROOM.bottom - 50)];
+  const b = roomBounds(1);
+  return {
+    style: null,
+    floors: 1,
+    rooms: [{ type: "bedroom", level: 1, placed: [at("bed", b.right - 140, 486), at("bowl", b.left + 230, b.bottom - 50)] }, null],
+  };
+}
+
+type Raw = { id?: unknown; x?: unknown; y?: unknown; flip?: unknown };
+
+function loadPlaced(list: unknown, level: number, counts: Map<string, number>): Placed[] {
+  const out: Placed[] = [];
+  if (!Array.isArray(list)) return out;
+  const used = new Map<string, number>();
+  for (const raw of list as Raw[]) {
+    const item = furnitureById(String(raw?.id));
+    if (!item) continue;
+    // never more placed than owned
+    const n = (used.get(item.id) ?? 0) + 1;
+    if (n > (counts.get(item.id) ?? 0)) continue;
+    used.set(item.id, n);
+    const placed: Placed = { item, x: Number(raw.x) || 640, y: Number(raw.y) || 500, flip: Boolean(raw.flip) };
+    clampPlacement(placed, roomBounds(level));
+    out.push(placed);
+  }
+  return out;
+}
+
+/** Reads the house, including saves from before there were rooms (one big bedroom). */
+function loadHouse(progress: Progress, data: any): void {
+  const counts = progress.furniture;
+  if (data.furnitureCount && typeof data.furnitureCount === "object") {
+    counts.clear();
+    for (const [id, n] of Object.entries(data.furnitureCount)) {
+      if (furnitureById(id)) counts.set(id, Math.max(0, Math.floor(Number(n) || 0)));
+    }
+  } else if (Array.isArray(data.furniture)) {
+    for (const id of data.furniture) if (furnitureById(String(id))) counts.set(String(id), 1);
+  }
+  const house = data.house;
+  if (house && Array.isArray(house.rooms)) {
+    const style = STYLES.some((s) => s.id === house.style) ? house.style as StyleId : null;
+    const floors = Math.max(1, Math.min(MAX_FLOORS, Math.floor(Number(house.floors) || 1)));
+    const rooms: (Room | null)[] = [];
+    const seen = new Set<RoomType>();
+    for (let i = 0; i < floors * SLOTS_PER_FLOOR; i++) {
+      const r = house.rooms[i];
+      const type = r && ROOM_TYPES.some((t) => t.id === r.type) ? r.type as RoomType : null;
+      if (!type || seen.has(type)) {
+        rooms.push(null);
+        continue;
+      }
+      seen.add(type);
+      const level = Math.max(1, Math.min(3, Math.floor(Number(r.level) || 1)));
+      rooms.push({ type, level, placed: [] });
+    }
+    // furniture is checked against what's owned across all rooms
+    const left = new Map(counts);
+    rooms.forEach((room, i) => {
+      if (!room) return;
+      room.placed = loadPlaced(house.rooms[i].placed, room.level, left);
+      for (const p of room.placed) left.set(p.item.id, (left.get(p.item.id) ?? 0) - 1);
+    });
+    if (!rooms.some((r) => r?.type === "bedroom")) rooms[rooms.indexOf(null)] = { type: "bedroom", level: 1, placed: [] };
+    progress.house = { style, floors, rooms };
+  } else if (Array.isArray(data.placed)) {
+    // the home before it had rooms was one wide room: keep it as a spacious bedroom
+    progress.house = { style: null, floors: 1, rooms: [{ type: "bedroom", level: 3, placed: loadPlaced(data.placed, 3, counts) }, null] };
+  }
 }

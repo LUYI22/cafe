@@ -90,38 +90,62 @@ export function drawPet(g: G, x: number, ground: number, scale: number, pet: Pet
   const step = pose === "walk" ? Math.sin(phase * 10) : 0;
   const wag = Math.sin(time * (pose === "happy" ? 16 : 5));
 
-  // tail behind everything
-  tail(g, sp, fur, sitting ? -18 : -24, sitting ? -12 : -20, wag);
+  const legLen = sp === "hamster" ? 8 : 14;
+  const legW = sp === "hamster" ? 7 : 8;
+  const bodyRx = sitting ? 19 : sp === "hamster" ? 22 : 24;
+  const bodyRy = sitting ? 18 : sp === "hamster" ? 16 : 14;
+  const bodyX = sitting ? -6 : -3;
+  const bodyY = sitting ? -legLen - bodyRy + 4 : -legLen - bodyRy + 6;
+  const far = mix(fur, BLACK, 0.12);
 
-  // back feet, body, belly, front feet
-  const bodyX = sitting ? -6 : -4;
-  const bodyY = sitting ? -22 : -20;
-  const bodyRx = sitting ? 20 : 24;
-  const bodyRy = sitting ? 20 : 15;
-  if (sp !== "hamster") {
-    blob(g, -16, -5 + Math.min(0, step) * 3, 7, 5, mix(fur, BLACK, 0.06));
-    if (!sitting) blob(g, -6, -5 - Math.max(0, step) * 3, 7, 5, mix(fur, BLACK, 0.06));
-  }
-  blob(g, bodyX, bodyY, bodyRx, bodyRy, fur);
-  fillEllipse(g, bodyX - bodyRx * 0.4 + 6, bodyY - bodyRy * 0.3, bodyRx * 1.1, bodyRy * 1.1, light);
-  if (sp !== "hamster") {
-    blob(g, 8, -5 - Math.max(0, -step) * 3, 6, 5, mix(fur, WHITE, 0.15));
-    blob(g, sitting ? 0 : 16, -5 - Math.max(0, step) * 3, 6, 5, mix(fur, WHITE, 0.15));
+  // tail behind everything
+  tail(g, sp, fur, sitting ? -20 : -25, sitting ? bodyY + 8 : bodyY - 2, wag);
+
+  if (sitting) {
+    // folded back leg (a round haunch) with its paw poking forward, front legs straight down
+    const chest = bodyY + bodyRy - 9;
+    leg(g, 3, chest, -chest, legW + 1, 0, far);
+    blob(g, bodyX, bodyY, bodyRx, bodyRy, fur);
+    fillEllipse(g, bodyX - bodyRx * 0.4 + 6, bodyY - bodyRy * 0.4, bodyRx * 1.1, bodyRy * 1.2, light);
+    blob(g, -13, -10, 11, 10, mix(fur, BLACK, 0.04));
+    blob(g, -6, -3.5, 7, 4, mix(fur, WHITE, 0.12));
+    leg(g, 11, chest, -chest, legW + 1, 0, mix(fur, WHITE, 0.06));
+  } else {
+    // four legs: the far pair a shade darker, swinging opposite to the near pair
+    const top = bodyY + bodyRy - 6;
+    const len = -top;
+    leg(g, -15, top, len, legW, Math.max(0, -step) * 4, far);
+    leg(g, 13, top, len, legW, Math.max(0, step) * 4, far);
+    blob(g, bodyX, bodyY, bodyRx, bodyRy, fur);
+    fillEllipse(g, bodyX - bodyRx * 0.4 + 6, bodyY - bodyRy * 0.3, bodyRx * 1.1, bodyRy * 1.1, light);
+    leg(g, -8, top, len, legW, Math.max(0, step) * 4, mix(fur, WHITE, 0.06));
+    leg(g, 19, top, len, legW, Math.max(0, -step) * 4, mix(fur, WHITE, 0.06));
   }
 
   // head
-  let hx = sitting ? 6 : 14;
-  let hy = sitting ? -46 : -38;
+  let hx = sitting ? 6 : 15;
+  let hy = sitting ? bodyY - 22 : bodyY - 16;
   if (pose === "eat") {
-    hx = 20;
-    hy = -20;
+    hx = 21;
+    hy = -22;
   }
   if (sp === "hamster") {
     hx -= 4;
-    hy += 6;
+    hy += 8;
   }
   head(g, sp, fur, light, hx, hy, pose, time, wag);
   g.restore();
+}
+
+/** A short rounded leg hanging from (x, top) down to the floor, lifted a little mid-step. */
+function leg(g: G, x: number, top: number, len: number, w: number, lift: number, c: Color): void {
+  g.beginPath();
+  g.roundRect(x - w / 2, top, w, len - lift, w / 2);
+  setFill(g, c);
+  g.fill();
+  setStroke(g, edge(c), 1.4, false);
+  g.stroke();
+  fillEllipse(g, x - w / 2 - 0.5, -4 - lift, w + 3, 5, mix(c, WHITE, 0.25));
 }
 
 function tail(g: G, sp: Species, fur: Color, x: number, y: number, wag: number): void {

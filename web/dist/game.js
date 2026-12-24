@@ -10,6 +10,7 @@
   var character_exports = {};
   __export(character_exports, {
     DEFAULT_BARISTA: () => DEFAULT_BARISTA,
+    FEET_Y: () => FEET_Y,
     OPTIONS: () => OPTIONS,
     PARTS: () => PARTS,
     drawCharacter: () => drawCharacter,
@@ -164,6 +165,22 @@
     }
     return current;
   }
+  function wrap(g, s, f, maxWidth) {
+    const words = s.split(/\s+/);
+    const lines = [];
+    let current = "";
+    for (const word of words) {
+      const candidate = current ? `${current} ${word}` : word;
+      if (current && textWidth(g, candidate, f) > maxWidth) {
+        lines.push(current);
+        current = word;
+      } else {
+        current = candidate;
+      }
+    }
+    if (current) lines.push(current);
+    return lines;
+  }
 
   // src/character.ts
   var PARTS = [
@@ -290,16 +307,7 @@
     g.lineJoin = "round";
     backEars(g, look);
     if (look.hair === "long") longHairBack(g, look.hairColor);
-    if (o.feet) {
-      for (const s of [-1, 1]) {
-        g.beginPath();
-        g.ellipse(s * 13, 106, 11, 7, 0, 0, Math.PI * 2);
-        setFill(g, mix(look.fur, BLACK, 0.08));
-        g.fill();
-        setStroke(g, alpha(mix(look.fur, BLACK, 0.4), 0.6), 1.4, false);
-        g.stroke();
-      }
-    }
+    legs(g, look, o.walk);
     body(g, look, o.apron ?? false);
     head(g, look);
     const blink = Math.floor(time * 10 + (o.seed ?? 0)) % 37 === 0;
@@ -389,6 +397,26 @@
       ellipsePath(g, -8, -4, 16, 34);
       g.stroke();
       g.restore();
+    }
+  }
+  var FEET_Y = 124;
+  function legs(g, look, walk) {
+    const swing = walk === void 0 ? 0 : Math.sin(walk);
+    const shoe = mix(look.outfit, BLACK, 0.45);
+    for (const s of [-1, 1]) {
+      const lift = walk === void 0 ? 0 : Math.max(0, s * swing) * 5;
+      const x = s * 11 + (walk === void 0 ? 0 : s * swing * 2);
+      g.beginPath();
+      g.roundRect(x - 6.5, 96, 13, 22 - lift, 6);
+      setFill(g, mix(look.fur, BLACK, 0.06));
+      g.fill();
+      setStroke(g, alpha(mix(look.fur, BLACK, 0.4), 0.6), 1.3, false);
+      g.stroke();
+      g.beginPath();
+      g.ellipse(x + s * 2, 119 - lift, 10, 5.5, 0, 0, Math.PI * 2);
+      setFill(g, shoe);
+      g.fill();
+      fillEllipse(g, x + s * 2 - 5, 115.5 - lift, 6, 2.6, alpha(WHITE, 0.35));
     }
   }
   function body(g, look, apron) {
@@ -830,6 +858,386 @@
       }
     }
   }
+
+  // src/pet.ts
+  var pet_exports = {};
+  __export(pet_exports, {
+    PET_COLORS: () => PET_COLORS,
+    PET_NAMES: () => PET_NAMES,
+    PetWalker: () => PetWalker,
+    SPECIES: () => SPECIES,
+    drawPet: () => drawPet,
+    petColor: () => petColor
+  });
+  var SPECIES = [
+    { id: "cat", title: "Kitten" },
+    { id: "pup", title: "Puppy" },
+    { id: "bunny", title: "Bunny" },
+    { id: "hamster", title: "Hamster" }
+  ];
+  var PET_COLORS = [
+    { id: "ginger", title: "Ginger", color: rgb(232, 158, 96) },
+    { id: "snow", title: "Snow", color: rgb(250, 246, 240) },
+    { id: "cocoa", title: "Cocoa", color: rgb(150, 106, 78) },
+    { id: "grey", title: "Grey", color: rgb(176, 170, 168) },
+    { id: "honey", title: "Honey", color: rgb(226, 190, 130) },
+    { id: "charcoal", title: "Charcoal", color: rgb(96, 88, 88) }
+  ];
+  var PET_NAMES = [
+    "Mochi",
+    "Biscuit",
+    "Latte",
+    "Bean",
+    "Sugar",
+    "Pudding",
+    "Tofu",
+    "Maple",
+    "Peanut",
+    "Dumpling",
+    "Muffin",
+    "Clover",
+    "Pebble",
+    "Toffee",
+    "Waffles",
+    "Noodle",
+    "Sesame",
+    "Honey",
+    "Crumble",
+    "Boba"
+  ];
+  function petColor(id) {
+    return (PET_COLORS.find((c) => c.id === id) ?? PET_COLORS[0]).color;
+  }
+  var INK2 = rgb(58, 44, 40);
+  var NOSE2 = rgb(120, 74, 66);
+  var BLUSH = rgb(246, 150, 150, 120);
+  function circle2(g, cx, cy, r) {
+    g.beginPath();
+    g.arc(cx, cy, r, 0, Math.PI * 2);
+  }
+  function edge(c) {
+    return mix(c, BLACK, 0.32);
+  }
+  function blob(g, cx, cy, rx, ry, c) {
+    g.beginPath();
+    g.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+    setFill(g, c);
+    g.fill();
+    setStroke(g, edge(c), 1.6, false);
+    g.stroke();
+  }
+  function drawPet(g, x, ground, scale, pet, pose, facing, time, phase = 0) {
+    const fur = petColor(pet.color);
+    const light = mix(fur, WHITE, 0.55);
+    const sp = pet.species;
+    g.save();
+    g.translate(x, ground);
+    g.scale(scale * (facing < 0 ? -1 : 1), scale);
+    g.lineCap = "round";
+    g.lineJoin = "round";
+    fillEllipse(g, -32, -5, 64, 10, rgb(60, 40, 28, 40));
+    const hop = pose === "happy" ? -Math.abs(Math.sin(time * 9)) * 8 : 0;
+    g.translate(0, hop);
+    if (pose === "sleep") {
+      sleeping(g, pet, fur, light, time);
+      g.restore();
+      return;
+    }
+    const sitting = pose === "sit" || pose === "happy";
+    const step = pose === "walk" ? Math.sin(phase * 10) : 0;
+    const wag = Math.sin(time * (pose === "happy" ? 16 : 5));
+    const legLen = sp === "hamster" ? 8 : 14;
+    const legW = sp === "hamster" ? 7 : 8;
+    const bodyRx = sitting ? 19 : sp === "hamster" ? 22 : 24;
+    const bodyRy = sitting ? 18 : sp === "hamster" ? 16 : 14;
+    const bodyX = sitting ? -6 : -3;
+    const bodyY = sitting ? -legLen - bodyRy + 4 : -legLen - bodyRy + 6;
+    const far = mix(fur, BLACK, 0.12);
+    tail(g, sp, fur, sitting ? -20 : -25, sitting ? bodyY + 8 : bodyY - 2, wag);
+    if (sitting) {
+      const chest = bodyY + bodyRy - 9;
+      leg(g, 3, chest, -chest, legW + 1, 0, far);
+      blob(g, bodyX, bodyY, bodyRx, bodyRy, fur);
+      fillEllipse(g, bodyX - bodyRx * 0.4 + 6, bodyY - bodyRy * 0.4, bodyRx * 1.1, bodyRy * 1.2, light);
+      blob(g, -13, -10, 11, 10, mix(fur, BLACK, 0.04));
+      blob(g, -6, -3.5, 7, 4, mix(fur, WHITE, 0.12));
+      leg(g, 11, chest, -chest, legW + 1, 0, mix(fur, WHITE, 0.06));
+    } else {
+      const top = bodyY + bodyRy - 6;
+      const len = -top;
+      leg(g, -15, top, len, legW, Math.max(0, -step) * 4, far);
+      leg(g, 13, top, len, legW, Math.max(0, step) * 4, far);
+      blob(g, bodyX, bodyY, bodyRx, bodyRy, fur);
+      fillEllipse(g, bodyX - bodyRx * 0.4 + 6, bodyY - bodyRy * 0.3, bodyRx * 1.1, bodyRy * 1.1, light);
+      leg(g, -8, top, len, legW, Math.max(0, step) * 4, mix(fur, WHITE, 0.06));
+      leg(g, 19, top, len, legW, Math.max(0, -step) * 4, mix(fur, WHITE, 0.06));
+    }
+    let hx = sitting ? 6 : 15;
+    let hy = sitting ? bodyY - 22 : bodyY - 16;
+    if (pose === "eat") {
+      hx = 21;
+      hy = -22;
+    }
+    if (sp === "hamster") {
+      hx -= 4;
+      hy += 8;
+    }
+    head2(g, sp, fur, light, hx, hy, pose, time, wag);
+    g.restore();
+  }
+  function leg(g, x, top, len, w, lift, c) {
+    g.beginPath();
+    g.roundRect(x - w / 2, top, w, len - lift, w / 2);
+    setFill(g, c);
+    g.fill();
+    setStroke(g, edge(c), 1.4, false);
+    g.stroke();
+    fillEllipse(g, x - w / 2 - 0.5, -4 - lift, w + 3, 5, mix(c, WHITE, 0.25));
+  }
+  function tail(g, sp, fur, x, y, wag) {
+    switch (sp) {
+      case "cat":
+        setStroke(g, edge(fur), 9);
+        curve(g, x, y, wag);
+        setStroke(g, fur, 6.5);
+        curve(g, x, y, wag);
+        break;
+      case "pup":
+        g.save();
+        g.translate(x + 2, y);
+        g.rotate(-0.9 + wag * 0.35);
+        blob(g, 0, -9, 5, 10, fur);
+        g.restore();
+        break;
+      case "bunny":
+        blob(g, x + 2, y + 4, 8, 8, mix(fur, WHITE, 0.6));
+        break;
+      case "hamster":
+        break;
+    }
+  }
+  function curve(g, x, y, wag) {
+    g.beginPath();
+    g.moveTo(x + 4, y + 4);
+    g.quadraticCurveTo(x - 16, y - 2, x - 12 + wag * 4, y - 26);
+    g.stroke();
+  }
+  function head2(g, sp, fur, light, hx, hy, pose, time, wag) {
+    const r = sp === "hamster" ? 17 : 18;
+    switch (sp) {
+      case "cat":
+        for (const s of [-1, 1]) {
+          g.beginPath();
+          g.moveTo(hx + s * 16, hy - 4);
+          g.lineTo(hx + s * 13, hy - 24);
+          g.lineTo(hx + s * 2, hy - 15);
+          g.closePath();
+          setFill(g, fur);
+          g.fill();
+          setStroke(g, edge(fur), 1.6, false);
+          g.stroke();
+          g.beginPath();
+          g.moveTo(hx + s * 13, hy - 9);
+          g.lineTo(hx + s * 12, hy - 19);
+          g.lineTo(hx + s * 6, hy - 14);
+          g.closePath();
+          setFill(g, rgb(246, 176, 176));
+          g.fill();
+        }
+        break;
+      case "bunny":
+        for (const s of [-1, 1]) {
+          g.save();
+          g.translate(hx + s * 8, hy - 14);
+          g.rotate(s * 0.18 + (s > 0 ? wag * 0.04 : 0));
+          blob(g, 0, -14, 6.5, 16, fur);
+          fillEllipse(g, -3, -26, 6, 22, rgb(246, 186, 186));
+          g.restore();
+        }
+        break;
+      case "hamster":
+        for (const s of [-1, 1]) {
+          blob(g, hx + s * 12, hy - 13, 6, 6, fur);
+          fillEllipse(g, hx + s * 12 - 3, hy - 16, 6, 6, rgb(246, 186, 186));
+        }
+        break;
+      case "pup":
+        break;
+    }
+    circle2(g, hx, hy, r);
+    const grad = g.createRadialGradient(hx - 6, hy - 8, 2, hx, hy, r);
+    grad.addColorStop(0, css(mix(fur, WHITE, 0.2)));
+    grad.addColorStop(1, css(fur));
+    g.fillStyle = grad;
+    g.fill();
+    setStroke(g, edge(fur), 1.6, false);
+    g.stroke();
+    if (sp === "hamster") {
+      fillEllipse(g, hx - 16, hy, 14, 12, light);
+      fillEllipse(g, hx + 2, hy, 14, 12, light);
+    }
+    fillEllipse(g, hx - 9 + 3, hy + 1, 18, 13, light);
+    if (sp === "pup") {
+      for (const s of [-1, 1]) {
+        g.save();
+        g.translate(hx + s * 15, hy - 8);
+        g.rotate(s * -0.35 + s * wag * 0.06);
+        blob(g, 0, 8, 6.5, 12, mix(fur, BLACK, 0.18));
+        g.restore();
+      }
+    }
+    const fx = hx + 3;
+    const happy = pose === "happy" || pose === "eat";
+    const blink = Math.floor(time * 10 + hx) % 41 === 0;
+    fillEllipse(g, fx - 14, hy + 2, 7, 4.5, BLUSH);
+    fillEllipse(g, fx + 7, hy + 2, 7, 4.5, BLUSH);
+    for (const s of [-1, 1]) {
+      const ex = fx + s * 7;
+      const ey = hy - 3;
+      if (happy || blink) {
+        setStroke(g, INK2, 2);
+        g.beginPath();
+        if (happy) g.arc(ex, ey + 2, 3, Math.PI * 1.1, Math.PI * 1.9);
+        else {
+          g.moveTo(ex - 3, ey);
+          g.lineTo(ex + 3, ey);
+        }
+        g.stroke();
+      } else {
+        fillEllipse(g, ex - 3.4, ey - 4, 6.8, 8, INK2);
+        fillEllipse(g, ex - 1.6, ey - 3, 2.6, 2.6, WHITE);
+        fillEllipse(g, ex + 0.6, ey + 1, 1.2, 1.2, WHITE);
+      }
+    }
+    setFill(g, NOSE2);
+    g.beginPath();
+    g.moveTo(fx - 2.5, hy + 3);
+    g.lineTo(fx + 2.5, hy + 3);
+    g.lineTo(fx, hy + 5.5);
+    g.closePath();
+    g.fill();
+    setStroke(g, NOSE2, 1.3);
+    g.beginPath();
+    g.moveTo(fx - 4, hy + 7);
+    g.quadraticCurveTo(fx - 2, hy + 9, fx, hy + 6);
+    g.quadraticCurveTo(fx + 2, hy + 9, fx + 4, hy + 7);
+    g.stroke();
+    if (sp === "cat") {
+      setStroke(g, edge(fur), 0.9);
+      for (const s of [-1, 1]) {
+        for (const dy of [-1.5, 1.5]) {
+          g.beginPath();
+          g.moveTo(fx + s * 9, hy + 5 + dy);
+          g.lineTo(fx + s * 17, hy + 4 + dy * 2);
+          g.stroke();
+        }
+      }
+    }
+  }
+  function sleeping(g, pet, fur, light, time) {
+    const breathe = Math.sin(time * 2) * 1.2;
+    const sp = pet.species;
+    if (sp === "cat") {
+      setStroke(g, edge(fur), 9);
+      g.beginPath();
+      g.moveTo(-20, -8);
+      g.quadraticCurveTo(-6, 4, 18, -4);
+      g.stroke();
+      setStroke(g, fur, 6.5);
+      g.stroke();
+    }
+    if (sp === "bunny") blob(g, -24, -12, 7, 7, mix(fur, WHITE, 0.6));
+    blob(g, -4, -13 - breathe / 2, 26, 13 + breathe / 2, fur);
+    fillEllipse(g, -16, -16, 22, 8, light);
+    const hx = 14;
+    const hy = -15;
+    if (sp === "bunny") {
+      g.save();
+      g.translate(hx - 4, hy - 6);
+      g.rotate(-1.2);
+      blob(g, 0, -12, 5.5, 14, fur);
+      g.restore();
+    }
+    if (sp === "cat") {
+      for (const s of [-1, 1]) {
+        g.beginPath();
+        g.moveTo(hx + s * 13, hy - 4);
+        g.lineTo(hx + s * 11, hy - 19);
+        g.lineTo(hx + s * 2, hy - 12);
+        g.closePath();
+        setFill(g, fur);
+        g.fill();
+        setStroke(g, edge(fur), 1.4, false);
+        g.stroke();
+      }
+    }
+    if (sp === "hamster") {
+      for (const s of [-1, 1]) blob(g, hx + s * 10, hy - 11, 5, 5, fur);
+    }
+    blob(g, hx, hy, 15, 13, fur);
+    fillEllipse(g, hx - 7, hy, 16, 10, light);
+    if (sp === "pup") {
+      for (const s of [-1, 1]) blob(g, hx + s * 12, hy, 5, 9, mix(fur, BLACK, 0.18));
+    }
+    setStroke(g, INK2, 1.6);
+    for (const s of [-1, 1]) {
+      g.beginPath();
+      g.arc(hx + s * 6, hy - 2, 3, Math.PI * 0.1, Math.PI * 0.9);
+      g.stroke();
+    }
+    fillEllipse(g, hx - 1.5, hy + 2, 3, 2.4, NOSE2);
+    for (let i = 0; i < 3; i++) {
+      const t = (time * 0.4 + i / 3) % 1;
+      const a = Math.floor(255 * Math.sin(Math.PI * t));
+      text(g, "z", hx + 10 + t * 18 + i * 2, hy - 18 - t * 30, font(10 + i * 3), rgb(120, 110, 150, a));
+    }
+  }
+  var PetWalker = class {
+    constructor(speed) {
+      this.speed = speed;
+      this.x = 640;
+      this.y = 520;
+      this.facing = 1;
+      this.phase = 0;
+      this.targetX = 640;
+      this.targetY = 520;
+      this.moving = false;
+      this.onArrive = null;
+    }
+    walkTo(x, y, then = null) {
+      this.targetX = x;
+      this.targetY = y;
+      this.moving = true;
+      this.onArrive = then;
+    }
+    stop() {
+      this.moving = false;
+      this.onArrive = null;
+    }
+    get walking() {
+      return this.moving;
+    }
+    update(dt) {
+      if (!this.moving) return;
+      const dx = this.targetX - this.x;
+      const dy = this.targetY - this.y;
+      const dist = Math.hypot(dx, dy);
+      const stepLen = this.speed * dt;
+      if (Math.abs(dx) > 2) this.facing = dx > 0 ? 1 : -1;
+      if (dist <= stepLen) {
+        this.x = this.targetX;
+        this.y = this.targetY;
+        this.moving = false;
+        const done = this.onArrive;
+        this.onArrive = null;
+        done?.();
+        return;
+      }
+      this.x += dx / dist * stepLen;
+      this.y += dy / dist * stepLen;
+      this.phase += dt;
+    }
+  };
 
   // src/data.ts
   var DRINK_KEYS = "1234QWERASDFZXCV";
@@ -2005,8 +2413,17 @@
         this.topY() + this.bob(),
         this.scale(),
         this.look,
-        { mood: grumpy ? "grumpy" : delighted ? "delighted" : "normal", time, seed: this.x }
+        {
+          mood: grumpy ? "grumpy" : delighted ? "delighted" : "normal",
+          time,
+          seed: this.x,
+          walk: this.isWalking() ? this.x * 0.09 : void 0
+        }
       );
+    }
+    isWalking() {
+      const target = this.state === "leaving" ? Infinity : this.spotX;
+      return (this.state === "entering" || this.state === "leaving") && Math.abs(target - this.x) > 1;
     }
   };
 
@@ -2014,7 +2431,7 @@
   function inside(r, px, py) {
     return px >= r.x && px < r.x + r.w && py >= r.y && py < r.y + r.h;
   }
-  var INK2 = rgb(69, 61, 52);
+  var INK3 = rgb(69, 61, 52);
   var SOFT_INK = rgb(128, 112, 94);
   var LINE = rgb(226, 210, 184);
   var GREEN = rgb(88, 140, 98);
@@ -2101,7 +2518,7 @@
         const active = part.id === this.part;
         const hover = inside(r, mx, my);
         fillRRect(g, r.x, r.y, r.w, r.h, 18, active ? WOOD : hover ? rgb(226, 206, 178) : rgb(240, 226, 204));
-        centered(g, part.title, r.x + r.w / 2, r.y + 22, font(13), active ? WHITE : INK2);
+        centered(g, part.title, r.x + r.w / 2, r.y + 22, font(13), active ? WHITE : INK3);
       });
       OPTIONS[this.part].forEach((o, j) => {
         const r = this.chip(j, ox, oy);
@@ -2136,7 +2553,7 @@
       const owned = p.ownsOption(this.part, info.id);
       const status = p.barista[this.part] === info.id ? "wearing it" : owned ? "click to wear" : p.coins >= info.cost ? `$${info.cost} \xB7 click to buy` : `$${info.cost} \xB7 keep saving!`;
       const line2 = `${info.label}  \xB7  ${status}`;
-      text(g, line2, ox + 270, oy + 300, fit(g, line2, font(14), 450), owned ? INK2 : SOFT_INK);
+      text(g, line2, ox + 270, oy + 300, fit(g, line2, font(14), 450), owned ? INK3 : SOFT_INK);
       text(g, `You have $${p.coins} to spend on outfits`, ox + 270, oy + 322, font(12, false), SOFT_INK);
     }
     swatch(g, cx, cy, c) {
@@ -2265,11 +2682,17 @@
 
   // src/furniture.ts
   var SHELVES = [
-    { id: "furniture", title: "Furniture" },
-    { id: "cozy", title: "Cozy things" },
+    { id: "bedroom", title: "Bedroom" },
+    { id: "living", title: "Living" },
+    { id: "kitchen", title: "Kitchen" },
+    { id: "bathroom", title: "Bathroom" },
+    { id: "fun", title: "Study & fun" },
+    { id: "cozy", title: "Cozy" },
+    { id: "pets", title: "Pets" },
     { id: "wall", title: "Wall" }
   ];
-  var MAX_COMFORT = 40;
+  var MAX_COMFORT = 60;
+  var STARTER_FURNITURE = ["bed", "bowl"];
   var WOOD2 = rgb(176, 122, 80);
   var WOOD_DARK = rgb(124, 84, 56);
   var WOOD_LIGHT = rgb(214, 170, 120);
@@ -2766,23 +3189,507 @@
     g.closePath();
     g.fill();
   }
+  function wardrobe(g) {
+    shadow(g, 112);
+    rrect(g, -55, -190, 110, 184, 8, rgb(226, 196, 160));
+    rrect(g, -60, -198, 120, 14, 6, WOOD2);
+    fillRect(g, -1, -180, 2, 166, rgb(190, 156, 120));
+    for (const s of [-1, 1]) {
+      rrect(g, s * 26 - 20, -170, 40, 70, 6, rgb(236, 210, 178));
+      rrect(g, s * 26 - 20, -90, 40, 70, 6, rgb(236, 210, 178));
+      fillEllipse(g, s * 6 - 3, -110, 6, 6, rgb(200, 160, 90));
+    }
+    fillRect(g, -50, -8, 8, 8, WOOD_DARK);
+    fillRect(g, 42, -8, 8, 8, WOOD_DARK);
+  }
+  function nightstand(g, time) {
+    glow(g, 0, -80, 60 + Math.sin(time * 1.3) * 2, rgb(255, 214, 140, 70));
+    shadow(g, 58);
+    rrect(g, -26, -50, 52, 46, 6, WOOD_LIGHT);
+    fillRect(g, -22, -30, 44, 2, WOOD2);
+    fillEllipse(g, -3, -42, 6, 6, WOOD_DARK);
+    fillEllipse(g, -3, -20, 6, 6, WOOD_DARK);
+    fillRect(g, -24, -6, 6, 6, WOOD_DARK);
+    fillRect(g, 18, -6, 6, 6, WOOD_DARK);
+    fillRRect(g, -8, -60, 16, 10, 6, rgb(170, 200, 190));
+    fillRect(g, -1.5, -76, 3, 16, rgb(170, 150, 130));
+    setFill(g, rgb(252, 232, 190));
+    polyPath(g, [[-10, -94], [10, -94], [16, -76], [-16, -76]], true);
+    g.fill();
+    outline2(g);
+  }
+  function dresser(g) {
+    shadow(g, 122);
+    rrect(g, -60, -76, 120, 70, 8, rgb(240, 214, 214));
+    for (let r = 0; r < 3; r++) {
+      rrect(g, -52, -70 + r * 21, 104, 17, 5, rgb(250, 230, 230));
+      fillEllipse(g, -3, -65 + r * 21, 6, 6, rgb(210, 170, 110));
+    }
+    fillRect(g, -56, -6, 8, 6, WOOD_DARK);
+    fillRect(g, 48, -6, 8, 6, WOOD_DARK);
+    fillEllipse(g, -30, -150, 60, 70, rgb(226, 190, 150));
+    fillEllipse(g, -24, -144, 48, 58, rgb(214, 234, 244));
+    setStroke(g, rgb(255, 255, 255, 180), 3);
+    g.beginPath();
+    g.moveTo(-10, -132);
+    g.lineTo(0, -122);
+    g.stroke();
+    fillRRect(g, 34, -94, 14, 18, 4, rgb(240, 170, 200));
+    fillRect(g, 38, -100, 6, 6, rgb(210, 170, 110));
+  }
+  function beanbag(g) {
+    shadow(g, 92);
+    g.beginPath();
+    g.moveTo(-44, -6);
+    g.quadraticCurveTo(-50, -44, -10, -58);
+    g.quadraticCurveTo(30, -64, 42, -30);
+    g.quadraticCurveTo(48, -10, 40, -4);
+    g.closePath();
+    setFill(g, rgb(250, 190, 110));
+    g.fill();
+    outline2(g);
+    setStroke(g, rgb(230, 160, 90), 2);
+    g.beginPath();
+    g.moveTo(-30, -20);
+    g.quadraticCurveTo(0, -34, 32, -18);
+    g.stroke();
+  }
+  function coffeeTable(g) {
+    shadow(g, 134);
+    rrect(g, -64, -46, 128, 14, 7, WOOD_LIGHT);
+    fillRect(g, -56, -32, 8, 30, WOOD_DARK);
+    fillRect(g, 48, -32, 8, 30, WOOD_DARK);
+    fillRect(g, -50, -18, 100, 6, WOOD2);
+    fillRRect(g, -40, -56, 36, 10, 3, rgb(110, 160, 200));
+    fillRRect(g, -36, -62, 30, 6, 3, rgb(240, 200, 110));
+    fillRRect(g, 22, -62, 16, 16, 5, WHITE);
+    setStroke(g, WHITE, 2.5);
+    g.beginPath();
+    g.arc(39, -54, 4, -Math.PI / 2, Math.PI / 2);
+    g.stroke();
+  }
+  function tv(g, time) {
+    shadow(g, 144);
+    rrect(g, -70, -46, 140, 44, 8, WOOD2);
+    rrect(g, -60, -38, 56, 28, 5, WOOD_DARK);
+    rrect(g, 4, -38, 56, 28, 5, WOOD_DARK);
+    fillRect(g, -8, -60, 16, 14, rgb(70, 70, 80));
+    rrect(g, -62, -128, 124, 72, 8, rgb(50, 50, 60));
+    g.save();
+    g.beginPath();
+    g.rect(-56, -122, 112, 60);
+    g.clip();
+    gradientRect(g, -56, -122, 112, 60, -122, rgb(140, 200, 240), -62, rgb(200, 230, 250));
+    fillEllipse(g, -80, -82, 160, 60, rgb(120, 190, 110));
+    const bx = Math.sin(time * 1.2) * 36;
+    fillEllipse(g, bx - 7, -96 - Math.abs(Math.sin(time * 4)) * 18, 14, 14, rgb(236, 96, 96));
+    g.restore();
+  }
+  function piano(g) {
+    shadow(g, 152);
+    const body2 = rgb(60, 50, 56);
+    rrect(g, -72, -138, 144, 100, 8, body2);
+    rrect(g, -76, -44, 152, 14, 4, mix(body2, WHITE, 0.08));
+    fillRect(g, -70, -66, 140, 22, WHITE);
+    setFill(g, rgb(40, 34, 38));
+    for (let i = 0; i < 20; i++) {
+      if (i % 7 === 2 || i % 7 === 6) continue;
+      g.fillRect(-66 + i * 7, -66, 4, 13);
+    }
+    setStroke(g, rgb(200, 200, 200), 0.8, false);
+    for (let i = 1; i < 20; i++) {
+      g.beginPath();
+      g.moveTo(-70 + i * 7, -66);
+      g.lineTo(-70 + i * 7, -44);
+      g.stroke();
+    }
+    fillRect(g, -66, -30, 8, 30, body2);
+    fillRect(g, 58, -30, 8, 30, body2);
+    fillRRect(g, -24, -120, 48, 30, 4, rgb(250, 246, 236));
+    setStroke(g, rgb(120, 110, 130), 1.2);
+    for (let i = 0; i < 3; i++) {
+      g.beginPath();
+      g.moveTo(-18, -112 + i * 8);
+      g.lineTo(18, -112 + i * 8);
+      g.stroke();
+    }
+    fillRRect(g, 40, -150, 16, 12, 4, rgb(250, 240, 220));
+    fillEllipse(g, 44, -158, 8, 10, rgb(255, 200, 90));
+  }
+  function fridge(g) {
+    shadow(g, 82);
+    rrect(g, -40, -180, 80, 176, 12, rgb(196, 226, 220));
+    fillRect(g, -38, -120, 76, 3, rgb(160, 196, 190));
+    rrect(g, 26, -166, 6, 34, 3, rgb(240, 250, 248));
+    rrect(g, 26, -108, 6, 50, 3, rgb(240, 250, 248));
+    fillEllipse(g, -26, -160, 10, 10, rgb(240, 120, 120));
+    fillEllipse(g, -10, -150, 10, 10, rgb(250, 210, 100));
+    fillRect(g, -28, -100, 34, 26, WHITE);
+    setStroke(g, rgb(230, 130, 140), 2);
+    g.beginPath();
+    g.arc(-11, -86, 6, 0, Math.PI * 2);
+    g.stroke();
+    fillRect(g, -34, -6, 8, 6, rgb(130, 150, 150));
+    fillRect(g, 26, -6, 8, 6, rgb(130, 150, 150));
+  }
+  function stove(g, time) {
+    shadow(g, 98);
+    rrect(g, -48, -84, 96, 80, 8, rgb(240, 236, 230));
+    rrect(g, -38, -60, 76, 44, 6, rgb(70, 70, 80));
+    fillRect(g, -30, -52, 60, 3, rgb(120, 120, 130));
+    for (let i = 0; i < 4; i++) fillEllipse(g, -34 + i * 20, -78, 8, 8, rgb(200, 170, 120));
+    rrect(g, -52, -96, 104, 14, 5, rgb(90, 90, 100));
+    rrect(g, -30, -124, 44, 28, 8, rgb(230, 110, 100));
+    fillRect(g, -36, -118, 6, 4, rgb(200, 90, 80));
+    fillRect(g, 14, -118, 6, 4, rgb(200, 90, 80));
+    fillRRect(g, -32, -130, 48, 8, 8, rgb(210, 96, 88));
+    for (let i = 0; i < 3; i++) {
+      const t = (time * 0.6 + i / 3) % 1;
+      fillEllipse(g, -20 + i * 12 - 5 - t * 4, -140 - t * 40, 10 + t * 8, 10 + t * 8, rgb(255, 255, 255, Math.floor(150 * (1 - t))));
+    }
+  }
+  function counterSink(g) {
+    shadow(g, 152);
+    rrect(g, -74, -86, 148, 82, 6, rgb(170, 200, 214));
+    for (const x of [-66, -14, 38]) {
+      rrect(g, x, -70, 46, 60, 5, rgb(190, 216, 228));
+      fillRect(g, x + 19, -50, 8, 3, rgb(240, 240, 240));
+    }
+    rrect(g, -78, -98, 156, 14, 5, rgb(236, 226, 214));
+    fillRRect(g, 6, -96, 48, 8, 6, rgb(170, 180, 190));
+    setStroke(g, rgb(190, 196, 206), 4);
+    g.beginPath();
+    g.moveTo(30, -98);
+    g.lineTo(30, -118);
+    g.quadraticCurveTo(30, -126, 40, -124);
+    g.stroke();
+    fillRRect(g, -60, -106, 46, 8, 6, WOOD_LIGHT);
+    fillEllipse(g, -52, -112, 24, 7, rgb(240, 150, 70));
+    fillEllipse(g, -30, -114, 8, 7, rgb(110, 170, 90));
+  }
+  function diningTable(g) {
+    shadow(g, 192);
+    for (const s of [-1, 1]) {
+      rrect(g, s * 76 - 12, -96, 24, 60, 8, WOOD2);
+      rrect(g, s * 76 - 16, -46, 32, 10, 5, WOOD_DARK);
+      fillRect(g, s * 76 - 12, -36, 5, 36, WOOD_DARK);
+      fillRect(g, s * 76 + 7, -36, 5, 36, WOOD_DARK);
+    }
+    rrect(g, -64, -66, 128, 14, 6, WOOD_LIGHT);
+    fillRect(g, -64, -54, 128, 12, rgb(250, 246, 240));
+    setFill(g, rgb(230, 140, 140));
+    for (let x = -60; x < 64; x += 16) g.fillRect(x, -54, 8, 12);
+    fillRect(g, -54, -42, 8, 42, WOOD_DARK);
+    fillRect(g, 46, -42, 8, 42, WOOD_DARK);
+    fillEllipse(g, -30, -80, 40, 18, rgb(240, 240, 250));
+    fillEllipse(g, -24, -88, 12, 12, rgb(236, 96, 96));
+    fillEllipse(g, -14, -90, 12, 12, rgb(250, 200, 90));
+    fillEllipse(g, -18, -80, 12, 10, rgb(140, 190, 90));
+    fillRRect(g, 20, -90, 14, 24, 6, rgb(170, 200, 230));
+    fillEllipse(g, 16, -102, 10, 10, rgb(250, 160, 180));
+    fillEllipse(g, 26, -106, 10, 10, rgb(255, 230, 120));
+  }
+  function jarShelf(g) {
+    rrect(g, -64, 16, 128, 10, 4, WOOD2);
+    const jars = [[-48, rgb(240, 200, 120), 30], [-18, rgb(200, 140, 100), 36], [12, rgb(240, 240, 230), 28], [42, rgb(170, 110, 80), 34]];
+    for (const [x, c, h] of jars) {
+      fillRRect(g, x - 11, 16 - h, 22, h, 8, rgb(230, 244, 250));
+      fillRRect(g, x - 9, 22 - h * 0.7, 18, h * 0.7 - 8, 6, c);
+      fillRRect(g, x - 12, 12 - h, 24, 7, 4, rgb(230, 120, 110));
+    }
+    for (const s of [-1, 1]) {
+      setFill(g, WOOD_DARK);
+      polyPath(g, [[s * 48, 26], [s * 40, 26], [s * 48, 36]], true);
+      g.fill();
+    }
+  }
+  function bathtub(g, time) {
+    shadow(g, 192);
+    for (let i = 0; i < 9; i++) {
+      const r = 10 + i % 3 * 3;
+      fillEllipse(g, -78 + i * 18 - r, -86 - r - Math.sin(time * 2 + i) * 1.5, r * 2, r * 2, rgb(240, 248, 255));
+    }
+    for (let i = 0; i < 4; i++) {
+      const t = (time * 0.3 + i / 4) % 1;
+      const x = -50 + i * 30 + Math.sin(time + i) * 6;
+      setStroke(g, rgb(200, 230, 250, Math.floor(200 * (1 - t))), 1.5, false);
+      g.beginPath();
+      g.arc(x, -100 - t * 60, 5 + i, 0, Math.PI * 2);
+      g.stroke();
+    }
+    g.beginPath();
+    g.moveTo(-94, -84);
+    g.lineTo(94, -84);
+    g.quadraticCurveTo(92, -20, 60, -18);
+    g.lineTo(-60, -18);
+    g.quadraticCurveTo(-92, -20, -94, -84);
+    g.closePath();
+    setFill(g, WHITE);
+    g.fill();
+    outline2(g);
+    fillRRect(g, -98, -90, 196, 12, 10, rgb(246, 246, 250));
+    for (const s of [-1, 1]) {
+      fillEllipse(g, s * 56 - 8, -24, 16, 24, rgb(220, 190, 120));
+    }
+    setStroke(g, rgb(200, 200, 210), 5);
+    g.beginPath();
+    g.moveTo(-82, -90);
+    g.lineTo(-82, -120);
+    g.lineTo(-66, -120);
+    g.stroke();
+  }
+  function basin(g) {
+    shadow(g, 82);
+    fillRRect(g, -32, -190, 64, 80, 30, rgb(226, 196, 150));
+    fillRRect(g, -26, -184, 52, 68, 24, rgb(214, 234, 244));
+    setStroke(g, rgb(255, 255, 255, 180), 3);
+    g.beginPath();
+    g.moveTo(-12, -168);
+    g.lineTo(-2, -158);
+    g.stroke();
+    fillRect(g, -8, -84, 16, 80, rgb(246, 246, 250));
+    g.beginPath();
+    g.moveTo(-38, -100);
+    g.lineTo(38, -100);
+    g.quadraticCurveTo(36, -80, 0, -78);
+    g.quadraticCurveTo(-36, -80, -38, -100);
+    g.closePath();
+    setFill(g, WHITE);
+    g.fill();
+    outline2(g);
+    setStroke(g, rgb(190, 196, 206), 4);
+    g.beginPath();
+    g.moveTo(0, -100);
+    g.lineTo(0, -112);
+    g.lineTo(10, -112);
+    g.stroke();
+    fillRRect(g, 22, -110, 10, 10, 4, rgb(240, 170, 200));
+    fillRRect(g, -32, -108, 6, 14, 3, rgb(150, 210, 200));
+  }
+  function bathMat(g) {
+    fillRRect(g, -70, -22, 140, 44, 22, rgb(160, 210, 220));
+    fillRRect(g, -60, -14, 120, 28, 16, rgb(200, 236, 240));
+    setFill(g, WHITE);
+    for (let x = -48; x <= 48; x += 24) fillEllipse(g, x - 3, -3, 6, 6);
+  }
+  function towelRail(g) {
+    fillRect(g, -44, -24, 88, 5, rgb(190, 196, 206));
+    fillEllipse(g, -48, -27, 10, 10, rgb(170, 176, 186));
+    fillEllipse(g, 38, -27, 10, 10, rgb(170, 176, 186));
+    fillRRect(g, -38, -22, 34, 52, 4, rgb(250, 190, 200));
+    fillRect(g, -38, 18, 34, 4, rgb(255, 255, 255));
+    fillRRect(g, 2, -22, 34, 44, 4, rgb(170, 210, 230));
+    fillRect(g, 2, 12, 34, 4, rgb(255, 255, 255));
+  }
+  function duck(g, time) {
+    const bob = Math.sin(time * 2) * 1.5;
+    g.translate(0, bob);
+    fillEllipse(g, -16, -18, 30, 18, rgb(255, 214, 80));
+    fillEllipse(g, -2, -30, 16, 16, rgb(255, 214, 80));
+    polyPath(g, [[12, -24], [20, -22], [12, -19]], true);
+    setFill(g, rgb(250, 140, 60));
+    g.fill();
+    fillEllipse(g, 6, -26, 3, 3, rgb(40, 30, 30));
+  }
+  function desk(g, time) {
+    shadow(g, 142);
+    rrect(g, -70, -78, 140, 12, 5, WOOD_LIGHT);
+    rrect(g, 20, -66, 44, 62, 5, WOOD2);
+    fillRect(g, 26, -50, 32, 2, WOOD_DARK);
+    fillRect(g, 26, -28, 32, 2, WOOD_DARK);
+    fillRect(g, -64, -66, 7, 66, WOOD_DARK);
+    setFill(g, rgb(170, 176, 190));
+    polyPath(g, [[-50, -80], [-6, -80], [-14, -78], [-48, -78]], true);
+    g.fill();
+    g.save();
+    g.translate(-28, -80);
+    fillRRect(g, -22, -34, 44, 32, 4, rgb(150, 156, 170));
+    fillRect(g, -18, -30, 36, 24, rgb(200, 230, 250));
+    fillRect(g, -14, -26, 20, 3, rgb(120, 160, 220));
+    fillRect(g, -14, -20, 26 * (0.5 + 0.5 * Math.abs(Math.sin(time * 0.7))), 3, rgb(160, 200, 160));
+    g.restore();
+    fillRRect(g, 34, -98, 14, 20, 4, rgb(240, 180, 150));
+    setStroke(g, rgb(250, 210, 90), 2.5);
+    g.beginPath();
+    g.moveTo(38, -98);
+    g.lineTo(36, -110);
+    g.stroke();
+    setStroke(g, rgb(110, 160, 220), 2.5);
+    g.beginPath();
+    g.moveTo(44, -98);
+    g.lineTo(47, -108);
+    g.stroke();
+  }
+  function globe(g, time) {
+    shadow(g, 60);
+    fillEllipse(g, -20, -10, 40, 10, WOOD_DARK);
+    fillRect(g, -3, -46, 6, 38, WOOD2);
+    g.save();
+    g.beginPath();
+    g.arc(0, -76, 28, 0, Math.PI * 2);
+    g.clip();
+    setFill(g, rgb(120, 180, 230));
+    g.fillRect(-30, -106, 60, 60);
+    const off = time * 10 % 60 - 30;
+    setFill(g, rgb(130, 190, 110));
+    for (const dx of [off, off - 60, off + 60]) {
+      fillEllipse(g, dx - 14, -96, 22, 18);
+      fillEllipse(g, dx + 6, -78, 16, 24);
+      fillEllipse(g, dx - 20, -66, 14, 10);
+    }
+    g.restore();
+    setStroke(g, rgb(200, 170, 110), 3, false);
+    g.beginPath();
+    g.arc(0, -76, 32, Math.PI * 0.6, Math.PI * 2.4);
+    g.stroke();
+  }
+  function aquarium(g, time) {
+    shadow(g, 132);
+    rrect(g, -60, -48, 120, 44, 6, WOOD2);
+    fillRect(g, -54, -10, 8, 6, WOOD_DARK);
+    fillRect(g, 46, -10, 8, 6, WOOD_DARK);
+    rrect(g, -62, -128, 124, 80, 8, rgb(120, 190, 220));
+    g.save();
+    g.beginPath();
+    g.rect(-58, -122, 116, 72);
+    g.clip();
+    gradientRect(g, -58, -122, 116, 72, -122, rgb(150, 214, 236), -50, rgb(90, 160, 200));
+    fillEllipse(g, -60, -60, 120, 20, rgb(230, 210, 160));
+    for (let i = 0; i < 3; i++) {
+      const sway = Math.sin(time * 1.5 + i) * 4;
+      setStroke(g, rgb(90, 170, 100), 4);
+      g.beginPath();
+      g.moveTo(-40 + i * 36, -54);
+      g.quadraticCurveTo(-40 + i * 36 + sway, -76, -40 + i * 36 - sway, -96);
+      g.stroke();
+    }
+    const fish = [[rgb(250, 150, 70), 0, -96], [rgb(250, 220, 90), 2.2, -76], [rgb(240, 120, 160), 4.1, -88]];
+    for (const [c, off, y] of fish) {
+      const t = time * 0.4 + off;
+      const fx = Math.sin(t) * 40;
+      const dir = Math.cos(t) > 0 ? 1 : -1;
+      fillEllipse(g, fx - 9, y - 5, 18, 10, c);
+      setFill(g, c);
+      polyPath(g, [[fx - dir * 8, y], [fx - dir * 15, y - 5], [fx - dir * 15, y + 5]], true);
+      g.fill();
+      fillEllipse(g, fx + dir * 4 - 1.5, y - 2.5, 3, 3, rgb(40, 30, 30));
+    }
+    for (let i = 0; i < 3; i++) {
+      const t = (time * 0.5 + i / 3) % 1;
+      setStroke(g, rgb(255, 255, 255, 180), 1.2, false);
+      g.beginPath();
+      g.arc(30 + i * 4, -56 - t * 64, 3, 0, Math.PI * 2);
+      g.stroke();
+    }
+    g.restore();
+    fillRect(g, -64, -132, 128, 8, rgb(70, 90, 100));
+  }
+  function corkboard(g) {
+    frame(g, 90, 64, WOOD2);
+    fillRect(g, -45, -32, 90, 64, rgb(214, 170, 120));
+    const notes = [[-34, -24, rgb(255, 240, 150)], [-4, -26, rgb(170, 220, 240)], [16, 0, rgb(250, 190, 200)], [-30, 4, WHITE]];
+    for (const [x, y, c] of notes) {
+      fillRect(g, x, y, 24, 22, c);
+      fillEllipse(g, x + 9, y - 2, 6, 6, rgb(220, 90, 90));
+    }
+    fillRect(g, -28, 12, 12, 2, rgb(150, 150, 160));
+    fillRect(g, -28, 16, 8, 2, rgb(150, 150, 160));
+  }
+  function cactus(g) {
+    shadow(g, 90);
+    const pots = [[-28, 40, rgb(240, 180, 150)], [2, 56, rgb(170, 200, 230)], [32, 34, rgb(240, 220, 150)]];
+    pots.forEach(([x, h, c], i) => {
+      fillRRect(g, x - 8, -h - 18, 16, h, 8, rgb(110, 170, 110));
+      if (i === 1) {
+        fillRRect(g, x + 6, -h + 2, 12, 8, 4, rgb(110, 170, 110));
+        fillRRect(g, x + 12, -h - 10, 8, 18, 4, rgb(110, 170, 110));
+        fillEllipse(g, x - 4, -h - 24, 8, 8, rgb(250, 150, 180));
+      }
+      g.beginPath();
+      g.moveTo(x - 13, -20);
+      g.lineTo(x + 13, -20);
+      g.lineTo(x + 10, 0);
+      g.lineTo(x - 10, 0);
+      g.closePath();
+      setFill(g, c);
+      g.fill();
+      outline2(g, 1.2);
+    });
+  }
+  function toyBox(g) {
+    shadow(g, 92);
+    fillEllipse(g, -30, -78, 22, 22, rgb(236, 96, 96));
+    fillRRect(g, -4, -84, 18, 18, 4, rgb(110, 160, 220));
+    fillEllipse(g, 16, -86, 18, 26, rgb(240, 200, 110));
+    rrect(g, -44, -66, 88, 62, 8, rgb(250, 200, 120));
+    rrect(g, -48, -70, 96, 14, 6, rgb(236, 170, 90));
+    fillEllipse(g, -10, -40, 20, 20, rgb(255, 240, 200));
+    setFill(g, rgb(236, 130, 140));
+    fillEllipse(g, -6, -34, 12, 10);
+  }
+  function wheel(g, time) {
+    shadow(g, 82);
+    fillRect(g, -4, -46, 8, 42, rgb(170, 176, 190));
+    fillRRect(g, -28, -10, 56, 10, 6, rgb(170, 176, 190));
+    g.save();
+    g.translate(0, -50);
+    setStroke(g, rgb(120, 200, 190), 6, false);
+    g.beginPath();
+    g.arc(0, 0, 36, 0, Math.PI * 2);
+    g.stroke();
+    g.rotate(time * 2);
+    setStroke(g, rgb(150, 220, 210), 2.5, false);
+    for (let i = 0; i < 6; i++) {
+      const a = i / 6 * Math.PI * 2;
+      g.beginPath();
+      g.moveTo(0, 0);
+      g.lineTo(Math.cos(a) * 34, Math.sin(a) * 34);
+      g.stroke();
+    }
+    g.restore();
+    fillEllipse(g, -5, -55, 10, 10, rgb(120, 200, 190));
+  }
   var item = (id, title, cost, comfort, spot, shelf, w, h, draw) => ({ id, title, cost, comfort, spot, shelf, w, h, draw });
   var FURNITURE = [
-    item("bed", "Cozy bed", 0, 3, "floor", "furniture", 210, 126, bed),
-    item("sofa", "Mint sofa", 90, 6, "floor", "furniture", 210, 98, sofa),
-    item("armchair", "Armchair", 55, 4, "floor", "furniture", 106, 100, armchair),
-    item("table", "Tea table", 40, 3, "floor", "furniture", 110, 112, teaTable),
-    item("bookshelf", "Bookshelf", 70, 4, "floor", "furniture", 102, 186, bookshelf),
-    item("record", "Record player", 110, 5, "floor", "furniture", 94, 80, recordPlayer),
-    item("cloudbed", "Cloud bed", 180, 8, "floor", "furniture", 232, 154, cloudBed),
-    item("fireplace", "Fireplace", 220, 10, "floor", "furniture", 186, 200, fireplace),
+    item("bed", "Cozy bed", 60, 3, "floor", "bedroom", 210, 126, bed),
+    item("cloudbed", "Cloud bed", 180, 8, "floor", "bedroom", 232, 154, cloudBed),
+    item("wardrobe", "Wardrobe", 80, 3, "floor", "bedroom", 110, 190, wardrobe),
+    item("nightstand", "Nightstand", 30, 2, "floor", "bedroom", 56, 96, nightstand),
+    item("dresser", "Dresser", 70, 3, "floor", "bedroom", 120, 150, dresser),
+    item("sofa", "Mint sofa", 90, 6, "floor", "living", 210, 98, sofa),
+    item("armchair", "Armchair", 55, 4, "floor", "living", 106, 100, armchair),
+    item("beanbag", "Bean bag", 40, 3, "floor", "living", 90, 60, beanbag),
+    item("coffeetable", "Coffee table", 45, 2, "floor", "living", 130, 64, coffeeTable),
+    item("tv", "TV stand", 150, 5, "floor", "living", 140, 130, tv),
+    item("bookshelf", "Bookshelf", 70, 4, "floor", "living", 102, 186, bookshelf),
+    item("fireplace", "Fireplace", 220, 10, "floor", "living", 186, 200, fireplace),
+    item("piano", "Piano", 300, 8, "floor", "living", 150, 140, piano),
+    item("fridge", "Fridge", 120, 3, "floor", "kitchen", 80, 180, fridge),
+    item("stove", "Stove", 140, 4, "floor", "kitchen", 96, 130, stove),
+    item("counter", "Counter & sink", 90, 3, "floor", "kitchen", 150, 110, counterSink),
+    item("dining", "Dining table", 110, 5, "floor", "kitchen", 190, 100, diningTable),
+    item("jars", "Jar shelf", 35, 2, "wall", "kitchen", 130, 64, jarShelf),
+    item("bathtub", "Bubble bath", 160, 7, "floor", "bathroom", 190, 96, bathtub),
+    item("basin", "Basin & mirror", 80, 3, "floor", "bathroom", 80, 190, basin),
+    item("bathmat", "Bath mat", 20, 1, "rug", "bathroom", 140, 44, bathMat),
+    item("towels", "Towel rail", 25, 1, "wall", "bathroom", 90, 70, towelRail),
+    item("duck", "Rubber duck", 10, 1, "floor", "bathroom", 34, 30, duck),
+    item("desk", "Desk & laptop", 130, 4, "floor", "fun", 140, 120, desk),
+    item("globe", "Globe", 55, 2, "floor", "fun", 60, 110, globe),
+    item("record", "Record player", 110, 5, "floor", "fun", 94, 80, recordPlayer),
+    item("aquarium", "Aquarium", 180, 6, "floor", "fun", 130, 130, aquarium),
+    item("table", "Tea table", 40, 3, "floor", "fun", 110, 112, teaTable),
+    item("corkboard", "Cork board", 30, 1, "wall", "fun", 100, 74, corkboard),
     item("lamp", "Floor lamp", 35, 3, "floor", "cozy", 60, 172, lamp),
     item("monstera", "Monstera", 30, 2, "floor", "cozy", 90, 150, monstera),
+    item("cactus", "Cactus trio", 25, 1, "floor", "cozy", 90, 70, cactus),
     item("rug", "Round rug", 30, 2, "rug", "cozy", 220, 70, roundRug),
     item("striperug", "Striped rug", 45, 3, "rug", "cozy", 276, 76, stripeRug),
-    item("bowl", "Food bowl", 0, 0, "floor", "cozy", 48, 28, bowl),
-    item("petbed", "Pet bed", 25, 2, "floor", "cozy", 94, 38, petBed),
-    item("cattower", "Cat tower", 80, 3, "floor", "cozy", 88, 166, catTower),
+    item("bowl", "Food bowl", 10, 0, "floor", "pets", 48, 28, bowl),
+    item("petbed", "Pet bed", 25, 2, "floor", "pets", 94, 38, petBed),
+    item("cattower", "Cat tower", 80, 3, "floor", "pets", 88, 166, catTower),
+    item("toybox", "Toy box", 35, 2, "floor", "pets", 90, 70, toyBox),
+    item("wheel", "Exercise wheel", 45, 2, "floor", "pets", 80, 90, wheel),
     item("photo", "Caf\xE9 photo", 20, 1, "wall", "wall", 72, 58, photo),
     item("clock", "Wall clock", 35, 1, "wall", "wall", 62, 62, clock),
     item("moon", "Moon print", 30, 1, "wall", "wall", 66, 86, moonPrint),
@@ -2792,17 +3699,16 @@
   function furnitureById(id) {
     return FURNITURE.find((f) => f.id === id);
   }
-  var ROOM = { left: 30, right: 1250, top: 66, floorY: 362, bottom: 612 };
-  function clampPlacement(p) {
+  function clampPlacement(p, room) {
     const f = p.item;
-    const halfW = f.w / 2;
-    p.x = Math.max(ROOM.left + halfW, Math.min(ROOM.right - halfW, p.x));
+    const halfW = Math.min(f.w / 2, (room.right - room.left) / 2);
+    p.x = Math.max(room.left + halfW, Math.min(room.right - halfW, p.x));
     if (f.spot === "wall") {
-      p.y = Math.max(ROOM.top + f.h / 2 + 8, Math.min(ROOM.floorY - f.h / 2 - 8, p.y));
+      p.y = Math.max(room.top + f.h / 2 + 8, Math.min(room.floorY - f.h / 2 - 8, p.y));
     } else if (f.spot === "rug") {
-      p.y = Math.max(ROOM.floorY + 22 + f.h / 2, Math.min(ROOM.bottom - f.h / 2 - 4, p.y));
+      p.y = Math.max(room.floorY + 22 + f.h / 2, Math.min(room.bottom - f.h / 2 - 4, p.y));
     } else {
-      p.y = Math.max(ROOM.floorY + 36, Math.min(ROOM.bottom - 8, p.y));
+      p.y = Math.max(room.floorY + 36, Math.min(room.bottom - 8, p.y));
     }
   }
   function placedBounds(p) {
@@ -2825,356 +3731,438 @@
     g.restore();
   }
 
-  // src/pet.ts
-  var SPECIES = [
-    { id: "cat", title: "Kitten" },
-    { id: "pup", title: "Puppy" },
-    { id: "bunny", title: "Bunny" },
-    { id: "hamster", title: "Hamster" }
+  // src/house.ts
+  var STYLES = [
+    {
+      id: "cottage",
+      title: "Cozy cottage",
+      blurb: "Flower garden and a red tiled roof",
+      wallTop: rgb(252, 240, 226),
+      wallBottom: rgb(242, 222, 204),
+      trim: rgb(222, 188, 156),
+      floorA: rgb(200, 150, 106),
+      floorB: rgb(172, 122, 86),
+      outside: rgb(150, 110, 84)
+    },
+    {
+      id: "apartment",
+      title: "City apartment",
+      blurb: "Rooftop views and the city lights",
+      wallTop: rgb(240, 238, 246),
+      wallBottom: rgb(224, 222, 236),
+      trim: rgb(190, 186, 206),
+      floorA: rgb(186, 150, 124),
+      floorB: rgb(156, 122, 100),
+      outside: rgb(120, 92, 86)
+    },
+    {
+      id: "seaside",
+      title: "Seaside bungalow",
+      blurb: "Sea breeze and a sunset over the waves",
+      wallTop: rgb(236, 246, 248),
+      wallBottom: rgb(216, 234, 240),
+      trim: rgb(170, 206, 218),
+      floorA: rgb(222, 196, 160),
+      floorB: rgb(198, 170, 134),
+      outside: rgb(120, 150, 170)
+    },
+    {
+      id: "cabin",
+      title: "Forest cabin",
+      blurb: "Warm logs and pine trees outside",
+      wallTop: rgb(214, 164, 118),
+      wallBottom: rgb(190, 140, 98),
+      trim: rgb(150, 104, 70),
+      floorA: rgb(170, 118, 80),
+      floorB: rgb(142, 96, 64),
+      outside: rgb(70, 92, 74)
+    }
   ];
-  var PET_COLORS = [
-    { id: "ginger", title: "Ginger", color: rgb(232, 158, 96) },
-    { id: "snow", title: "Snow", color: rgb(250, 246, 240) },
-    { id: "cocoa", title: "Cocoa", color: rgb(150, 106, 78) },
-    { id: "grey", title: "Grey", color: rgb(176, 170, 168) },
-    { id: "honey", title: "Honey", color: rgb(226, 190, 130) },
-    { id: "charcoal", title: "Charcoal", color: rgb(96, 88, 88) }
+  function styleById(id) {
+    return STYLES.find((s) => s.id === id) ?? STYLES[0];
+  }
+  var ROOM_TYPES = [
+    { id: "bedroom", title: "Bedroom", cost: 0, blurb: "Where every day starts" },
+    { id: "living", title: "Living room", cost: 150, blurb: "Sofas, books and a fireplace" },
+    { id: "kitchen", title: "Kitchen", cost: 220, blurb: "Fridge, stove and a dining table" },
+    { id: "bathroom", title: "Bathroom", cost: 180, blurb: "Bubble baths and fluffy towels" },
+    { id: "study", title: "Study", cost: 260, blurb: "A desk, a globe and a record player" },
+    { id: "playroom", title: "Playroom", cost: 200, blurb: "Toys and climbing for your pet" }
   ];
-  var PET_NAMES = [
-    "Mochi",
-    "Biscuit",
-    "Latte",
-    "Bean",
-    "Sugar",
-    "Pudding",
-    "Tofu",
-    "Maple",
-    "Peanut",
-    "Dumpling",
-    "Muffin",
-    "Clover",
-    "Pebble",
-    "Toffee",
-    "Waffles",
-    "Noodle",
-    "Sesame",
-    "Honey",
-    "Crumble",
-    "Boba"
-  ];
-  function petColor(id) {
-    return (PET_COLORS.find((c) => c.id === id) ?? PET_COLORS[0]).color;
+  function roomTitle(type) {
+    return ROOM_TYPES.find((r) => r.id === type).title;
   }
-  var INK3 = rgb(58, 44, 40);
-  var NOSE2 = rgb(120, 74, 66);
-  var BLUSH = rgb(246, 150, 150, 120);
-  function circle2(g, cx, cy, r) {
-    g.beginPath();
-    g.arc(cx, cy, r, 0, Math.PI * 2);
+  var FLOOR_COSTS = [0, 350, 700];
+  var FLOOR_NAMES = ["Ground floor", "Upstairs", "Top floor"];
+  var LEVEL_NAMES = ["Cozy", "Roomy", "Spacious"];
+  var EXPAND_COSTS = [0, 120, 260];
+  var ROOM_COMFORT = 3;
+  var LEVEL_COMFORT = 2;
+  var MAX_FLOORS = 3;
+  var SLOTS_PER_FLOOR = 2;
+  var LEVEL_WIDTHS = [820, 1020, 1220];
+  function roomBounds(level) {
+    const w = LEVEL_WIDTHS[Math.max(0, Math.min(2, level - 1))];
+    return { left: 640 - w / 2, right: 640 + w / 2, top: 66, floorY: 362, bottom: 612 };
   }
-  function edge(c) {
-    return mix(c, BLACK, 0.32);
+  function palette(style, type) {
+    const base = { wallTop: style.wallTop, wallBottom: style.wallBottom, trim: style.trim, floorA: style.floorA, floorB: style.floorB };
+    const tint = (c, t, f) => mix(c, t, f);
+    switch (type) {
+      case "bedroom":
+        return { ...base, wallTop: tint(base.wallTop, rgb(250, 220, 230), 0.25), pattern: alpha(mix(base.wallBottom, rgb(230, 170, 180), 0.4), 0.5) };
+      case "living":
+        return { ...base, pattern: alpha(mix(base.wallBottom, BLACK, 0.08), 0.5) };
+      case "kitchen":
+        return { ...base, wallTop: tint(base.wallTop, rgb(250, 246, 220), 0.4), pattern: alpha(rgb(250, 250, 250), 0.9), floorA: rgb(236, 232, 226), floorB: rgb(196, 110, 100) };
+      case "bathroom":
+        return { ...base, wallTop: rgb(226, 242, 246), wallBottom: rgb(206, 230, 238), pattern: alpha(rgb(255, 255, 255), 0.85), floorA: rgb(226, 238, 244), floorB: rgb(176, 206, 222) };
+      case "study":
+        return { ...base, wallTop: tint(base.wallTop, rgb(200, 220, 200), 0.3), pattern: alpha(mix(base.wallBottom, rgb(90, 130, 100), 0.3), 0.4) };
+      case "playroom":
+        return { ...base, wallTop: tint(base.wallTop, rgb(240, 230, 255), 0.4), pattern: alpha(rgb(255, 214, 120), 0.6) };
+    }
   }
-  function blob(g, cx, cy, rx, ry, c) {
-    g.beginPath();
-    g.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
-    setFill(g, c);
-    g.fill();
-    setStroke(g, edge(c), 1.6, false);
-    g.stroke();
-  }
-  function drawPet(g, x, ground, scale, pet, pose, facing, time, phase = 0) {
-    const fur = petColor(pet.color);
-    const light = mix(fur, WHITE, 0.55);
-    const sp = pet.species;
+  function drawRoomShell(g, styleId, type, b, time) {
+    const style = styleById(styleId);
+    const pal = palette(style, type);
+    const W2 = 1280, H3 = 800;
+    fillRect(g, 0, 0, W2, H3, style.outside);
+    setFill(g, alpha(mix(style.outside, BLACK, 0.15), 0.7));
+    for (let y = 70; y < 620; y += 28) {
+      for (let x = y / 28 % 2 * 30; x < W2; x += 60) {
+        if (x + 56 < b.left - 10 || x > b.right + 10) g.fillRect(x, y, 56, 24);
+      }
+    }
+    const { left, right, top, floorY, bottom } = b;
+    const w = right - left;
+    gradientRect(g, left, top, w, floorY - top, top, pal.wallTop, floorY, pal.wallBottom);
     g.save();
-    g.translate(x, ground);
-    g.scale(scale * (facing < 0 ? -1 : 1), scale);
-    g.lineCap = "round";
-    g.lineJoin = "round";
-    fillEllipse(g, -32, -5, 64, 10, rgb(60, 40, 28, 40));
-    const hop = pose === "happy" ? -Math.abs(Math.sin(time * 9)) * 8 : 0;
-    g.translate(0, hop);
-    if (pose === "sleep") {
-      sleeping(g, pet, fur, light, time);
-      g.restore();
-      return;
+    g.beginPath();
+    g.rect(left, top, w, floorY - top);
+    g.clip();
+    setFill(g, pal.pattern);
+    if (style.id === "cabin" && type !== "kitchen" && type !== "bathroom") {
+      for (let y = top + 8; y < floorY; y += 30) {
+        fillRRect(g, left, y, w, 24, 24, alpha(mix(pal.wallBottom, WHITE, 0.12), 0.8));
+        for (let x = left + 40 + y / 30 % 2 * 120; x < right; x += 240) fillEllipse(g, x, y + 6, 10, 10, alpha(mix(pal.wallBottom, BLACK, 0.2), 0.5));
+      }
+    } else {
+      switch (type) {
+        case "bedroom":
+          for (let y = top + 22; y < floorY - 30; y += 34) {
+            for (let x = left + 20 + y / 34 % 2 * 22; x < right; x += 44) fillEllipse(g, x - 3, y - 3, 6, 6);
+          }
+          break;
+        case "living":
+          for (let x = left; x < right; x += 48) g.fillRect(x, top, 18, floorY - top);
+          break;
+        case "kitchen":
+        case "bathroom": {
+          const from = type === "kitchen" ? floorY - 140 : top;
+          setStroke(g, alpha(mix(pal.wallBottom, BLACK, 0.12), 0.6), 1, false);
+          for (let y = from; y < floorY; y += 22) {
+            g.beginPath();
+            g.moveTo(left, y);
+            g.lineTo(right, y);
+            g.stroke();
+          }
+          for (let x = left; x < right; x += 22) {
+            g.beginPath();
+            g.moveTo(x, from);
+            g.lineTo(x, floorY);
+            g.stroke();
+          }
+          break;
+        }
+        case "study":
+          fillRect(g, left, floorY - 120, w, 120, alpha(mix(style.trim, BLACK, 0.15), 0.55));
+          setStroke(g, alpha(mix(style.trim, BLACK, 0.35), 0.5), 1.4, false);
+          for (let x = left + 30; x < right; x += 90) {
+            g.beginPath();
+            g.roundRect(x, floorY - 106, 70, 80, 6);
+            g.stroke();
+          }
+          break;
+        case "playroom":
+          for (let i = 0; i < 40; i++) {
+            const x = left + i * 97 % w;
+            const y = top + 16 + i * 53 % (floorY - top - 60);
+            star5(g, x, y, 6, i % 3 === 0 ? alpha(rgb(150, 200, 240), 0.6) : pal.pattern);
+          }
+          break;
+      }
     }
-    const sitting = pose === "sit" || pose === "happy";
-    const step = pose === "walk" ? Math.sin(phase * 10) : 0;
-    const wag = Math.sin(time * (pose === "happy" ? 16 : 5));
-    tail(g, sp, fur, sitting ? -18 : -24, sitting ? -12 : -20, wag);
-    const bodyX = sitting ? -6 : -4;
-    const bodyY = sitting ? -22 : -20;
-    const bodyRx = sitting ? 20 : 24;
-    const bodyRy = sitting ? 20 : 15;
-    if (sp !== "hamster") {
-      blob(g, -16, -5 + Math.min(0, step) * 3, 7, 5, mix(fur, BLACK, 0.06));
-      if (!sitting) blob(g, -6, -5 - Math.max(0, step) * 3, 7, 5, mix(fur, BLACK, 0.06));
+    g.restore();
+    if (type !== "kitchen" && type !== "bathroom") {
+      fillRect(g, left, floorY - 28, w, 28, style.trim);
+      fillRect(g, left, floorY - 30, w, 4, mix(style.trim, BLACK, 0.12));
     }
-    blob(g, bodyX, bodyY, bodyRx, bodyRy, fur);
-    fillEllipse(g, bodyX - bodyRx * 0.4 + 6, bodyY - bodyRy * 0.3, bodyRx * 1.1, bodyRy * 1.1, light);
-    if (sp !== "hamster") {
-      blob(g, 8, -5 - Math.max(0, -step) * 3, 6, 5, mix(fur, WHITE, 0.15));
-      blob(g, sitting ? 0 : 16, -5 - Math.max(0, step) * 3, 6, 5, mix(fur, WHITE, 0.15));
+    if (type === "kitchen" || type === "bathroom") {
+      const size = 28;
+      for (let y = floorY, row = 0; y < bottom; y += size, row++) {
+        for (let x = left, col = 0; x < right; x += size, col++) {
+          fillRect(g, x, y, Math.min(size, right - x), Math.min(size, bottom - y), (row + col) % 2 ? pal.floorB : pal.floorA);
+        }
+      }
+    } else {
+      gradientRect(g, left, floorY, w, bottom - floorY, floorY, pal.floorA, bottom, pal.floorB);
+      setStroke(g, alpha(mix(pal.floorB, BLACK, 0.15), 0.45), 1.2, false);
+      for (let y = floorY + 26, row = 0; y < bottom; y += 26, row++) {
+        g.beginPath();
+        g.moveTo(left, y);
+        g.lineTo(right, y);
+        g.stroke();
+        for (let x = left + row % 2 * 90 + 40; x < right; x += 180) {
+          g.beginPath();
+          g.moveTo(x, y - 26);
+          g.lineTo(x, y);
+          g.stroke();
+        }
+      }
     }
-    let hx = sitting ? 6 : 14;
-    let hy = sitting ? -46 : -38;
-    if (pose === "eat") {
-      hx = 20;
-      hy = -20;
+    fillRect(g, left, floorY, w, 6, mix(pal.floorB, BLACK, 0.15));
+    setStroke(g, mix(style.outside, BLACK, 0.3), 6, false);
+    g.strokeRect(left - 3, top - 3, w + 6, bottom - top + 6);
+    drawWindow(g, style, (left + right) / 2, top + 30, time);
+  }
+  function star5(g, cx, cy, r, c) {
+    const pts = [];
+    for (let i = 0; i < 10; i++) {
+      const a = -Math.PI / 2 + i * Math.PI / 5;
+      const rr = i % 2 ? r * 0.45 : r;
+      pts.push([cx + Math.cos(a) * rr, cy + Math.sin(a) * rr]);
     }
-    if (sp === "hamster") {
-      hx -= 4;
-      hy += 6;
+    setFill(g, c);
+    polyPath(g, pts, true);
+    g.fill();
+  }
+  function drawView(g, style, x, y, w, h, time) {
+    g.save();
+    g.beginPath();
+    g.roundRect(x, y, w, h, 8);
+    g.clip();
+    const sky = style === "seaside" ? [rgb(90, 110, 180), rgb(250, 170, 130)] : style === "cabin" ? [rgb(40, 50, 96), rgb(110, 110, 160)] : style === "cottage" ? [rgb(110, 110, 180), rgb(250, 190, 160)] : [rgb(70, 76, 140), rgb(236, 150, 140)];
+    gradientRect(g, x, y, w, h, y, sky[0], y + h, sky[1]);
+    for (let i = 0; i < 12; i++) {
+      const sx = x + 10 + i * 53 % (w - 20);
+      const sy = y + 8 + i * 29 % (h * 0.4);
+      const tw = 0.4 + 0.6 * Math.abs(Math.sin(time * 1.5 + i));
+      fillEllipse(g, sx - 1.5, sy - 1.5, 3, 3, rgb(255, 246, 220, Math.floor(255 * tw)));
     }
-    head2(g, sp, fur, light, hx, hy, pose, time, wag);
+    fillEllipse(g, x + w * 0.7, y + 18, 30, 30, rgb(255, 244, 210));
+    fillEllipse(g, x + w * 0.7 + 9, y + 14, 27, 27, sky[0]);
+    switch (style) {
+      case "apartment": {
+        setFill(g, rgb(70, 60, 90));
+        const roofs = [[0, 0.7, 0.21], [0.19, 0.6, 0.18], [0.36, 0.75, 0.25], [0.58, 0.58, 0.19], [0.75, 0.68, 0.26]];
+        roofs.forEach(([rx, ry, rw], i) => {
+          g.fillRect(x + rx * w, y + ry * h, rw * w, h);
+          for (let k = 0; k < 2; k++) fillRect(g, x + rx * w + 8 + k * 14, y + ry * h + 12 + i % 2 * 14, 7, 9, rgb(255, 214, 130, 220));
+          setFill(g, rgb(70, 60, 90));
+        });
+        break;
+      }
+      case "cottage":
+        setFill(g, rgb(96, 140, 96));
+        g.beginPath();
+        g.moveTo(x, y + h * 0.72);
+        g.quadraticCurveTo(x + w * 0.3, y + h * 0.55, x + w * 0.6, y + h * 0.7);
+        g.quadraticCurveTo(x + w * 0.85, y + h * 0.6, x + w, y + h * 0.68);
+        g.lineTo(x + w, y + h);
+        g.lineTo(x, y + h);
+        g.fill();
+        for (let i = 0; i < 9; i++) {
+          const c = [rgb(250, 150, 170), rgb(255, 230, 120), rgb(255, 255, 255)][i % 3];
+          fillEllipse(g, x + 10 + i * (w / 9), y + h * 0.84 + i % 2 * 8, 8, 8, c);
+        }
+        setFill(g, rgb(80, 120, 80));
+        g.beginPath();
+        g.arc(x + w * 0.18, y + h * 0.55, 20, 0, Math.PI * 2);
+        g.fill();
+        fillRect(g, x + w * 0.18 - 3, y + h * 0.6, 6, 26, rgb(110, 80, 60));
+        break;
+      case "seaside": {
+        const sea = y + h * 0.62;
+        gradientRect(g, x, sea, w, h, sea, rgb(70, 120, 170), y + h, rgb(40, 80, 130));
+        for (let i = 0; i < 4; i++) {
+          const wy = sea + 10 + i * 12;
+          setStroke(g, rgb(255, 255, 255, 90), 1.5);
+          g.beginPath();
+          for (let k = 0; k <= w; k += 20) {
+            const yy = wy + Math.sin(time * 1.5 + k * 0.08 + i) * 2;
+            if (k === 0) g.moveTo(x + k, yy);
+            else g.lineTo(x + k, yy);
+          }
+          g.stroke();
+        }
+        fillRect(g, x + w * 0.62, sea - 1, w * 0.2, 3, rgb(255, 210, 150, 200));
+        const bx = x + time * 6 % (w + 60) - 30;
+        setFill(g, WHITE);
+        polyPath(g, [[bx, sea - 4], [bx + 12, sea - 26], [bx + 14, sea - 4]], true);
+        g.fill();
+        fillRRect(g, bx - 6, sea - 4, 26, 6, 6, rgb(170, 90, 70));
+        break;
+      }
+      case "cabin":
+        setFill(g, rgb(90, 100, 140));
+        polyPath(g, [[x, y + h * 0.7], [x + w * 0.35, y + h * 0.35], [x + w * 0.65, y + h * 0.7]], true);
+        g.fill();
+        setFill(g, rgb(230, 236, 250));
+        polyPath(g, [[x + w * 0.27, y + h * 0.43], [x + w * 0.35, y + h * 0.35], [x + w * 0.43, y + h * 0.43]], true);
+        g.fill();
+        setFill(g, rgb(40, 80, 60));
+        for (let i = 0; i < 7; i++) {
+          const tx = x + i * (w / 6);
+          const th = 50 + i % 3 * 14;
+          polyPath(g, [[tx - 18, y + h], [tx, y + h - th], [tx + 18, y + h]], true);
+          g.fill();
+        }
+        break;
+    }
     g.restore();
   }
-  function tail(g, sp, fur, x, y, wag) {
-    switch (sp) {
-      case "cat":
-        setStroke(g, edge(fur), 9);
-        curve(g, x, y, wag);
-        setStroke(g, fur, 6.5);
-        curve(g, x, y, wag);
-        break;
-      case "pup":
-        g.save();
-        g.translate(x + 2, y);
-        g.rotate(-0.9 + wag * 0.35);
-        blob(g, 0, -9, 5, 10, fur);
-        g.restore();
-        break;
-      case "bunny":
-        blob(g, x + 2, y + 4, 8, 8, mix(fur, WHITE, 0.6));
-        break;
-      case "hamster":
-        break;
-    }
-  }
-  function curve(g, x, y, wag) {
-    g.beginPath();
-    g.moveTo(x + 4, y + 4);
-    g.quadraticCurveTo(x - 16, y - 2, x - 12 + wag * 4, y - 26);
-    g.stroke();
-  }
-  function head2(g, sp, fur, light, hx, hy, pose, time, wag) {
-    const r = sp === "hamster" ? 17 : 18;
-    switch (sp) {
-      case "cat":
-        for (const s of [-1, 1]) {
-          g.beginPath();
-          g.moveTo(hx + s * 16, hy - 4);
-          g.lineTo(hx + s * 13, hy - 24);
-          g.lineTo(hx + s * 2, hy - 15);
-          g.closePath();
-          setFill(g, fur);
-          g.fill();
-          setStroke(g, edge(fur), 1.6, false);
-          g.stroke();
-          g.beginPath();
-          g.moveTo(hx + s * 13, hy - 9);
-          g.lineTo(hx + s * 12, hy - 19);
-          g.lineTo(hx + s * 6, hy - 14);
-          g.closePath();
-          setFill(g, rgb(246, 176, 176));
-          g.fill();
-        }
-        break;
-      case "bunny":
-        for (const s of [-1, 1]) {
-          g.save();
-          g.translate(hx + s * 8, hy - 14);
-          g.rotate(s * 0.18 + (s > 0 ? wag * 0.04 : 0));
-          blob(g, 0, -14, 6.5, 16, fur);
-          fillEllipse(g, -3, -26, 6, 22, rgb(246, 186, 186));
-          g.restore();
-        }
-        break;
-      case "hamster":
-        for (const s of [-1, 1]) {
-          blob(g, hx + s * 12, hy - 13, 6, 6, fur);
-          fillEllipse(g, hx + s * 12 - 3, hy - 16, 6, 6, rgb(246, 186, 186));
-        }
-        break;
-      case "pup":
-        break;
-    }
-    circle2(g, hx, hy, r);
-    const grad = g.createRadialGradient(hx - 6, hy - 8, 2, hx, hy, r);
-    grad.addColorStop(0, css(mix(fur, WHITE, 0.2)));
-    grad.addColorStop(1, css(fur));
-    g.fillStyle = grad;
-    g.fill();
-    setStroke(g, edge(fur), 1.6, false);
-    g.stroke();
-    if (sp === "hamster") {
-      fillEllipse(g, hx - 16, hy, 14, 12, light);
-      fillEllipse(g, hx + 2, hy, 14, 12, light);
-    }
-    fillEllipse(g, hx - 9 + 3, hy + 1, 18, 13, light);
-    if (sp === "pup") {
-      for (const s of [-1, 1]) {
-        g.save();
-        g.translate(hx + s * 15, hy - 8);
-        g.rotate(s * -0.35 + s * wag * 0.06);
-        blob(g, 0, 8, 6.5, 12, mix(fur, BLACK, 0.18));
-        g.restore();
-      }
-    }
-    const fx = hx + 3;
-    const happy = pose === "happy" || pose === "eat";
-    const blink = Math.floor(time * 10 + hx) % 41 === 0;
-    fillEllipse(g, fx - 14, hy + 2, 7, 4.5, BLUSH);
-    fillEllipse(g, fx + 7, hy + 2, 7, 4.5, BLUSH);
+  function drawWindow(g, style, cx, y, time) {
+    const w = 240, h = 170, x = cx - w / 2;
+    const frame2 = style.id === "cabin" ? rgb(150, 104, 70) : rgb(236, 220, 200);
+    fillRRect(g, x - 12, y - 12, w + 24, h + 24, 20, frame2);
+    drawView(g, style.id, x, y, w, h, time);
+    setFill(g, frame2);
+    g.fillRect(x + w / 2 - 4, y, 8, h);
+    g.fillRect(x, y + h / 2 - 4, w, 8);
+    fillRRect(g, x - 20, y + h + 6, w + 40, 14, 8, mix(frame2, BLACK, 0.08));
+    const curtain = style.id === "seaside" ? rgb(130, 190, 210) : style.id === "cabin" ? rgb(190, 80, 70) : style.id === "apartment" ? rgb(170, 160, 210) : rgb(232, 168, 168);
     for (const s of [-1, 1]) {
-      const ex = fx + s * 7;
-      const ey = hy - 3;
-      if (happy || blink) {
-        setStroke(g, INK3, 2);
-        g.beginPath();
-        if (happy) g.arc(ex, ey + 2, 3, Math.PI * 1.1, Math.PI * 1.9);
-        else {
-          g.moveTo(ex - 3, ey);
-          g.lineTo(ex + 3, ey);
-        }
-        g.stroke();
-      } else {
-        fillEllipse(g, ex - 3.4, ey - 4, 6.8, 8, INK3);
-        fillEllipse(g, ex - 1.6, ey - 3, 2.6, 2.6, WHITE);
-        fillEllipse(g, ex + 0.6, ey + 1, 1.2, 1.2, WHITE);
-      }
-    }
-    setFill(g, NOSE2);
-    g.beginPath();
-    g.moveTo(fx - 2.5, hy + 3);
-    g.lineTo(fx + 2.5, hy + 3);
-    g.lineTo(fx, hy + 5.5);
-    g.closePath();
-    g.fill();
-    setStroke(g, NOSE2, 1.3);
-    g.beginPath();
-    g.moveTo(fx - 4, hy + 7);
-    g.quadraticCurveTo(fx - 2, hy + 9, fx, hy + 6);
-    g.quadraticCurveTo(fx + 2, hy + 9, fx + 4, hy + 7);
-    g.stroke();
-    if (sp === "cat") {
-      setStroke(g, edge(fur), 0.9);
-      for (const s of [-1, 1]) {
-        for (const dy of [-1.5, 1.5]) {
-          g.beginPath();
-          g.moveTo(fx + s * 9, hy + 5 + dy);
-          g.lineTo(fx + s * 17, hy + 4 + dy * 2);
-          g.stroke();
-        }
-      }
-    }
-  }
-  function sleeping(g, pet, fur, light, time) {
-    const breathe = Math.sin(time * 2) * 1.2;
-    const sp = pet.species;
-    if (sp === "cat") {
-      setStroke(g, edge(fur), 9);
+      const c = s < 0 ? x - 14 : x + w + 14;
       g.beginPath();
-      g.moveTo(-20, -8);
-      g.quadraticCurveTo(-6, 4, 18, -4);
-      g.stroke();
-      setStroke(g, fur, 6.5);
-      g.stroke();
+      g.moveTo(c - 22, y - 22);
+      g.lineTo(c + 22, y - 22);
+      g.quadraticCurveTo(c + 6 * -s, y + h * 0.6, c + 16 * -s, y + h + 20);
+      g.lineTo(c + 16 * s, y + h + 20);
+      g.closePath();
+      setFill(g, curtain);
+      g.fill();
     }
-    if (sp === "bunny") blob(g, -24, -12, 7, 7, mix(fur, WHITE, 0.6));
-    blob(g, -4, -13 - breathe / 2, 26, 13 + breathe / 2, fur);
-    fillEllipse(g, -16, -16, 22, 8, light);
-    const hx = 14;
-    const hy = -15;
-    if (sp === "bunny") {
-      g.save();
-      g.translate(hx - 4, hy - 6);
-      g.rotate(-1.2);
-      blob(g, 0, -12, 5.5, 14, fur);
-      g.restore();
-    }
-    if (sp === "cat") {
-      for (const s of [-1, 1]) {
-        g.beginPath();
-        g.moveTo(hx + s * 13, hy - 4);
-        g.lineTo(hx + s * 11, hy - 19);
-        g.lineTo(hx + s * 2, hy - 12);
-        g.closePath();
-        setFill(g, fur);
+    fillRRect(g, x - 48, y - 28, w + 96, 10, 10, rgb(86, 60, 42));
+  }
+  function drawFacade(g, id, cx, base, s, time) {
+    g.save();
+    g.translate(cx, base);
+    g.scale(s, s);
+    fillEllipse(g, -90, -6, 180, 12, rgb(60, 40, 28, 40));
+    const win = (x, y, w = 22, h = 24) => {
+      fillRRect(g, x, y, w, h, 6, rgb(255, 224, 150));
+      setStroke(g, rgb(255, 255, 255, 180), 2, false);
+      g.strokeRect(x, y, w, h);
+      g.beginPath();
+      g.moveTo(x + w / 2, y);
+      g.lineTo(x + w / 2, y + h);
+      g.stroke();
+    };
+    switch (id) {
+      case "cottage":
+        fillRect(g, -64, -70, 128, 70, rgb(250, 236, 214));
+        setFill(g, rgb(206, 96, 80));
+        polyPath(g, [[-80, -66], [0, -126], [80, -66]], true);
         g.fill();
-        setStroke(g, edge(fur), 1.4, false);
-        g.stroke();
-      }
+        fillRect(g, 30, -118, 14, 30, rgb(170, 90, 80));
+        fillRRect(g, -12, -40, 24, 40, 12, rgb(150, 100, 70));
+        win(-50, -52);
+        win(28, -52);
+        for (let i = 0; i < 8; i++) fillEllipse(g, -70 + i * 18, -10, 10, 10, [rgb(250, 150, 170), rgb(255, 230, 120)][i % 2]);
+        break;
+      case "apartment":
+        fillRect(g, -54, -150, 108, 150, rgb(196, 120, 100));
+        setStroke(g, rgb(170, 100, 84), 1, false);
+        for (let y = -146; y < 0; y += 8) {
+          g.beginPath();
+          g.moveTo(-54, y);
+          g.lineTo(54, y);
+          g.stroke();
+        }
+        fillRect(g, -60, -156, 120, 10, rgb(120, 90, 90));
+        for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++) win(-42 + c * 32, -140 + r * 32, 20, 22);
+        fillRRect(g, -12, -34, 24, 34, 4, rgb(80, 70, 90));
+        break;
+      case "seaside":
+        fillRect(g, -70, -64, 140, 56, rgb(150, 200, 220));
+        setStroke(g, rgb(120, 176, 200), 1.2, false);
+        for (let y = -60; y < -8; y += 8) {
+          g.beginPath();
+          g.moveTo(-70, y);
+          g.lineTo(70, y);
+          g.stroke();
+        }
+        setFill(g, rgb(250, 250, 246));
+        polyPath(g, [[-84, -60], [0, -104], [84, -60]], true);
+        g.fill();
+        for (const x of [-60, -20, 20, 60]) fillRect(g, x - 3, -8, 6, 8, rgb(200, 170, 130));
+        fillRect(g, -76, -10, 152, 4, rgb(220, 190, 150));
+        fillRRect(g, -12, -46, 24, 36, 10, rgb(250, 250, 246));
+        win(-52, -46);
+        win(30, -46);
+        fillEllipse(g, -98, -40, 10, 40, rgb(110, 160, 90));
+        break;
+      case "cabin":
+        for (let i = 0; i < 6; i++) fillRRect(g, -70, -14 - i * 12, 140, 12, 12, i % 2 ? rgb(170, 112, 70) : rgb(156, 100, 62));
+        setFill(g, rgb(80, 100, 80));
+        polyPath(g, [[-84, -70], [0, -124], [84, -70]], true);
+        g.fill();
+        setFill(g, rgb(240, 244, 250));
+        polyPath(g, [[-30, -105], [0, -124], [30, -105]], true);
+        g.fill();
+        fillRect(g, 36, -122, 14, 34, rgb(120, 110, 110));
+        for (let i = 0; i < 3; i++) {
+          const t = (time * 0.4 + i / 3) % 1;
+          fillEllipse(g, 38 + t * 14 - 6, -130 - t * 40, 12 + t * 10, 12 + t * 10, rgb(240, 240, 240, Math.floor(160 * (1 - t))));
+        }
+        fillRRect(g, -12, -44, 24, 44, 6, rgb(110, 70, 44));
+        win(-52, -56);
+        win(30, -56);
+        break;
     }
-    if (sp === "hamster") {
-      for (const s of [-1, 1]) blob(g, hx + s * 10, hy - 11, 5, 5, fur);
-    }
-    blob(g, hx, hy, 15, 13, fur);
-    fillEllipse(g, hx - 7, hy, 16, 10, light);
-    if (sp === "pup") {
-      for (const s of [-1, 1]) blob(g, hx + s * 12, hy, 5, 9, mix(fur, BLACK, 0.18));
-    }
-    setStroke(g, INK3, 1.6);
-    for (const s of [-1, 1]) {
-      g.beginPath();
-      g.arc(hx + s * 6, hy - 2, 3, Math.PI * 0.1, Math.PI * 0.9);
-      g.stroke();
-    }
-    fillEllipse(g, hx - 1.5, hy + 2, 3, 2.4, NOSE2);
-    for (let i = 0; i < 3; i++) {
-      const t = (time * 0.4 + i / 3) % 1;
-      const a = Math.floor(255 * Math.sin(Math.PI * t));
-      text(g, "z", hx + 10 + t * 18 + i * 2, hy - 18 - t * 30, font(10 + i * 3), rgb(120, 110, 150, a));
-    }
+    g.restore();
   }
-  var PetWalker = class {
-    constructor(speed) {
-      this.speed = speed;
-      this.x = 640;
-      this.y = 520;
-      this.facing = 1;
-      this.phase = 0;
-      this.targetX = 640;
-      this.targetY = 520;
-      this.moving = false;
-      this.onArrive = null;
+  function drawMiniRoom(g, styleId, type, x, y, w, h) {
+    const pal = palette(styleById(styleId), type);
+    fillRect(g, x, y, w, h * 0.68, pal.wallTop);
+    fillRect(g, x, y + h * 0.68, w, h * 0.32, type === "kitchen" || type === "bathroom" ? pal.floorA : pal.floorB);
+    const fx = x + w / 2, fy = y + h * 0.82;
+    const ink = rgb(120, 90, 70);
+    switch (type) {
+      case "bedroom":
+        fillRRect(g, fx - 34, fy - 18, 68, 18, 8, rgb(150, 192, 170));
+        fillRRect(g, fx - 38, fy - 32, 10, 32, 4, ink);
+        fillRRect(g, fx - 26, fy - 24, 18, 10, 8, WHITE);
+        break;
+      case "living":
+        fillRRect(g, fx - 34, fy - 26, 68, 18, 10, rgb(132, 190, 166));
+        fillRRect(g, fx - 38, fy - 14, 76, 14, 8, mix(rgb(132, 190, 166), BLACK, 0.15));
+        break;
+      case "kitchen":
+        fillRRect(g, fx - 40, fy - 26, 22, 30, 4, rgb(240, 240, 246));
+        fillRRect(g, fx - 14, fy - 18, 54, 22, 4, rgb(200, 160, 120));
+        fillEllipse(g, fx + 4, fy - 26, 16, 10, rgb(90, 90, 100));
+        break;
+      case "bathroom":
+        fillRRect(g, fx - 34, fy - 18, 60, 20, 10, WHITE);
+        for (let i = 0; i < 4; i++) fillEllipse(g, fx - 28 + i * 12, fy - 26, 10, 10, rgb(200, 230, 250));
+        break;
+      case "study":
+        fillRect(g, fx - 30, fy - 20, 60, 6, ink);
+        fillRect(g, fx - 26, fy - 14, 4, 16, ink);
+        fillRect(g, fx + 22, fy - 14, 4, 16, ink);
+        fillRRect(g, fx - 12, fy - 34, 24, 14, 3, rgb(90, 100, 120));
+        break;
+      case "playroom":
+        fillRRect(g, fx - 30, fy - 16, 26, 18, 4, rgb(240, 180, 110));
+        fillEllipse(g, fx + 6, fy - 12, 14, 14, rgb(236, 96, 96));
+        fillRect(g, fx + 24, fy - 36, 6, 38, rgb(222, 196, 150));
+        fillRRect(g, fx + 16, fy - 40, 22, 6, 6, rgb(196, 166, 220));
+        break;
     }
-    walkTo(x, y, then = null) {
-      this.targetX = x;
-      this.targetY = y;
-      this.moving = true;
-      this.onArrive = then;
-    }
-    stop() {
-      this.moving = false;
-      this.onArrive = null;
-    }
-    get walking() {
-      return this.moving;
-    }
-    update(dt) {
-      if (!this.moving) return;
-      const dx = this.targetX - this.x;
-      const dy = this.targetY - this.y;
-      const dist = Math.hypot(dx, dy);
-      const stepLen = this.speed * dt;
-      if (Math.abs(dx) > 2) this.facing = dx > 0 ? 1 : -1;
-      if (dist <= stepLen) {
-        this.x = this.targetX;
-        this.y = this.targetY;
-        this.moving = false;
-        const done = this.onArrive;
-        this.onArrive = null;
-        done?.();
-        return;
-      }
-      this.x += dx / dist * stepLen;
-      this.y += dy / dist * stepLen;
-      this.phase += dt;
-    }
-  };
+    centered(g, roomTitle(type), x + w / 2, y + 18, font(12), rgb(80, 60, 50));
+  }
 
   // src/scenery.ts
   var W = 1280;
@@ -3601,12 +4589,12 @@
 
   // src/home.ts
   var H2 = font(24, true, true);
+  var BOLD_182 = font(18);
   var BOLD_152 = font(15);
   var BOLD_13 = font(13);
   var BOLD_11 = font(11);
   var BODY = font(14, false);
   var SMALL = font(12, false);
-  var SCRIPT = italic(17);
   var BARISTA_SCALE = 1.2;
   var PANEL_Y = 626;
   var FEED_LOVE = 6;
@@ -3614,18 +4602,21 @@
   var PAT_LOVE = 1;
   var PLAYS_PER_DAY = 3;
   var PATS_PER_DAY = 6;
-  var PET_MIN_Y = ROOM.floorY + 60;
-  var PET_MAX_Y = ROOM.bottom - 14;
-  var Home = class {
+  var RESTYLE_COST = 100;
+  var _Home = class _Home {
     constructor(host) {
       this.host = host;
+      this.overlay = "none";
       this.decorating = false;
-      this.shelf = "furniture";
+      this.shelf = "bedroom";
       this.selected = null;
-      this.adopting = false;
+      /** Which slot of the house is on screen. */
+      this.slot = 0;
+      this.styleChoice = "cottage";
       this.adoptSpecies = "cat";
       this.adoptColor = PET_COLORS[0].id;
       this.adoptName = PET_NAMES[0];
+      this.mapPick = { kind: "slot", slot: 0 };
       this.barista = new PetWalker(170);
       this.pet = new PetWalker(110);
       this.petState = "idle";
@@ -3637,62 +4628,58 @@
       this.note = "";
       this.noteTime = 0;
       this.buttons = [];
-      this.adoptButtons = [];
-      this.shelfButtons = /* @__PURE__ */ new Map();
       this.feedButton = new Button(510, 650, 170, 46, "Feed   [F]", ORANGE2, () => this.feed());
       this.playButton = new Button(690, 650, 170, 46, "Play ball   [B]", rgb(110, 150, 190), () => this.throwBall());
       this.decorateButton = new Button(510, 710, 350, 46, "Decorate   [D]", rgb(170, 130, 190), () => this.setDecorating(true));
       this.sleepButton = new Button(900, 706, 326, 56, "", GREEN2, () => this.sleep());
       this.adoptOpenButton = new Button(60, 690, 380, 48, "Adopt a pet", ORANGE2, () => this.openAdoption());
+      this.houseButton = new Button(930, 10, 150, 36, "House   [H]", rgb(120, 150, 110), () => this.openMap());
       this.doneButton = new Button(930, 10, 150, 36, "Done   [D]", GREEN2, () => this.setDecorating(false));
+      this.prevButton = new Button(70, 12, 32, 32, "<", rgb(120, 88, 64), () => this.stepRoom(-1));
+      this.nextButton = new Button(302, 12, 32, 32, ">", rgb(120, 88, 64), () => this.stepRoom(1));
       this.buttons.push(
         this.feedButton,
         this.playButton,
         this.decorateButton,
         this.sleepButton,
         this.adoptOpenButton,
+        this.houseButton,
         this.doneButton,
+        this.prevButton,
+        this.nextButton,
         new Button(1090, 10, 174, 36, "Save & quit   [Esc]", MUTED, () => this.host.quitToTitle())
-      );
-      SHELVES.forEach((s, i) => {
-        const b = new Button(46, 642 + i * 46, 124, 38, s.title, MUTED, () => {
-          this.shelf = s.id;
-          this.selected = null;
-        });
-        this.shelfButtons.set(s.id, b);
-        this.buttons.push(b);
-      });
-      this.adoptButtons.push(
-        new Button(470, 566, 200, 50, "Adopt   [Enter]", GREEN2, () => this.adopt()),
-        new Button(690, 566, 120, 50, "Not now", MUTED, () => {
-          this.adopting = false;
-        }),
-        new Button(760, 482, 132, 34, "New name", MUTED, () => this.newName())
       );
     }
     get p() {
       return this.host.progress;
     }
+    get room() {
+      const r = this.p.house.rooms[this.slot];
+      if (r) return r;
+      this.slot = this.p.house.rooms.findIndex((x) => x !== null);
+      return this.p.house.rooms[this.slot];
+    }
+    get bounds() {
+      return roomBounds(this.room.level);
+    }
+    get petMinY() {
+      return this.bounds.floorY + 60;
+    }
+    get petMaxY() {
+      return this.bounds.bottom - 14;
+    }
     /** Called each time the barista comes home. */
     enter() {
       const p = this.p;
       p.careToday();
-      this.decorating = false;
-      this.selected = null;
-      this.drag = null;
-      this.ball = null;
-      this.floats = [];
-      this.noteTime = 0;
-      this.bowlFull = false;
-      this.barista.stop();
-      this.barista.x = 140;
-      this.barista.y = ROOM.bottom - 40;
-      this.pet.stop();
-      this.pet.x = 640;
-      this.pet.y = ROOM.bottom - 70;
-      this.petState = "idle";
-      this.petTimer = 1.5;
-      this.barista.walkTo(300, ROOM.bottom - 46);
+      this.overlay = "none";
+      this.slot = Math.max(0, p.house.rooms.findIndex((r) => r?.type === "bedroom"));
+      this.arrive();
+      if (p.house.style === null) {
+        this.styleChoice = "cottage";
+        this.overlay = "style";
+        return;
+      }
       if (!p.pet) {
         this.openAdoption();
         return;
@@ -3709,6 +4696,43 @@
         this.floats.push({ x: this.pet.x, y: this.pet.y - 70, age: 0, text: `+$${found}` });
       }
     }
+    /** Puts the barista by the door and the pet nearby, in the room on screen. */
+    arrive() {
+      const b = this.bounds;
+      this.decorating = false;
+      this.selected = null;
+      this.drag = null;
+      this.ball = null;
+      this.floats = [];
+      this.noteTime = 0;
+      this.bowlFull = false;
+      this.barista.stop();
+      this.barista.x = b.left + 90;
+      this.barista.y = b.bottom - 40;
+      this.barista.walkTo(b.left + 260, b.bottom - 46);
+      this.pet.stop();
+      this.pet.speed = 110;
+      this.pet.x = b.left + 160;
+      this.pet.y = b.bottom - 70;
+      this.petState = "idle";
+      this.petTimer = 1.5;
+    }
+    goToRoom(slot) {
+      if (!this.p.house.rooms[slot] || slot === this.slot) return;
+      this.slot = slot;
+      this.arrive();
+      this.host.audio.play("door");
+    }
+    stepRoom(dir) {
+      const rooms = this.p.house.rooms;
+      for (let i = 1; i <= rooms.length; i++) {
+        const s = (this.slot + dir * i + rooms.length * 2) % rooms.length;
+        if (rooms[s]) {
+          this.goToRoom(s);
+          return;
+        }
+      }
+    }
     // ===================================================================== actions
     say(message) {
       this.note = message;
@@ -3719,16 +4743,28 @@
       this.host.audio.play("nope");
     }
     placedOf(id) {
-      return this.p.placed.find((pl) => pl.item.id === id);
+      return this.room.placed.find((pl) => pl.item.id === id);
     }
     setDecorating(on) {
       this.decorating = on;
       this.selected = null;
       this.drag = null;
-      if (!on) this.p.save();
+      if (on) {
+        const shelves = {
+          bedroom: "bedroom",
+          living: "living",
+          kitchen: "kitchen",
+          bathroom: "bathroom",
+          study: "fun",
+          playroom: "pets"
+        };
+        this.shelf = shelves[this.room.type];
+      } else {
+        this.p.save();
+      }
     }
     openAdoption() {
-      this.adopting = true;
+      this.overlay = "adopt";
       this.adoptSpecies = SPECIES[Math.floor(Math.random() * SPECIES.length)].id;
       this.adoptColor = PET_COLORS[Math.floor(Math.random() * PET_COLORS.length)].id;
       this.newName();
@@ -3741,13 +4777,37 @@
     adopt() {
       this.p.pet = { species: this.adoptSpecies, color: this.adoptColor, name: this.adoptName, love: 10 };
       this.p.save();
-      this.adopting = false;
+      this.overlay = "none";
       this.host.audio.play("adopt");
       this.say(`Welcome home, ${this.adoptName}!`);
-      this.pet.x = 180;
-      this.pet.y = ROOM.bottom - 60;
+      this.pet.x = this.bounds.left + 150;
+      this.pet.y = this.bounds.bottom - 60;
       this.setPet("happy", 1.4);
       this.hearts(this.pet.x, this.pet.y - 70, 3);
+    }
+    /** Picks the house style: free the first time, a small fee to repaint later. */
+    chooseStyle() {
+      const p = this.p;
+      const first = p.house.style === null;
+      if (!first) {
+        if (this.styleChoice === p.house.style) {
+          this.overlay = "map";
+          return;
+        }
+        if (p.coins < RESTYLE_COST) {
+          this.nope(`Repainting costs $${RESTYLE_COST}.`);
+          return;
+        }
+        p.coins -= RESTYLE_COST;
+        this.host.audio.play("buy");
+      } else {
+        this.host.audio.play("adopt");
+      }
+      p.house.style = this.styleChoice;
+      p.save();
+      this.say(first ? `Welcome to your ${styleById(this.styleChoice).title.toLowerCase()}!` : "Fresh paint everywhere!");
+      if (first && !p.pet) this.openAdoption();
+      else this.overlay = first ? "none" : "map";
     }
     love(amount) {
       const pet = this.p.pet;
@@ -3761,7 +4821,8 @@
       if (!p.pet) return;
       const bowl2 = this.placedOf("bowl");
       if (!bowl2) {
-        this.nope("Put the food bowl down first: Decorate, then Cozy things.");
+        const where = p.rooms().find((r) => r.placed.some((pl) => pl.item.id === "bowl"));
+        this.nope(where ? `The food bowl is in the ${roomTitle(where.type).toLowerCase()}.` : "Put a food bowl down first: Decorate, then Pets.");
         return;
       }
       if (p.petFedDay === p.day) {
@@ -3777,18 +4838,17 @@
       this.say(`Dinner time, ${p.pet.name}!`);
       this.petState = "walk";
       const side = this.pet.x < bowl2.x ? -1 : 1;
-      this.pet.walkTo(bowl2.x + side * 34, Math.max(PET_MIN_Y, bowl2.y + 2), () => {
+      this.pet.walkTo(bowl2.x + side * 34, Math.max(this.petMinY, bowl2.y + 2), () => {
         this.pet.facing = -side;
         this.setPet("eat", 2.8);
       });
     }
     throwBall() {
-      const p = this.p;
-      if (!p.pet) return;
-      if (this.ball) return;
-      const dir = this.barista.x > 640 ? -1 : 1;
-      const toX = Math.max(90, Math.min(W - 90, this.barista.x + dir * (200 + Math.random() * 260)));
-      const toY = PET_MIN_Y + Math.random() * (PET_MAX_Y - PET_MIN_Y);
+      if (!this.p.pet || this.ball) return;
+      const b = this.bounds;
+      const dir = this.barista.x > (b.left + b.right) / 2 ? -1 : 1;
+      const toX = Math.max(b.left + 60, Math.min(b.right - 60, this.barista.x + dir * (200 + Math.random() * 260)));
+      const toY = this.petMinY + Math.random() * (this.petMaxY - this.petMinY);
       const fromX = this.barista.x + 24;
       const fromY = this.barista.y - 70;
       this.ball = { fromX, fromY, x: fromX, y: fromY, toX, toY, age: 0, state: "flying" };
@@ -3808,7 +4868,7 @@
       this.host.audio.play("squeak");
       this.petState = "fetch";
       const side = this.pet.x < this.barista.x ? -1 : 1;
-      this.pet.walkTo(this.barista.x + side * 56, Math.max(PET_MIN_Y, this.barista.y - 4), () => this.dropBall());
+      this.pet.walkTo(this.barista.x + side * 56, Math.max(this.petMinY, this.barista.y - 4), () => this.dropBall());
     }
     dropBall() {
       const p = this.p;
@@ -3845,54 +4905,102 @@
     }
     setPet(state, seconds) {
       this.petState = state;
-      this.pet.speed = 110;
       this.petTimer = seconds;
+      this.pet.speed = 110;
     }
     // ----------------------------------------------------------- furniture
     pressCard(f) {
       const p = this.p;
-      const placed = this.placedOf(f.id);
-      if (placed) {
-        this.selected = placed;
-        this.host.audio.play("click");
-        return;
-      }
-      if (!p.ownsFurniture(f.id)) {
+      if (p.stored(f.id) <= 0) {
         if (p.coins < f.cost) {
           this.nope(`You need $${f.cost} for the ${f.title.toLowerCase()}.`);
           return;
         }
         p.coins -= f.cost;
-        p.furniture.add(f.id);
+        p.furniture.set(f.id, p.ownedCount(f.id) + 1);
         this.host.audio.play("buy");
         this.say(`Bought the ${f.title.toLowerCase()}! Drag it where you like.`);
       } else {
         this.host.audio.play("place");
       }
-      const spot = f.spot === "wall" ? { x: 380, y: 200 } : f.spot === "rug" ? { x: 640, y: 520 } : { x: 640, y: 520 };
+      const b = this.bounds;
+      const spot = f.spot === "wall" ? { x: b.left + 160, y: 200 } : { x: (b.left + b.right) / 2, y: 520 };
       const piece = { item: f, x: spot.x, y: spot.y, flip: false };
-      clampPlacement(piece);
-      p.placed.push(piece);
+      clampPlacement(piece, b);
+      this.room.placed.push(piece);
       this.selected = piece;
       p.save();
     }
     putAway(piece) {
-      const p = this.p;
-      p.placed = p.placed.filter((pl) => pl !== piece);
+      this.room.placed = this.room.placed.filter((pl) => pl !== piece);
       if (piece.item.id === "bowl") this.bowlFull = false;
       this.selected = null;
       this.host.audio.play("pop");
       this.say(`${piece.item.title} put away. It's still yours to place again.`);
-      p.save();
+      this.p.save();
     }
     flip(piece) {
       piece.flip = !piece.flip;
       this.host.audio.play("click");
       this.p.save();
     }
+    // ----------------------------------------------------------- the house
+    openMap() {
+      this.overlay = "map";
+      this.decorating = false;
+      this.selected = null;
+      this.mapPick = { kind: "slot", slot: this.slot };
+    }
+    buildRoom(slot, type) {
+      const p = this.p;
+      const info = ROOM_TYPES.find((r) => r.id === type);
+      if (p.house.rooms[slot] || p.hasRoom(type)) return;
+      if (p.coins < info.cost) {
+        this.nope(`You need $${info.cost} for the ${info.title.toLowerCase()}.`);
+        return;
+      }
+      p.coins -= info.cost;
+      p.house.rooms[slot] = { type, level: 1, placed: [] };
+      p.save();
+      this.host.audio.play("buy");
+      this.say(`The ${info.title.toLowerCase()} is ready! Go and furnish it.`);
+    }
+    buildFloor() {
+      const p = this.p;
+      if (p.house.floors >= MAX_FLOORS) return;
+      const cost = FLOOR_COSTS[p.house.floors];
+      if (p.coins < cost) {
+        this.nope(`You need $${cost} to build the ${FLOOR_NAMES[p.house.floors].toLowerCase()}.`);
+        return;
+      }
+      p.coins -= cost;
+      p.house.floors++;
+      for (let i = 0; i < SLOTS_PER_FLOOR; i++) p.house.rooms.push(null);
+      p.save();
+      this.host.audio.play("buy");
+      this.say(`The ${FLOOR_NAMES[p.house.floors - 1].toLowerCase()} is built! Add some rooms.`);
+      this.mapPick = { kind: "slot", slot: (p.house.floors - 1) * SLOTS_PER_FLOOR };
+    }
+    expand(room) {
+      const p = this.p;
+      if (room.level >= 3) return;
+      const cost = EXPAND_COSTS[room.level];
+      if (p.coins < cost) {
+        this.nope(`You need $${cost} to expand the ${roomTitle(room.type).toLowerCase()}.`);
+        return;
+      }
+      p.coins -= cost;
+      room.level++;
+      p.save();
+      this.host.audio.play("buy");
+      this.say(`The ${roomTitle(room.type).toLowerCase()} is now ${LEVEL_NAMES[room.level - 1].toLowerCase()}!`);
+    }
     // ===================================================================== layout
+    shelfTab(i) {
+      return { x: 46 + i * 148, y: 634, w: 140, h: 26 };
+    }
     cardRect(i) {
-      return { x: 186 + i * 116, y: 638, w: 108, h: 142 };
+      return { x: 46 + i * 116, y: 666, w: 108, h: 116 };
     }
     shelfItems() {
       return FURNITURE.filter((f) => f.shelf === this.shelf);
@@ -3904,10 +5012,9 @@
       const cx = Math.max(110, Math.min(W - 110, piece.x));
       return { flip: { x: cx - 92, y, w: 80, h: 28 }, away: { x: cx - 6, y, w: 98, h: 28 } };
     }
-    /** Placed pieces in drawing order: wall, then rugs, then floor pieces from back to front. */
     drawOrder() {
       const rank = { wall: 0, rug: 1, floor: 2 };
-      return [...this.p.placed].sort((a, b) => rank[a.item.spot] - rank[b.item.spot] || (a.item.spot === "floor" ? a.y - b.y : 0));
+      return [...this.room.placed].sort((a, b) => rank[a.item.spot] - rank[b.item.spot] || (a.item.spot === "floor" ? a.y - b.y : 0));
     }
     pieceAt(x, y) {
       const order = this.drawOrder();
@@ -3917,11 +5024,11 @@
       return null;
     }
     petHit(x, y) {
-      return this.p.pet !== null && Math.abs(x - this.pet.x) < 36 && y > this.pet.y - 66 && y < this.pet.y + 6;
+      return this.p.pet !== null && Math.abs(x - this.pet.x) < 36 && y > this.pet.y - 70 && y < this.pet.y + 6;
     }
-    visibleButtons() {
-      if (this.adopting) return this.adoptButtons;
-      return this.buttons.filter((b) => b.visible);
+    doorRect() {
+      const b = this.bounds;
+      return { x: b.left + 36, y: 160, w: 104, h: b.floorY - 160 };
     }
     refreshButtons() {
       const p = this.p;
@@ -3933,28 +5040,112 @@
       this.sleepButton.visible = care;
       this.adoptOpenButton.visible = care && pet === null;
       this.doneButton.visible = this.decorating;
+      this.houseButton.visible = !this.decorating;
+      const several = p.rooms().length > 1;
+      this.prevButton.visible = several;
+      this.nextButton.visible = several;
       this.sleepButton.label = `Sleep  \xB7  off to Day ${p.day}   [Enter]`;
       this.feedButton.enabled = pet !== null && p.petFedDay !== p.day;
       this.feedButton.label = this.feedButton.enabled ? "Feed   [F]" : "Fed  \u2713";
       this.playButton.enabled = this.ball === null;
-      for (const [shelf, b] of this.shelfButtons) {
-        b.visible = this.decorating;
-        b.color = shelf === this.shelf ? WOOD_DARK2 : rgb(200, 180, 154);
+    }
+    // ===================================================================== overlays' buttons
+    overlayActions() {
+      const out = [];
+      const add = (x, y, w, h, label, color, run, enabled = true) => {
+        const button = new Button(x, y, w, h, label, color, run);
+        button.enabled = enabled;
+        button.hover = button.hit(this.host.mouseX, this.host.mouseY) ? 1 : 0;
+        out.push({ button, run });
+      };
+      const p = this.p;
+      switch (this.overlay) {
+        case "style": {
+          if (p.house.style === null) {
+            add(490, 586, 300, 52, "Move in   [Enter]", GREEN2, () => this.chooseStyle());
+          } else {
+            const same = this.styleChoice === p.house.style;
+            add(
+              430,
+              586,
+              260,
+              52,
+              same ? "Keep this style" : `Repaint  \xB7  $${RESTYLE_COST}`,
+              GREEN2,
+              () => this.chooseStyle(),
+              same || p.coins >= RESTYLE_COST
+            );
+            add(710, 586, 140, 52, "Back", MUTED, () => {
+              this.overlay = "map";
+            });
+          }
+          break;
+        }
+        case "adopt":
+          add(470, 566, 200, 50, "Adopt   [Enter]", GREEN2, () => this.adopt());
+          add(690, 566, 120, 50, "Not now", MUTED, () => {
+            this.overlay = "none";
+          });
+          add(760, 482, 132, 34, "New name", MUTED, () => this.newName());
+          break;
+        case "map": {
+          const x = 830, w = 270;
+          const pick2 = this.mapPick;
+          if (pick2.kind === "floor") {
+            const cost = FLOOR_COSTS[p.house.floors];
+            add(x, 300, w, 50, `Build it  \xB7  $${cost}`, ORANGE2, () => this.buildFloor(), p.coins >= cost);
+          } else {
+            const room = p.house.rooms[pick2.slot];
+            if (room) {
+              const here = pick2.slot === this.slot;
+              add(x, 280, w, 50, here ? "You're here  \xB7  close map" : "Go to this room   [Enter]", GREEN2, () => {
+                this.goToRoom(pick2.slot);
+                this.overlay = "none";
+              });
+              if (room.level < 3) {
+                const cost = EXPAND_COSTS[room.level];
+                add(x, 342, w, 46, `Expand to ${LEVEL_NAMES[room.level]}  \xB7  $${cost}`, ORANGE2, () => this.expand(room), p.coins >= cost);
+              }
+            } else {
+              ROOM_TYPES.filter((t) => !p.hasRoom(t.id)).forEach((t, i) => {
+                add(x, 250 + i * 50, w, 42, `${t.title}  \xB7  $${t.cost}`, ORANGE2, () => this.buildRoom(pick2.slot, t.id), p.coins >= t.cost);
+              });
+            }
+          }
+          add(x, 616, 130, 44, "Repaint", rgb(170, 130, 190), () => {
+            this.styleChoice = p.house.style ?? "cottage";
+            this.overlay = "style";
+          });
+          add(x + 140, 616, 130, 44, "Close   [Esc]", MUTED, () => {
+            this.overlay = "none";
+          });
+          break;
+        }
+        case "none":
+          break;
       }
+      return out;
     }
     // ===================================================================== input
     press(x, y) {
+      if (this.overlay !== "none") {
+        for (const a of this.overlayActions()) {
+          if (a.button.hit(x, y)) {
+            this.host.audio.play("click");
+            a.run();
+            return;
+          }
+        }
+        this.pressOverlay(x, y);
+        return;
+      }
       this.refreshButtons();
-      for (const b of this.visibleButtons()) {
-        if (b.hit(x, y)) {
+      for (const b2 of this.buttons) {
+        if (b2.hit(x, y)) {
           this.host.audio.play("click");
-          b.action();
+          b2.action();
           return;
         }
-      }
-      if (this.adopting) {
-        this.pressAdoption(x, y);
-        return;
       }
       if (this.decorating) {
         this.pressDecorating(x, y);
@@ -3965,32 +5156,76 @@
         return;
       }
       const piece = this.pieceAt(x, y);
-      if (piece?.item.id === "bowl" && this.p.pet && this.p.petFedDay !== this.p.day) {
+      const id = piece?.item.id;
+      if (id === "bowl" && this.p.pet && this.p.petFedDay !== this.p.day) {
         this.feed();
         return;
       }
-      if (piece?.item.id === "record") {
+      if (id === "record") {
         this.host.audio.toggleMusic();
         this.say(this.host.audio.musicOn ? "The record spins up again." : "You lift the needle. Nice and quiet.");
         return;
       }
-      if (y > ROOM.floorY + 30 && y < ROOM.bottom) {
-        this.barista.walkTo(Math.max(70, Math.min(W - 70, x)), Math.max(ROOM.floorY + 70, Math.min(ROOM.bottom - 10, y + 40)));
+      if (id === "piano") {
+        this.host.audio.play("adopt");
+        return;
+      }
+      if (id === "duck") {
+        this.host.audio.play("squeak");
+        return;
+      }
+      if (contains(this.doorRect(), x, y)) {
+        this.host.audio.play("click");
+        this.openMap();
+        return;
+      }
+      const b = this.bounds;
+      if (y > b.floorY + 30 && y < b.bottom && x > b.left && x < b.right) {
+        this.barista.walkTo(Math.max(b.left + 40, Math.min(b.right - 40, x)), Math.max(b.floorY + 70, Math.min(b.bottom - 10, y + 40)));
       }
     }
-    pressAdoption(x, y) {
-      SPECIES.forEach((s, i) => {
-        if (contains(this.speciesRect(i), x, y)) {
-          this.adoptSpecies = s.id;
-          this.host.audio.play("pat");
+    pressOverlay(x, y) {
+      switch (this.overlay) {
+        case "style":
+          STYLES.forEach((s, i) => {
+            if (contains(this.styleRect(i), x, y)) {
+              this.styleChoice = s.id;
+              this.host.audio.play("click");
+            }
+          });
+          break;
+        case "adopt":
+          SPECIES.forEach((s, i) => {
+            if (contains(this.speciesRect(i), x, y)) {
+              this.adoptSpecies = s.id;
+              this.host.audio.play("pat");
+            }
+          });
+          PET_COLORS.forEach((c, i) => {
+            if (contains(this.colorRect(i), x, y)) {
+              this.adoptColor = c.id;
+              this.host.audio.play("click");
+            }
+          });
+          break;
+        case "map": {
+          const floors = this.p.house.floors;
+          for (let s = 0; s < floors * SLOTS_PER_FLOOR; s++) {
+            if (contains(this.cellRect(s), x, y)) {
+              this.mapPick = { kind: "slot", slot: s };
+              this.host.audio.play("click");
+              return;
+            }
+          }
+          if (floors < MAX_FLOORS && contains(this.ghostFloorRect(), x, y)) {
+            this.mapPick = { kind: "floor" };
+            this.host.audio.play("click");
+          }
+          break;
         }
-      });
-      PET_COLORS.forEach((c, i) => {
-        if (contains(this.colorRect(i), x, y)) {
-          this.adoptColor = c.id;
-          this.host.audio.play("click");
-        }
-      });
+        case "none":
+          break;
+      }
     }
     pressDecorating(x, y) {
       if (this.selected) {
@@ -4005,6 +5240,13 @@
         }
       }
       if (y >= PANEL_Y) {
+        SHELVES.forEach((s, i) => {
+          if (contains(this.shelfTab(i), x, y)) {
+            this.shelf = s.id;
+            this.selected = null;
+            this.host.audio.play("click");
+          }
+        });
         this.shelfItems().forEach((f, i) => {
           if (contains(this.cardRect(i), x, y)) this.pressCard(f);
         });
@@ -4025,18 +5267,35 @@
       }
     }
     key(key) {
-      if (this.adopting) {
-        if (key === "Enter" || key === " ") {
-          this.adopt();
-          return true;
-        }
-        if (key === "Escape") {
-          this.adopting = false;
-          return true;
-        }
-        return false;
-      }
       const k = key.length === 1 ? key.toLowerCase() : key;
+      const enter = k === "Enter" || k === " ";
+      switch (this.overlay) {
+        case "style":
+          if (enter) this.chooseStyle();
+          else if (k === "Escape" && this.p.house.style !== null) this.overlay = "map";
+          else return false;
+          return true;
+        case "adopt":
+          if (enter) this.adopt();
+          else if (k === "Escape") this.overlay = "none";
+          else return false;
+          return true;
+        case "map": {
+          if (k === "Escape" || k === "h") {
+            this.overlay = "none";
+            return true;
+          }
+          const pick2 = this.mapPick;
+          if (enter && pick2.kind === "slot" && this.p.house.rooms[pick2.slot]) {
+            this.goToRoom(pick2.slot);
+            this.overlay = "none";
+            return true;
+          }
+          return false;
+        }
+        case "none":
+          break;
+      }
       if (this.decorating) {
         if (k === "d" || k === "Escape" || k === "Enter") {
           this.setDecorating(false);
@@ -4069,32 +5328,52 @@
         case "b":
           this.throwBall();
           return true;
+        case "h":
+          this.openMap();
+          return true;
+        case "ArrowLeft":
+          this.stepRoom(-1);
+          return true;
+        case "ArrowRight":
+          this.stepRoom(1);
+          return true;
       }
       return false;
     }
     wantsHand() {
       const mx = this.host.mouseX, my = this.host.mouseY;
-      this.refreshButtons();
-      if (this.visibleButtons().some((b) => b.hit(mx, my))) return true;
-      if (this.adopting) {
-        return SPECIES.some((_, i) => contains(this.speciesRect(i), mx, my)) || PET_COLORS.some((_, i) => contains(this.colorRect(i), mx, my));
+      if (this.overlay !== "none") {
+        if (this.overlayActions().some((a) => a.button.hit(mx, my))) return true;
+        switch (this.overlay) {
+          case "style":
+            return STYLES.some((_, i) => contains(this.styleRect(i), mx, my));
+          case "adopt":
+            return SPECIES.some((_, i) => contains(this.speciesRect(i), mx, my)) || PET_COLORS.some((_, i) => contains(this.colorRect(i), mx, my));
+          case "map": {
+            const n = this.p.house.floors * SLOTS_PER_FLOOR;
+            for (let s = 0; s < n; s++) if (contains(this.cellRect(s), mx, my)) return true;
+            return this.p.house.floors < MAX_FLOORS && contains(this.ghostFloorRect(), mx, my);
+          }
+        }
       }
+      this.refreshButtons();
+      if (this.buttons.some((b) => b.hit(mx, my))) return true;
       if (this.decorating) {
         if (this.selected) {
           const bar = this.toolbar(this.selected);
           if (contains(bar.flip, mx, my) || contains(bar.away, mx, my)) return true;
         }
-        return this.pieceAt(mx, my) !== null || this.shelfItems().some((_, i) => contains(this.cardRect(i), mx, my));
+        return this.pieceAt(mx, my) !== null || this.shelfItems().some((_, i) => contains(this.cardRect(i), mx, my)) || SHELVES.some((_, i) => contains(this.shelfTab(i), mx, my));
       }
-      if (this.petHit(mx, my)) return true;
-      const piece = this.pieceAt(mx, my);
-      return piece?.item.id === "record" || piece?.item.id === "bowl" && this.p.pet !== null && this.p.petFedDay !== this.p.day;
+      if (this.petHit(mx, my) || contains(this.doorRect(), mx, my)) return true;
+      const id = this.pieceAt(mx, my)?.item.id;
+      return id === "record" || id === "piano" || id === "duck" || id === "bowl" && this.p.pet !== null && this.p.petFedDay !== this.p.day;
     }
     // ===================================================================== update
     update(dt) {
       const mx = this.host.mouseX, my = this.host.mouseY;
       this.refreshButtons();
-      for (const b of [...this.buttons, ...this.adoptButtons]) b.updateHover(mx, my, dt);
+      for (const b of this.buttons) b.updateHover(mx, my, dt);
       this.noteTime -= dt;
       for (const f of this.floats) f.age += dt;
       this.floats = this.floats.filter((f) => f.age < 1.4);
@@ -4105,7 +5384,7 @@
         if (Math.abs(nx - d.placed.x) + Math.abs(ny - d.placed.y) > 1) d.moved = true;
         d.placed.x = nx;
         d.placed.y = ny;
-        clampPlacement(d.placed);
+        clampPlacement(d.placed, this.bounds);
       }
       this.barista.update(dt);
       if (this.ball) {
@@ -4126,7 +5405,7 @@
           ball.y = this.pet.y - 22;
         }
       }
-      if (this.p.pet && !this.adopting) this.updatePet(dt);
+      if (this.p.pet && this.overlay !== "adopt") this.updatePet(dt);
     }
     updatePet(dt) {
       this.pet.update(dt);
@@ -4161,21 +5440,22 @@
     }
     choosePetActivity() {
       const roll = Math.random();
-      const bed2 = this.placedOf("petbed") ?? this.placedOf("rug") ?? this.placedOf("striperug");
+      const b = this.bounds;
+      const bed2 = this.placedOf("petbed") ?? this.placedOf("rug") ?? this.placedOf("striperug") ?? this.placedOf("bathmat");
       if (roll < 0.2 && bed2) {
         const y = bed2.item.spot === "rug" ? bed2.y + 4 : bed2.y + 1;
         this.petState = "walk";
-        this.pet.walkTo(bed2.x, Math.max(PET_MIN_Y, Math.min(PET_MAX_Y + 10, y)), () => this.setPet("sleep", 8 + Math.random() * 6));
+        this.pet.walkTo(bed2.x, Math.max(this.petMinY, Math.min(this.petMaxY + 10, y)), () => this.setPet("sleep", 8 + Math.random() * 6));
       } else if (roll < 0.4) {
         this.petState = "walk";
         const side = this.pet.x < this.barista.x ? -1 : 1;
-        this.pet.walkTo(this.barista.x + side * 60, Math.max(PET_MIN_Y, this.barista.y - 6), () => {
+        this.pet.walkTo(this.barista.x + side * 60, Math.max(this.petMinY, this.barista.y - 6), () => {
           this.pet.facing = -side;
           this.setPet("idle", 3);
         });
       } else if (roll < 0.85) {
         this.petState = "walk";
-        this.pet.walkTo(80 + Math.random() * (W - 160), PET_MIN_Y + Math.random() * (PET_MAX_Y - PET_MIN_Y));
+        this.pet.walkTo(b.left + 60 + Math.random() * (b.right - b.left - 120), this.petMinY + Math.random() * (this.petMaxY - this.petMinY));
       } else {
         this.setPet("idle", 3);
       }
@@ -4188,72 +5468,58 @@
       this.drawTopBar(g);
       this.drawPanel(g, t);
       for (const b of this.buttons) drawButton(g, b);
+      switch (this.overlay) {
+        case "style":
+          this.drawStyleChooser(g, t);
+          break;
+        case "adopt":
+          this.drawAdoption(g, t);
+          break;
+        case "map":
+          this.drawMap(g);
+          break;
+        case "none":
+          break;
+      }
+      if (this.overlay !== "none") for (const a of this.overlayActions()) drawButton(g, a.button);
       this.drawNote(g);
-      if (this.adopting) this.drawAdoption(g, t);
     }
     drawRoom(g, t) {
-      fillRect(g, 0, 0, W, H, rgb(92, 66, 50));
-      const { left, right, top, floorY, bottom } = ROOM;
-      gradientRect(g, left, top, right - left, floorY - top, top, rgb(250, 236, 222), floorY, rgb(240, 220, 204));
-      setFill(g, rgb(238, 214, 196, 160));
-      for (let y = top + 22; y < floorY - 30; y += 34) {
-        for (let x = left + 20 + y / 34 % 2 * 22; x < right; x += 44) fillEllipse(g, x - 3, y - 3, 6, 6);
-      }
-      fillRect(g, left, floorY - 28, right - left, 28, rgb(222, 190, 160));
-      fillRect(g, left, floorY - 30, right - left, 4, rgb(206, 170, 136));
-      gradientRect(g, left, floorY, right - left, bottom - floorY, floorY, rgb(196, 146, 104), bottom, rgb(170, 120, 84));
-      setStroke(g, rgb(150, 104, 72, 110), 1.2, false);
-      for (let y = floorY + 26, row = 0; y < bottom; y += 26, row++) {
-        g.beginPath();
-        g.moveTo(left, y);
-        g.lineTo(right, y);
-        g.stroke();
-        for (let x = left + row % 2 * 90 + 40; x < right; x += 180) {
-          g.beginPath();
-          g.moveTo(x, y - 26);
-          g.lineTo(x, y);
-          g.stroke();
-        }
-      }
-      fillRect(g, left, floorY, right - left, 6, rgb(150, 106, 74));
-      this.drawWindow(g, t);
-      this.drawDoor(g);
+      const room = this.room;
+      drawRoomShell(g, this.p.house.style ?? "cottage", room.type, this.bounds, t);
+      this.drawDoor(g, room.type === "bedroom");
       const order = this.drawOrder();
       for (const pl of order) {
         if (pl.item.spot !== "floor") this.drawPiece(g, pl, t);
       }
       const things = order.filter((pl) => pl.item.spot === "floor").map((pl) => ({ y: pl.y, draw: () => this.drawPiece(g, pl, t) }));
       const look = resolve(this.p.barista);
-      const bob = this.barista.walking ? Math.abs(Math.sin(this.barista.phase * 9)) * 4 : 0;
+      const bob = this.barista.walking ? Math.abs(Math.sin(this.barista.phase * 9)) * 3 : 0;
       things.push({
         y: this.barista.y,
         draw: () => {
           fillEllipse(g, this.barista.x - 34, this.barista.y - 6, 68, 12, rgb(60, 40, 28, 50));
-          drawCharacter(
-            g,
-            this.barista.x,
-            this.barista.y - 116 * BARISTA_SCALE - bob,
-            BARISTA_SCALE,
-            look,
-            { time: t, seed: 5, feet: true, mood: this.petState === "happy" ? "delighted" : "normal" }
-          );
+          drawCharacter(g, this.barista.x, this.barista.y - FEET_Y * BARISTA_SCALE - bob, BARISTA_SCALE, look, {
+            time: t,
+            seed: 5,
+            walk: this.barista.walking ? this.barista.phase * 9 : void 0,
+            mood: this.petState === "happy" ? "delighted" : "normal"
+          });
         }
       });
       const pet = this.p.pet;
-      if (pet && !this.adopting) {
-        things.push({ y: this.pet.y + 0.5, draw: () => this.drawThePet(g, pet, t) });
-      }
-      things.sort((a, b) => a.y - b.y);
+      if (pet && this.overlay !== "adopt") things.push({ y: this.pet.y + 0.5, draw: () => this.drawThePet(g, pet, t) });
+      things.sort((a, c) => a.y - c.y);
       for (const thing of things) thing.draw();
       if (this.ball && this.ball.state !== "carried") {
-        const b = this.ball;
-        if (b.state === "flying") fillEllipse(g, b.x - 8, b.toY - 4, 16, 6, rgb(60, 40, 28, 40));
-        this.drawBall(g, b.x, b.y - 8);
+        const ball = this.ball;
+        if (ball.state === "flying") fillEllipse(g, ball.x - 8, ball.toY - 4, 16, 6, rgb(60, 40, 28, 40));
+        this.drawBall(g, ball.x, ball.y - 8);
       }
       for (const f of this.floats) {
         if (f.age < 0) continue;
         const a = 1 - f.age / 1.4;
-        if (f.text) centered(g, f.text, f.x, f.y - f.age * 40, font(18), alpha(GREEN2, a));
+        if (f.text) centered(g, f.text, f.x, f.y - f.age * 40, BOLD_182, alpha(GREEN2, a));
         else heart(g, f.x, f.y - f.age * 40, 20, alpha(rgb(236, 110, 130), a));
       }
       if (this.decorating && this.selected) this.drawSelection(g, this.selected);
@@ -4264,16 +5530,16 @@
       if (this.decorating && !this.drag) {
         const hover = this.pieceAt(this.host.mouseX, this.host.mouseY) === pl && this.host.mouseY < PANEL_Y;
         if (hover && this.selected !== pl) {
-          const b = placedBounds(pl);
+          const r = placedBounds(pl);
           setStroke(g, rgb(255, 255, 255, 200), 2, false);
           g.setLineDash([6, 5]);
-          strokeRRect(g, b.x - 4, b.y - 4, b.w + 8, b.h + 8, 14);
+          strokeRRect(g, r.x - 4, r.y - 4, r.w + 8, r.h + 8, 14);
           g.setLineDash([]);
         }
       }
     }
     drawThePet(g, pet, t) {
-      let pose = "sit";
+      let pose;
       switch (this.petState) {
         case "sleep":
           pose = "sleep";
@@ -4289,8 +5555,8 @@
       }
       drawPet(g, this.pet.x, this.pet.y, 1.15, pet, pose, this.pet.facing, t, this.pet.phase);
       if (this.ball?.state === "carried") this.drawBall(g, this.ball.x, this.ball.y);
-      if (!this.decorating && this.petHit(this.host.mouseX, this.host.mouseY) && pose !== "sleep") {
-        centered(g, pet.name, this.pet.x, this.pet.y - 84, BOLD_13, INK4);
+      if (!this.decorating && this.overlay === "none" && this.petHit(this.host.mouseX, this.host.mouseY) && pose !== "sleep") {
+        centered(g, pet.name, this.pet.x, this.pet.y - 88, BOLD_13, INK4);
       }
     }
     drawBall(g, x, y) {
@@ -4303,77 +5569,36 @@
       g.arc(x, y, 8, Math.PI - 0.6, Math.PI + 0.6);
       g.stroke();
     }
-    drawWindow(g, t) {
-      const x = 520, y = 96, w = 240, h = 170;
-      fillRRect(g, x - 12, y - 12, w + 24, h + 24, 20, rgb(236, 220, 200));
-      g.save();
-      g.beginPath();
-      g.roundRect(x, y, w, h, 8);
-      g.clip();
-      gradientRect(g, x, y, w, h, y, rgb(70, 76, 140), y + h, rgb(236, 150, 140));
-      for (let i = 0; i < 14; i++) {
-        const sx = x + 10 + i * 53 % (w - 20);
-        const sy = y + 8 + i * 29 % 80;
-        const tw = 0.4 + 0.6 * Math.abs(Math.sin(t * 1.5 + i));
-        fillEllipse(g, sx - 1.5, sy - 1.5, 3, 3, rgb(255, 246, 220, Math.floor(255 * tw)));
-      }
-      fillEllipse(g, x + 166, y + 26, 34, 34, rgb(255, 244, 210));
-      fillEllipse(g, x + 176, y + 22, 30, 30, rgb(92, 92, 150));
-      setFill(g, rgb(70, 60, 90));
-      const roofs = [[0, 120, 50], [46, 104, 44], [86, 128, 60], [140, 98, 46], [180, 116, 60]];
-      for (const [rx, ry, rw] of roofs) {
-        g.fillRect(x + rx, y + ry, rw, h - ry);
-        g.beginPath();
-        g.moveTo(x + rx - 4, y + ry);
-        g.lineTo(x + rx + rw / 2, y + ry - 16);
-        g.lineTo(x + rx + rw + 4, y + ry);
-        g.fill();
-      }
-      for (let i = 0; i < 8; i++) {
-        const [rx, ry, rw] = roofs[i % roofs.length];
-        fillRect(g, x + rx + 8 + i * 13 % (rw - 16), y + ry + 12 + Math.floor(i / 5) * 18, 7, 9, rgb(255, 214, 130, 220));
-      }
-      g.restore();
-      setFill(g, rgb(236, 220, 200));
-      g.fillRect(x + w / 2 - 4, y, 8, h);
-      g.fillRect(x, y + h / 2 - 4, w, 8);
-      fillRRect(g, x - 20, y + h + 6, w + 40, 14, 8, rgb(222, 196, 168));
-      for (const s of [-1, 1]) {
-        const cx = s < 0 ? x - 14 : x + w + 14;
-        g.beginPath();
-        g.moveTo(cx - 22, y - 22);
-        g.lineTo(cx + 22, y - 22);
-        g.quadraticCurveTo(cx + 6 * -s, y + h * 0.6, cx + 16 * -s, y + h + 20);
-        g.lineTo(cx + 16 * s, y + h + 20);
-        g.closePath();
-        setFill(g, rgb(232, 168, 168));
-        g.fill();
-      }
-      fillRRect(g, x - 48, y - 28, w + 96, 10, 10, WOOD_DARK2);
-    }
-    drawDoor(g) {
-      const x = 66, y = 160, w = 104, h = ROOM.floorY - 160;
+    drawDoor(g, coatHook) {
+      const { x, y, w, h } = this.doorRect();
+      const over = !this.decorating && this.overlay === "none" && contains(this.doorRect(), this.host.mouseX, this.host.mouseY);
       fillRRect(g, x - 8, y - 8, w + 16, h + 8, 14, rgb(214, 180, 146));
-      fillRRect(g, x, y, w, h, 10, rgb(176, 120, 84));
+      fillRRect(g, x, y, w, h, 10, over ? rgb(190, 134, 96) : rgb(176, 120, 84));
       fillRRect(g, x + 14, y + 16, w - 28, 70, 10, rgb(160, 106, 74));
       fillRRect(g, x + 14, y + 100, w - 28, h - 120, 10, rgb(160, 106, 74));
       fillEllipse(g, x + w - 22, y + h / 2, 10, 10, rgb(236, 196, 110));
-      fillRect(g, x + w + 22, y + 20, 30, 6, WOOD_DARK2);
-      g.beginPath();
-      g.moveTo(x + w + 26, y + 26);
-      g.lineTo(x + w + 48, y + 26);
-      g.lineTo(x + w + 52, y + 80);
-      g.lineTo(x + w + 22, y + 80);
-      g.closePath();
-      setFill(g, resolve(this.p.barista).outfit);
-      g.fill();
-      fillRRect(g, x + w + 28, y + 34, 18, 40, 6, rgb(252, 248, 240));
+      if (over) {
+        fillRRect(g, x + w / 2 - 50, y - 34, 100, 24, 24, rgb(60, 40, 28, 190));
+        centered(g, "House map", x + w / 2, y - 17, BOLD_13, WHITE);
+      }
+      if (coatHook) {
+        fillRect(g, x + w + 22, y + 20, 30, 6, WOOD_DARK2);
+        g.beginPath();
+        g.moveTo(x + w + 26, y + 26);
+        g.lineTo(x + w + 48, y + 26);
+        g.lineTo(x + w + 52, y + 80);
+        g.lineTo(x + w + 22, y + 80);
+        g.closePath();
+        setFill(g, resolve(this.p.barista).outfit);
+        g.fill();
+        fillRRect(g, x + w + 28, y + 34, 18, 40, 6, rgb(252, 248, 240));
+      }
     }
     drawSelection(g, piece) {
-      const b = placedBounds(piece);
+      const r0 = placedBounds(piece);
       setStroke(g, GREEN2, 3, false);
       g.setLineDash([8, 6]);
-      strokeRRect(g, b.x - 6, b.y - 6, b.w + 12, b.h + 12, 16);
+      strokeRRect(g, r0.x - 6, r0.y - 6, r0.w + 12, r0.h + 12, 16);
       g.setLineDash([]);
       const bar = this.toolbar(piece);
       const mx = this.host.mouseX, my = this.host.mouseY;
@@ -4389,14 +5614,18 @@
       fillRect(g, 0, 0, W, 56, WOOD_DARK2);
       fillRect(g, 0, 52, W, 4, rgb(110, 78, 54));
       drawPortrait(g, 32, 28, 22, resolve(p.barista), { time: this.host.time, seed: 5, ring: rgb(236, 214, 180), bg: rgb(250, 240, 222) });
-      text(g, "Home sweet home", 66, 34, H2, CREAM);
-      text(g, `Evening, before Day ${p.day}`, 66 + textWidth(g, "Home sweet home", H2) + 14, 33, SCRIPT, rgb(226, 204, 170));
-      coin(g, 560, 28, 12);
-      text(g, `$${p.coins}`, 578, 36, font(18), CREAM);
+      const room = this.room;
+      const title = roomTitle(room.type);
+      const floor = FLOOR_NAMES[Math.floor(this.slot / SLOTS_PER_FLOOR)];
+      centered(g, title, 202, 30, fit(g, title, H2, 186), CREAM);
+      centered(g, `${floor}  \xB7  ${LEVEL_NAMES[room.level - 1]}`, 202, 47, SMALL, rgb(226, 204, 170));
+      coin(g, 390, 28, 12);
+      text(g, `$${p.coins}`, 408, 36, BOLD_182, CREAM);
       const comfort = p.comfort();
-      heart(g, 680, 28, 18, rgb(236, 130, 140));
-      text(g, `Comfort ${comfort}`, 696, 34, BOLD_152, CREAM);
-      text(g, comfort > 0 ? `tips +${comfort}% tomorrow` : "add furniture to rest better", 800, 33, SMALL, rgb(226, 204, 170));
+      heart(g, 520, 28, 18, rgb(236, 130, 140));
+      text(g, `Comfort ${comfort}`, 536, 34, BOLD_152, CREAM);
+      text(g, `tips +${comfort}% tomorrow`, 650, 33, SMALL, rgb(226, 204, 170));
+      text(g, `Evening before Day ${p.day}`, 790, 33, SMALL, rgb(226, 204, 170));
     }
     drawPanel(g, t) {
       card(g, 30, PANEL_Y, 1220, 164, 22, PAPER, LINE2);
@@ -4408,7 +5637,7 @@
       const pet = p.pet;
       if (pet) {
         fillEllipse(g, 52, 646, 104, 104, rgb(246, 234, 214));
-        drawPet(g, 104, 732, 1.1, pet, "sit", 1, t);
+        drawPet(g, 104, 736, 1.1, pet, "sit", 1, t);
         text(g, pet.name, 176, 672, H2, INK4);
         const kind = SPECIES.find((s) => s.id === pet.species).title.toLowerCase();
         text(g, `Your ${kind}`, 176 + textWidth(g, pet.name, H2) + 10, 671, SMALL, SOFT_INK2);
@@ -4439,40 +5668,52 @@
     drawShop(g, t) {
       const p = this.p;
       const mx = this.host.mouseX, my = this.host.mouseY;
-      this.shelfItems().forEach((f, i) => {
+      SHELVES.forEach((s, i) => {
+        const r = this.shelfTab(i);
+        const on = s.id === this.shelf;
+        const over = contains(r, mx, my);
+        fillRRect(g, r.x, r.y, r.w, r.h, r.h, on ? WOOD_DARK2 : over ? rgb(226, 206, 178) : rgb(240, 226, 204));
+        centered(g, s.title, r.x + r.w / 2, r.y + 18, BOLD_13, on ? WHITE : INK4);
+      });
+      const items = this.shelfItems();
+      items.forEach((f, i) => {
         const r = this.cardRect(i);
         const over = contains(r, mx, my);
-        const placed = p.isPlaced(f.id);
-        const owned = p.ownsFurniture(f.id);
+        const stored = p.stored(f.id);
+        const owned = p.ownedCount(f.id);
         const lift = over ? 2 : 0;
         fillRRect(g, r.x, r.y + 3, r.w, r.h, 18, rgb(60, 40, 25, 30));
         fillRRect(g, r.x, r.y - lift, r.w, r.h, 18, over ? rgb(255, 246, 230) : WHITE);
-        setStroke(g, placed ? GREEN2 : LINE2, placed ? 2.5 : 1.4, false);
+        setStroke(g, stored > 0 ? GREEN2 : LINE2, stored > 0 ? 2.5 : 1.4, false);
         strokeRRect(g, r.x, r.y - lift, r.w, r.h, 18);
         g.save();
         g.beginPath();
-        g.rect(r.x + 4, r.y + 4 - lift, r.w - 8, 92);
+        g.rect(r.x + 4, r.y + 4 - lift, r.w - 8, 70);
         g.clip();
-        if (!owned && p.coins < f.cost) g.globalAlpha = 0.55;
-        drawThumb(g, f, r.x + r.w / 2, r.y + 52 - lift, 84, t);
+        if (stored <= 0 && p.coins < f.cost) g.globalAlpha = 0.55;
+        drawThumb(g, f, r.x + r.w / 2, r.y + 44 - lift, 60, t);
         g.restore();
-        centered(g, f.title, r.x + r.w / 2, r.y + 108 - lift, fit(g, f.title, BOLD_11, r.w - 10), INK4);
-        if (placed) {
-          centered(g, "In your home", r.x + r.w / 2, r.y + 128 - lift, BOLD_11, GREEN2);
-        } else if (owned) {
-          centered(g, "Click to place", r.x + r.w / 2, r.y + 128 - lift, BOLD_11, SOFT_INK2);
+        centered(g, f.title, r.x + r.w / 2, r.y + 88 - lift, fit(g, f.title, BOLD_11, r.w - 10), INK4);
+        if (stored > 0) {
+          centered(g, stored > 1 ? `Place one (${stored})` : "Click to place", r.x + r.w / 2, r.y + 106 - lift, BOLD_11, GREEN2);
         } else {
           const ok = p.coins >= f.cost;
-          fillRRect(g, r.x + r.w / 2 - 26, r.y + 116 - lift, 52, 20, 20, ok ? ORANGE2 : rgb(196, 184, 168));
-          centered(g, `$${f.cost}`, r.x + r.w / 2, r.y + 130 - lift, BOLD_11, WHITE);
+          fillRRect(g, r.x + r.w / 2 - 26, r.y + 94 - lift, 52, 18, 18, ok ? ORANGE2 : rgb(196, 184, 168));
+          centered(g, `$${f.cost}`, r.x + r.w / 2, r.y + 107 - lift, BOLD_11, WHITE);
         }
         if (f.comfort > 0) {
-          heart(g, r.x + 16, r.y + 15 - lift, 12, rgb(236, 130, 140));
-          text(g, `+${f.comfort}`, r.x + 24, r.y + 19 - lift, BOLD_11, SOFT_INK2);
+          heart(g, r.x + 14, r.y + 13 - lift, 11, rgb(236, 130, 140));
+          text(g, `+${f.comfort}`, r.x + 22, r.y + 17 - lift, BOLD_11, SOFT_INK2);
+        }
+        if (owned > 0) {
+          fillRRect(g, r.x + r.w - 34, r.y + 5 - lift, 28, 16, 16, rgb(236, 226, 210));
+          centered(g, `\xD7${owned}`, r.x + r.w - 20, r.y + 17 - lift, BOLD_11, SOFT_INK2);
         }
       });
-      if (!this.selected) {
-        rightAligned(g, "Drag furniture to move it", 1236, 620, SMALL, CREAM);
+      if (items.length < 9) {
+        const x = 46 + items.length * 116 + 12;
+        const lines = wrap(g, "Buy a piece and drag it into place. You can own more than one of anything.", SMALL, 1230 - x);
+        lines.slice(0, 4).forEach((l, i) => text(g, l, x, 700 + i * 17, SMALL, SOFT_INK2));
       }
     }
     drawNote(g) {
@@ -4481,9 +5722,38 @@
       const pop = easeOutBack(Math.min(1, (3.5 - this.noteTime) / 0.3));
       const f = fit(g, this.note, BOLD_152, 700);
       const w = textWidth(g, this.note, f) + 48;
-      const y = 566 + (1 - pop) * 16;
+      const y = (this.overlay === "none" ? 566 : 740) + (1 - pop) * 16;
       fillRRect(g, 640 - w / 2, y, w, 36, 36, alpha(GREEN2, a));
       centered(g, this.note, 640, y + 24, f, alpha(WHITE, a));
+    }
+    // ----------------------------------------------------------- choose a style
+    styleRect(i) {
+      return { x: 214 + i * 216, y: 208, w: 204, h: 350 };
+    }
+    drawStyleChooser(g, t) {
+      const first = this.p.house.style === null;
+      fillRect(g, 0, 0, W, H, rgb(40, 28, 20, 160));
+      card(g, 190, 100, 900, 570, 28, PAPER, LINE2);
+      centered(g, first ? "Choose your home" : "Repaint your house", 640, 150, H2, INK4);
+      centered(g, first ? "Pick the kind of house you'd like to live in. You can add rooms and floors later." : "Every room takes on the new style's walls, floors and window view.", 640, 178, SMALL, SOFT_INK2);
+      const mx = this.host.mouseX, my = this.host.mouseY;
+      STYLES.forEach((s, i) => {
+        const r = this.styleRect(i);
+        const on = s.id === this.styleChoice;
+        const over = contains(r, mx, my);
+        const pal = styleById(s.id);
+        fillRRect(g, r.x, r.y, r.w, r.h, 22, on ? rgb(236, 246, 230) : over ? rgb(255, 246, 230) : WHITE);
+        setStroke(g, on ? GREEN2 : LINE2, on ? 3 : 1.4, false);
+        strokeRRect(g, r.x, r.y, r.w, r.h, 22);
+        fillRRect(g, r.x + 12, r.y + 12, r.w - 24, 150, 16, alpha(pal.outside, 0.25));
+        drawFacade(g, s.id, r.x + r.w / 2, r.y + 150, 0.95, t);
+        fillRRect(g, r.x + 22, r.y + 176, r.w - 44, 88, 12, pal.wallTop);
+        fillRect(g, r.x + 22, r.y + 242, r.w - 44, 22, pal.floorA);
+        fillRRect(g, r.x + 58, r.y + 182, r.w - 116, 54, 8, pal.trim);
+        drawView(g, s.id, r.x + 62, r.y + 186, r.w - 124, 46, t);
+        centered(g, s.title, r.x + r.w / 2, r.y + 292, BOLD_152, on ? GREEN2 : INK4);
+        wrap(g, s.blurb, SMALL, r.w - 28).forEach((l, k) => centered(g, l, r.x + r.w / 2, r.y + 314 + k * 16, SMALL, SOFT_INK2));
+      });
     }
     // ----------------------------------------------------------- adoption
     speciesRect(i) {
@@ -4506,8 +5776,8 @@
         setStroke(g, on ? GREEN2 : LINE2, on ? 3 : 1.4, false);
         strokeRRect(g, r.x, r.y, r.w, r.h, 20);
         const data = { species: s.id, color: this.adoptColor, name: "", love: 0 };
-        drawPet(g, r.x + r.w / 2, r.y + 112, 1.25, data, on ? "happy" : "sit", 1, t);
-        centered(g, s.title, r.x + r.w / 2, r.y + 138, BOLD_13, on ? GREEN2 : INK4);
+        drawPet(g, r.x + r.w / 2, r.y + 116, 1.2, data, on ? "happy" : "sit", 1, t);
+        centered(g, s.title, r.x + r.w / 2, r.y + 140, BOLD_13, on ? GREEN2 : INK4);
       });
       PET_COLORS.forEach((c, i) => {
         const r = this.colorRect(i);
@@ -4520,9 +5790,119 @@
       });
       text(g, "Name:", 392, 506, BOLD_152, SOFT_INK2);
       text(g, this.adoptName, 452, 508, H2, INK4);
-      for (const b of this.adoptButtons) drawButton(g, b);
+    }
+    cellRect(slot) {
+      const floor = Math.floor(slot / SLOTS_PER_FLOOR);
+      const side = slot % SLOTS_PER_FLOOR;
+      return {
+        x: _Home.MAP_LEFT + side * _Home.CELL_W + 8,
+        y: _Home.MAP_BASE - (floor + 1) * _Home.CELL_H + 8,
+        w: _Home.CELL_W - 16,
+        h: _Home.CELL_H - 16
+      };
+    }
+    /** The dashed outline of the next floor, drawn above the roof. */
+    ghostFloorRect() {
+      const floors = this.p.house.floors;
+      return { x: _Home.MAP_LEFT, y: _Home.MAP_BASE - (floors + 1) * _Home.CELL_H - 56, w: _Home.CELL_W * 2, h: _Home.CELL_H - 26 };
+    }
+    drawMap(g) {
+      const p = this.p;
+      const house = p.house;
+      const style = styleById(house.style);
+      fillRect(g, 0, 0, W, H, rgb(40, 28, 20, 160));
+      card(g, 170, 64, 960, 660, 28, PAPER, LINE2);
+      text(g, "Your house", 214, 106, H2, INK4);
+      text(g, `${style.title}  \xB7  ${house.floors} ${house.floors === 1 ? "floor" : "floors"}  \xB7  comfort ${p.comfort()}`, 214, 128, SMALL, SOFT_INK2);
+      const left = _Home.MAP_LEFT;
+      const width = _Home.CELL_W * 2;
+      const topY = _Home.MAP_BASE - house.floors * _Home.CELL_H;
+      fillRect(g, left - 30, _Home.MAP_BASE, width + 60, 14, rgb(130, 170, 110));
+      fillRect(g, left - 6, topY, width + 12, _Home.MAP_BASE - topY, mix(style.trim, BLACK, 0.1));
+      setFill(g, house.style === "cabin" ? rgb(80, 100, 80) : house.style === "seaside" ? rgb(236, 240, 244) : house.style === "apartment" ? rgb(120, 90, 90) : rgb(206, 96, 80));
+      g.beginPath();
+      g.moveTo(left - 26, topY);
+      g.lineTo(left + width / 2, topY - 50);
+      g.lineTo(left + width + 26, topY);
+      g.closePath();
+      g.fill();
+      const mx = this.host.mouseX, my = this.host.mouseY;
+      for (let s = 0; s < house.floors * SLOTS_PER_FLOOR; s++) {
+        const r = this.cellRect(s);
+        const room = house.rooms[s];
+        const picked = this.mapPick.kind === "slot" && this.mapPick.slot === s;
+        const over = contains(r, mx, my);
+        if (room) {
+          drawMiniRoom(g, house.style ?? "cottage", room.type, r.x, r.y, r.w, r.h);
+          for (let k = 0; k < 3; k++) {
+            fillEllipse(g, r.x + r.w / 2 - 22 + k * 16, r.y + 26, 9, 9, k < room.level ? rgb(236, 186, 76) : rgb(220, 210, 196));
+          }
+          if (s === this.slot) {
+            fillRRect(g, r.x + 8, r.y + r.h - 26, 90, 20, 20, rgb(60, 40, 28, 170));
+            centered(g, "You're here", r.x + 53, r.y + r.h - 12, BOLD_11, WHITE);
+          }
+        } else {
+          fillRect(g, r.x, r.y, r.w, r.h, over ? rgb(250, 240, 226) : rgb(240, 230, 214));
+          setStroke(g, rgb(190, 170, 150), 2, false);
+          g.setLineDash([8, 6]);
+          g.strokeRect(r.x + 6, r.y + 6, r.w - 12, r.h - 12);
+          g.setLineDash([]);
+          centered(g, "+ Add a room", r.x + r.w / 2, r.y + r.h / 2 + 5, BOLD_152, SOFT_INK2);
+        }
+        if (picked || over) {
+          setStroke(g, picked ? GREEN2 : rgb(255, 255, 255), picked ? 4 : 2, false);
+          g.strokeRect(r.x - 2, r.y - 2, r.w + 4, r.h + 4);
+        }
+      }
+      if (house.floors < MAX_FLOORS) {
+        const r = this.ghostFloorRect();
+        const picked = this.mapPick.kind === "floor";
+        const over = contains(r, mx, my);
+        fillRect(g, r.x, r.y, r.w, r.h, over || picked ? rgb(246, 240, 226, 230) : rgb(246, 240, 226, 150));
+        setStroke(g, picked ? GREEN2 : rgb(190, 170, 150), picked ? 3 : 2, false);
+        g.setLineDash([10, 7]);
+        g.strokeRect(r.x, r.y, r.w, r.h);
+        g.setLineDash([]);
+        centered(
+          g,
+          `+ Build the ${FLOOR_NAMES[house.floors].toLowerCase()}  \xB7  $${FLOOR_COSTS[house.floors]}`,
+          r.x + r.w / 2,
+          r.y + r.h / 2 + 6,
+          BOLD_152,
+          SOFT_INK2
+        );
+      }
+      const x = 830;
+      const pick2 = this.mapPick;
+      if (pick2.kind === "floor") {
+        text(g, `The ${FLOOR_NAMES[house.floors].toLowerCase()}`, x, 200, H2, INK4);
+        wrap(g, "Space for two more rooms. Build it, then add a kitchen, a bathroom or anything you like.", BODY, 270).forEach((l, i) => text(g, l, x, 228 + i * 20, BODY, SOFT_INK2));
+      } else {
+        const room = house.rooms[pick2.slot];
+        const floorName = FLOOR_NAMES[Math.floor(pick2.slot / SLOTS_PER_FLOOR)];
+        if (room) {
+          text(g, roomTitle(room.type), x, 196, H2, INK4);
+          text(g, `${floorName}  \xB7  ${LEVEL_NAMES[room.level - 1]}`, x, 220, BODY, SOFT_INK2);
+          const roomComfort = ROOM_COMFORT + (room.level - 1) * LEVEL_COMFORT + room.placed.reduce((n, pl) => n + pl.item.comfort, 0);
+          text(g, `${room.placed.length} ${room.placed.length === 1 ? "piece" : "pieces"} of furniture  \xB7  comfort ${roomComfort}`, x, 244, SMALL, SOFT_INK2);
+          if (room.level >= 3) text(g, "Fully expanded!", x, 370, BOLD_13, GREEN2);
+          else wrap(g, `Expanding makes the room wider, with space for more furniture, and adds ${LEVEL_COMFORT} comfort.`, SMALL, 270).forEach((l, i) => text(g, l, x, 410 + i * 16, SMALL, SOFT_INK2));
+        } else {
+          text(g, "Add a room", x, 196, H2, INK4);
+          text(g, `${floorName}  \xB7  each room adds ${ROOM_COMFORT} comfort`, x, 220, SMALL, SOFT_INK2);
+          if (ROOM_TYPES.every((t) => p.hasRoom(t.id))) text(g, "You have every kind of room!", x, 270, BODY, GREEN2);
+        }
+      }
+      coin(g, x + 8, 594, 10);
+      text(g, `$${p.coins} to spend`, x + 24, 599, BOLD_13, INK4);
     }
   };
+  // ----------------------------------------------------------- the house map
+  _Home.MAP_LEFT = 214;
+  _Home.MAP_BASE = 690;
+  _Home.CELL_W = 280;
+  _Home.CELL_H = 140;
+  var Home = _Home;
 
   // src/progress.ts
   var STORAGE_KEY = "mallow-mint-cafe";
@@ -4545,9 +5925,10 @@
       this.barista = { ...DEFAULT_BARISTA };
       /** Paid outfit pieces the player owns, as "part:id". */
       this.wardrobe = /* @__PURE__ */ new Set();
-      /** Furniture bought for the home (free pieces are always owned), and where each placed one stands. */
-      this.furniture = /* @__PURE__ */ new Set();
-      this.placed = defaultPlaced();
+      /** How many of each piece of furniture you own; placed pieces count too. */
+      this.furniture = new Map(STARTER_FURNITURE.map((id) => [id, 1]));
+      /** The house: its style (picked on the first visit), floors, and the room in each slot. */
+      this.house = newHouse();
       this.pet = null;
       /** The evening (day number) the pet was last fed, and today's play and pat counts. */
       this.petFedDay = 0;
@@ -4588,16 +5969,33 @@
       const o = option(part, id);
       return o !== void 0 && (o.cost === 0 || this.wardrobe.has(`${part}:${id}`));
     }
-    ownsFurniture(id) {
-      const f = furnitureById(id);
-      return f !== void 0 && (f.cost === 0 || this.furniture.has(id));
+    ownedCount(id) {
+      return this.furniture.get(id) ?? 0;
     }
-    isPlaced(id) {
-      return this.placed.some((p) => p.item.id === id);
+    placedCount(id) {
+      let n = 0;
+      for (const room of this.rooms()) n += room.placed.filter((p) => p.item.id === id).length;
+      return n;
     }
-    /** Comfort from the furniture in the home: tips are this many percent bigger at work. */
+    /** Copies you own that aren't standing in any room. */
+    stored(id) {
+      return this.ownedCount(id) - this.placedCount(id);
+    }
+    /** The rooms that have been built, in slot order. */
+    rooms() {
+      return this.house.rooms.filter((r) => r !== null);
+    }
+    hasRoom(type) {
+      return this.rooms().some((r) => r.type === type);
+    }
+    /** Comfort from rooms and furniture: tips are this many percent bigger at work. */
     comfort() {
-      return Math.min(MAX_COMFORT, this.placed.reduce((sum, p) => sum + p.item.comfort, 0));
+      let total = 0;
+      for (const room of this.rooms()) {
+        total += ROOM_COMFORT + (room.level - 1) * LEVEL_COMFORT;
+        for (const p of room.placed) total += p.item.comfort;
+      }
+      return Math.min(MAX_COMFORT, total);
     }
     /** Resets the pet's daily care counts when a new evening starts. */
     careToday() {
@@ -4616,7 +6014,7 @@
       return Math.min(MAX_COZINESS, total);
     }
     isFresh() {
-      return this.day <= 1 && this.totalServed === 0 && this.coins === 0 && this.owned.size === 0 && !this.inShift && !this.waitress && this.decor.size === 0 && this.wardrobe.size === 0 && this.furniture.size === 0 && this.pet === null;
+      return this.day <= 1 && this.totalServed === 0 && this.coins === 0 && this.owned.size === 0 && !this.inShift && !this.waitress && this.decor.size === 0 && this.wardrobe.size === 0 && this.house.style === null && this.pet === null;
     }
     save() {
       const data = {
@@ -4630,8 +6028,16 @@
         look: Object.values(this.look).map((d) => d.id),
         barista: this.barista,
         wardrobe: [...this.wardrobe],
-        furniture: [...this.furniture],
-        placed: this.placed.map((p) => ({ id: p.item.id, x: Math.round(p.x), y: Math.round(p.y), flip: p.flip })),
+        furnitureCount: Object.fromEntries(this.furniture),
+        house: {
+          style: this.house.style,
+          floors: this.house.floors,
+          rooms: this.house.rooms.map((r) => r && {
+            type: r.type,
+            level: r.level,
+            placed: r.placed.map((p) => ({ id: p.item.id, x: Math.round(p.x), y: Math.round(p.y), flip: p.flip }))
+          })
+        },
         pet: this.pet,
         petCare: { fed: this.petFedDay, day: this.petCareDay, plays: this.petPlays, pats: this.petPats, gift: this.petGiftDay },
         inShift: this.inShift,
@@ -4690,19 +6096,7 @@
           const id = data.barista?.[part];
           if (typeof id === "string" && progress.ownsOption(part, id)) progress.barista[part] = id;
         }
-        for (const id of data.furniture ?? []) {
-          if (furnitureById(String(id))) progress.furniture.add(String(id));
-        }
-        if (Array.isArray(data.placed)) {
-          progress.placed = [];
-          for (const raw2 of data.placed) {
-            const item2 = furnitureById(String(raw2?.id));
-            if (!item2 || !progress.ownsFurniture(item2.id) || progress.isPlaced(item2.id)) continue;
-            const placed = { item: item2, x: Number(raw2.x) || 640, y: Number(raw2.y) || 500, flip: Boolean(raw2.flip) };
-            clampPlacement(placed);
-            progress.placed.push(placed);
-          }
-        }
+        loadHouse(progress, data);
         const pet = data.pet;
         if (pet && SPECIES.some((s) => s.id === pet.species)) {
           progress.pet = {
@@ -4733,9 +6127,69 @@
       return progress;
     }
   };
-  function defaultPlaced() {
+  function newHouse() {
     const at = (id, x, y) => ({ item: furnitureById(id), x, y, flip: false });
-    return [at("bed", 1060, 486), at("bowl", 380, ROOM.bottom - 50)];
+    const b = roomBounds(1);
+    return {
+      style: null,
+      floors: 1,
+      rooms: [{ type: "bedroom", level: 1, placed: [at("bed", b.right - 140, 486), at("bowl", b.left + 230, b.bottom - 50)] }, null]
+    };
+  }
+  function loadPlaced(list, level, counts) {
+    const out = [];
+    if (!Array.isArray(list)) return out;
+    const used = /* @__PURE__ */ new Map();
+    for (const raw of list) {
+      const item2 = furnitureById(String(raw?.id));
+      if (!item2) continue;
+      const n = (used.get(item2.id) ?? 0) + 1;
+      if (n > (counts.get(item2.id) ?? 0)) continue;
+      used.set(item2.id, n);
+      const placed = { item: item2, x: Number(raw.x) || 640, y: Number(raw.y) || 500, flip: Boolean(raw.flip) };
+      clampPlacement(placed, roomBounds(level));
+      out.push(placed);
+    }
+    return out;
+  }
+  function loadHouse(progress, data) {
+    const counts = progress.furniture;
+    if (data.furnitureCount && typeof data.furnitureCount === "object") {
+      counts.clear();
+      for (const [id, n] of Object.entries(data.furnitureCount)) {
+        if (furnitureById(id)) counts.set(id, Math.max(0, Math.floor(Number(n) || 0)));
+      }
+    } else if (Array.isArray(data.furniture)) {
+      for (const id of data.furniture) if (furnitureById(String(id))) counts.set(String(id), 1);
+    }
+    const house = data.house;
+    if (house && Array.isArray(house.rooms)) {
+      const style = STYLES.some((s) => s.id === house.style) ? house.style : null;
+      const floors = Math.max(1, Math.min(MAX_FLOORS, Math.floor(Number(house.floors) || 1)));
+      const rooms = [];
+      const seen = /* @__PURE__ */ new Set();
+      for (let i = 0; i < floors * SLOTS_PER_FLOOR; i++) {
+        const r = house.rooms[i];
+        const type = r && ROOM_TYPES.some((t) => t.id === r.type) ? r.type : null;
+        if (!type || seen.has(type)) {
+          rooms.push(null);
+          continue;
+        }
+        seen.add(type);
+        const level = Math.max(1, Math.min(3, Math.floor(Number(r.level) || 1)));
+        rooms.push({ type, level, placed: [] });
+      }
+      const left = new Map(counts);
+      rooms.forEach((room, i) => {
+        if (!room) return;
+        room.placed = loadPlaced(house.rooms[i].placed, room.level, left);
+        for (const p of room.placed) left.set(p.item.id, (left.get(p.item.id) ?? 0) - 1);
+      });
+      if (!rooms.some((r) => r?.type === "bedroom")) rooms[rooms.indexOf(null)] = { type: "bedroom", level: 1, placed: [] };
+      progress.house = { style, floors, rooms };
+    } else if (Array.isArray(data.placed)) {
+      progress.house = { style: null, floors: 1, rooms: [{ type: "bedroom", level: 3, placed: loadPlaced(data.placed, 3, counts) }, null] };
+    }
   }
 
   // src/waitress.ts
@@ -4799,11 +6253,11 @@
     }
     draw(g, time) {
       const bob = -Math.abs(Math.sin(this.walkPhase)) * 6;
-      drawWaitress(g, this.x, TOP + bob, 1, time, this.current ? this.current.items : null);
+      drawWaitress(g, this.x, TOP + bob, 1, time, this.current ? this.current.items : null, bob !== 0 ? this.walkPhase : void 0);
     }
   };
-  function drawWaitress(g, cx, top, scale, time, tray) {
-    drawCharacter(g, cx, top, scale, LOOK, { time, seed: 3, apron: true });
+  function drawWaitress(g, cx, top, scale, time, tray, walk) {
+    drawCharacter(g, cx, top, scale, LOOK, { time, seed: 3, apron: true, walk });
     g.save();
     g.translate(cx, top);
     g.scale(scale, scale);
@@ -4831,14 +6285,14 @@
   var TITLE = font(56, true, true);
   var H1 = font(30, true, true);
   var H22 = font(24, true, true);
-  var BOLD_182 = font(18);
+  var BOLD_183 = font(18);
   var BOLD_153 = font(15);
   var BOLD_132 = font(13);
   var BOLD_112 = font(11);
   var BODY2 = font(14, false);
   var SMALL2 = font(12, false);
   var TINY = font(11, false);
-  var SCRIPT2 = italic(17);
+  var SCRIPT = italic(17);
   var INGREDIENT_SOUND = {
     cup: "cup",
     plate: "plate",
@@ -5923,7 +7377,7 @@
       card(g, 340, 384, 600, 390, 32, PAPER, LINE2);
       centered(g, "Mallow & Mint", 640, 456, TITLE, INK4);
       centered(g, "C A F \xC9", 640, 490, BOLD_153, rgb(108, 140, 98));
-      centered(g, "Put on your apron. The neighbourhood is hungry and thirsty.", 640, 524, SCRIPT2, SOFT_INK2);
+      centered(g, "Put on your apron. The neighbourhood is hungry and thirsty.", 640, 524, SCRIPT, SOFT_INK2);
       for (const button of this.titleButtons) drawButton(g, button);
       this.drawMyBarista(g);
       if (this.progress.isFresh()) {
@@ -5975,7 +7429,7 @@
       fillRect(g, 0, 52, W, 4, rgb(110, 78, 54));
       this.drawHudBarista(g);
       text(g, `Day ${this.progress.day}`, 66, 36, H22, CREAM);
-      text(g, "Mallow & Mint Caf\xE9", 162, 35, SCRIPT2, rgb(226, 204, 170));
+      text(g, "Mallow & Mint Caf\xE9", 162, 35, SCRIPT, rgb(226, 204, 170));
       const left = Math.max(0, DAY_LENGTH - this.dayTime);
       const secs = Math.floor(left);
       const label = open ? `Open  \xB7  closes in ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}` : "Closing time  \xB7  serve the last guests";
@@ -5983,7 +7437,7 @@
       fillRRect(g, 470, 30, 340, 12, 12, rgb(60, 42, 30));
       fillRRect(g, 470, 30, Math.max(12, 340 * left / DAY_LENGTH), 12, 12, open ? GOLD : rgb(200, 120, 90));
       coin(g, 960, 28, 12);
-      text(g, `$${Math.round(this.displayCoins)}`, 978, 36, BOLD_182, CREAM);
+      text(g, `$${Math.round(this.displayCoins)}`, 978, 36, BOLD_183, CREAM);
       text(g, `Served ${this.served}`, 1074, 35, BOLD_132, rgb(226, 204, 170));
     }
     drawOrderBubble(g, c) {
@@ -6077,7 +7531,7 @@
           strokeArc(g, Math.floor(cx) - 5, Math.floor(cy) - 2, 10, 7, 0, -180);
           break;
         case "confused":
-          centered(g, "?!", cx, cy + 7, BOLD_182, alpha(RED, fade));
+          centered(g, "?!", cx, cy + 7, BOLD_183, alpha(RED, fade));
           break;
         case "storm":
           setFill(g, rgb(130, 130, 140));
@@ -6583,13 +8037,13 @@
         y += 38;
       }
       text(g, "Earned today", 80, y + 8, BOLD_153, INK4);
-      rightAligned(g, `$${this.earned + this.tips - this.wages}`, 430, y + 8, BOLD_182, GREEN2);
+      rightAligned(g, `$${this.earned + this.tips - this.wages}`, 430, y + 8, BOLD_183, GREEN2);
       y += 52;
       coin(g, 92, y - 6, 14);
       text(g, "In the till", 116, y, BODY2, SOFT_INK2);
       rightAligned(g, `$${Math.round(this.displayCoins)}`, 430, y, H22, INK4);
       const flavour = this.stars >= 5 ? "The whole neighbourhood is talking about you!" : this.stars >= 3 ? "A lovely day. Regulars are forming." : this.served === 0 ? "A quiet day. Tomorrow will be busier!" : "Practice makes perfect. Keep at it!";
-      centered(g, flavour, 255, 580, SCRIPT2, SOFT_INK2);
+      centered(g, flavour, 255, 580, SCRIPT, SOFT_INK2);
     }
     drawUpgradesTab(g) {
       const p = this.progress;
@@ -6876,6 +8330,7 @@
   window.cafe = {
     game,
     characters: character_exports,
+    pets: pet_exports,
     draw: () => game.render(canvas.getContext("2d"))
   };
 })();
