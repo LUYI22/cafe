@@ -1,7 +1,7 @@
 import { card, coin, drawDrink, drawIcon, easeOut, easeOutBack, heart, star } from "./art";
 import { GameAudio, SoundName } from "./audio";
 import { Mood, drawPortrait, resolve } from "./character";
-import { BLACK, Color, WHITE, alpha, mix, rgb } from "./color";
+import { Color, WHITE, alpha, mix, rgb } from "./color";
 import { Customer, Emote, randInt } from "./customer";
 import {
   DECOR_CATEGORIES, Decor, INGREDIENTS, Ingredient, Kind, Look, MAX_COZINESS, RECIPES, Recipe, Station, UPGRADES, Upgrade,
@@ -9,6 +9,7 @@ import {
 } from "./data";
 import { Customizer } from "./customizer";
 import { Drink } from "./drink";
+import { Home, HomeHost } from "./home";
 import {
   G, centered, fillEllipse, fillRRect, fillRect, fit, font, gradientRect, italic, line, polyPath, rightAligned,
   rrectPath, setFill, setStroke, strokeArc, strokeEllipse, strokeRRect, text, textWidth,
@@ -16,6 +17,9 @@ import {
 import { Progress, WAITRESS_COST, WAITRESS_NAME, WAITRESS_WAGE } from "./progress";
 import * as Scenery from "./scenery";
 import { H, SEAT_X, SLOT_X, W, tableOf } from "./scenery";
+import {
+  Button, CREAM, GOLD, GREEN, INK, LINE, MUTED, ORANGE, PAPER, RED, Rect, SOFT_INK, WOOD_DARK, contains, drawButton,
+} from "./ui";
 import { WAITRESS_HOME_X, Waitress, drawWaitress } from "./waitress";
 
 const DAY_LENGTH = 100;
@@ -25,26 +29,10 @@ const ITEM_BOTTOM = 690;
 const SPOUT_Y = 452;
 const CARRY_SECONDS = 1.4;
 
-interface Rect { x: number; y: number; w: number; h: number }
-
-function contains(r: Rect, px: number, py: number): boolean {
-  return px >= r.x && px < r.x + r.w && py >= r.y && py < r.y + r.h;
-}
 
 const DRINK_TAB: Rect = { x: 826, y: 374, w: 208, h: 30 };
 const DESSERT_TAB: Rect = { x: 1042, y: 374, w: 208, h: 30 };
 
-const INK = rgb(69, 61, 52);
-const SOFT_INK = rgb(128, 112, 94);
-const CREAM = rgb(255, 249, 236);
-const PAPER = rgb(255, 252, 245);
-const LINE = rgb(226, 210, 184);
-const GREEN = rgb(88, 140, 98);
-const ORANGE = rgb(220, 146, 70);
-const RED = rgb(198, 90, 76);
-const GOLD = rgb(236, 186, 76);
-const MUTED = rgb(150, 128, 104);
-const WOOD_DARK = rgb(86, 60, 42);
 
 const TITLE = font(56, true, true);
 const H1 = font(30, true, true);
@@ -58,27 +46,10 @@ const SMALL = font(12, false);
 const TINY = font(11, false);
 const SCRIPT = italic(17);
 
-export type Scene = "title" | "barista" | "playing" | "summary";
+export type Scene = "title" | "barista" | "playing" | "summary" | "home";
 export type ShopTab = "upgrades" | "staff" | "decor" | "barista";
 type Verdict = "perfect" | "good" | "wrong";
 
-/** A clickable rounded button drawn on the stage. */
-class Button implements Rect {
-  enabled = true;
-  visible = true;
-  /** Drawn by its screen rather than by drawButton. */
-  custom = false;
-  hover = 0;
-
-  constructor(
-    readonly x: number, readonly y: number, readonly w: number, readonly h: number,
-    public label: string, public color: Color, public action: () => void,
-  ) {}
-
-  hit(mx: number, my: number): boolean {
-    return this.visible && this.enabled && contains(this, mx, my);
-  }
-}
 
 interface FloatText {
   text: string;
@@ -154,10 +125,11 @@ function difference(made: Ingredient[], wanted: readonly Ingredient[]): string {
  * The whole game, drawn into a fixed 1280x800 stage that main.ts scales to the window. A
  * requestAnimationFrame loop calls update() and render(), so movement stays smooth.
  */
-export class Game {
+export class Game implements HomeHost {
   progress = Progress.load();
   readonly audio = new GameAudio();
   private readonly customizer = new Customizer();
+  readonly home = new Home(this);
   scene: Scene = "title";
   time = 0;
   private fadeIn = 1;
@@ -301,7 +273,7 @@ export class Game {
     }
     this.hireButton = new Button(760, 340, 250, 48, "", GREEN, () => this.toggleWaitress());
     this.summaryButtons.push(this.hireButton);
-    this.openDayButton = new Button(72, 668, 366, 54, "", GREEN, () => this.goTo(() => this.startDay()));
+    this.openDayButton = new Button(72, 668, 366, 54, "Head home   [Enter]", GREEN, () => this.goTo(() => this.showHome()));
     this.summaryButtons.push(this.openDayButton);
     this.summaryButtons.push(new Button(72, 604, 366, 44, "Save & quit to title   [Esc]", MUTED,
       () => this.saveAndQuitFromSummary()));
@@ -380,6 +352,7 @@ export class Game {
       this.updateDay(dt);
     }
     if (this.scene === "playing" && !this.paused) this.bannerTime += dt;
+    if (this.scene === "home" && !this.transition) this.home.update(dt);
   }
 
   private updateDay(dt: number): void {
@@ -621,7 +594,8 @@ export class Game {
     if (allPerfect) {
       const hurry = 0.25 + 0.75 * guest.patienceFraction();
       const bonus = (this.progress.has(upgradeById("TIP_JAR")!) ? 1.5 : 1)
-        * (guest.seated && this.progress.waitress ? 1.2 : 1);
+        * (guest.seated && this.progress.waitress ? 1.2 : 1)
+        * (1 + this.progress.comfort() / 100);
       tip = Math.round(price * hurry * bonus);
       this.perfect++;
       this.addFloat(`Perfect!  +$${price + tip}`, guest.x, bubbleY, GREEN, 18);
@@ -731,8 +705,27 @@ export class Game {
     this.scene = "title";
   }
 
+  /** Continue resumes a saved shift; between days it goes home, where sleeping starts the next one. */
   private continueGame(): void {
+    const p = this.progress;
+    if (p.inShift || p.day === 1) this.goTo(() => this.startDay());
+    else this.goTo(() => this.showHome());
+  }
+
+  private showHome(): void {
+    this.floats = [];
+    this.home.enter();
+    this.scene = "home";
+  }
+
+  /** The home's bed: sleep, and the next shift starts. */
+  goToWork(): void {
     this.goTo(() => this.startDay());
+  }
+
+  quitToTitle(): void {
+    this.progress.save();
+    this.goTo(() => this.showTitle());
   }
 
   private newGame(): void {
@@ -795,7 +788,9 @@ export class Game {
     if (this.newRecipes.length > 0) {
       this.bannerText = `New on the menu: ${this.newRecipes.map((r) => r.title).join(", ")}`;
     } else {
-      this.bannerText = this.progress.day === 1 ? "Your first shift. Apron on!" : "The café is open. Let's brew!";
+      const comfort = this.progress.comfort();
+      this.bannerText = this.progress.day === 1 ? "Your first shift. Apron on!"
+        : comfort > 0 ? `Well rested! Tips are ${comfort}% bigger today.` : "The café is open. Let's brew!";
     }
     this.bannerTime = 0;
     this.tutorial = this.progress.day === 1 && this.progress.totalServed === 0;
@@ -963,6 +958,7 @@ export class Game {
     if (this.scene === "title") return this.titleButtons;
     if (this.scene === "barista") return this.baristaButtons;
     if (this.scene === "summary") return this.summaryButtons;
+    if (this.scene === "home") return [];
     return this.paused ? this.pauseButtons : this.playButtons;
   }
 
@@ -971,6 +967,10 @@ export class Game {
     this.mouseX = x;
     this.mouseY = y;
     if (this.transition) return;
+    if (this.scene === "home") {
+      this.home.press(x, y);
+      return;
+    }
     if (this.scene === "playing" && this.tutorial) {
       this.tutorial = false;
       return;
@@ -1066,9 +1066,11 @@ export class Game {
           return true;
         }
         return false;
+      case "home":
+        return this.home.key(key);
       case "summary":
         if (enter) {
-          this.goTo(() => this.startDay());
+          this.goTo(() => this.showHome());
           return true;
         }
         if (key === "Escape") {
@@ -1103,8 +1105,14 @@ export class Game {
     }
   }
 
+  /** The pointer or finger lifted: ends a furniture drag at home. */
+  release(): void {
+    if (this.scene === "home") this.home.release();
+  }
+
   /** Whether the pointer is over something clickable, for the hand cursor. */
   wantsHand(): boolean {
+    if (this.scene === "home") return this.home.wantsHand();
     const mx = this.mouseX, my = this.mouseY;
     if (this.activeButtons().some((b) => b.hit(mx, my))) return true;
     if (this.scene === "playing" && !this.paused) {
@@ -1143,7 +1151,6 @@ export class Game {
     for (const [tab, button] of this.tabButtons) {
       button.color = tab === this.shopTab ? WOOD_DARK : rgb(200, 180, 154);
     }
-    this.openDayButton.label = `Open Day ${p.day}   [Enter]`;
     const [music, pauseMusic, sound, pauseSound] = this.toggleButtons;
     for (const b of [music, pauseMusic]) {
       b.label = `Music ${this.audio.musicOn ? "on" : "off"}`;
@@ -1187,6 +1194,7 @@ export class Game {
       case "barista": this.drawBaristaScene(g); break;
       case "playing": this.drawPlaying(g); break;
       case "summary": this.drawSummary(g); break;
+      case "home": this.home.draw(g); break;
     }
     const overlay = this.transition ? easeOut(this.transitionT) : this.fadeIn;
     if (overlay > 0) fillRect(g, 0, 0, W, H, rgb(40, 28, 20, Math.floor(255 * overlay)));
@@ -1234,7 +1242,7 @@ export class Game {
     centered(g, "Mallow & Mint", 640, 456, TITLE, INK);
     centered(g, "C A F É", 640, 490, BOLD_15, rgb(108, 140, 98));
     centered(g, "Put on your apron. The neighbourhood is hungry and thirsty.", 640, 524, SCRIPT, SOFT_INK);
-    for (const button of this.titleButtons) this.drawButton(g, button);
+    for (const button of this.titleButtons) drawButton(g, button);
     this.drawMyBarista(g);
     if (this.progress.isFresh()) {
       centered(g, "Take orders  ·  follow the recipes  ·  hire staff  ·  decorate your café", 640, 650, BODY, SOFT_INK);
@@ -1263,7 +1271,7 @@ export class Game {
     this.drawDessertStation(g);
     this.drawStationTabs(g);
     this.drawTiles(g);
-    for (const button of this.playButtons) this.drawButton(g, button);
+    for (const button of this.playButtons) drawButton(g, button);
     if (this.carrying > 0) this.drawCarrying(g);
     for (const f of this.flying) {
       const t = easeOut(f.age / f.duration);
@@ -1728,18 +1736,6 @@ export class Game {
     fillEllipse(g, cx - 2.5, cy - 1, 5, 5, rgb(222, 206, 184));
   }
 
-  private drawButton(g: G, b: Button): void {
-    if (!b.visible || b.custom) return;
-    const lift = b.enabled ? b.hover * 2 : 0;
-    const base = b.enabled ? mix(b.color, WHITE, b.hover * 0.12) : rgb(196, 184, 168);
-    const arc = Math.min(b.h, 26);
-    fillRRect(g, b.x, b.y + 4, b.w, b.h, arc, mix(b.enabled ? b.color : base, BLACK, 0.28));
-    fillRRect(g, b.x, b.y - lift, b.w, b.h, arc, base);
-    const f = fit(g, b.label, b.h > 46 ? BOLD_18 : BOLD_15, b.w - 20);
-    g.textBaseline = "middle";
-    centered(g, b.label, b.x + b.w / 2, b.y + b.h / 2 - lift + 1, f, b.enabled ? WHITE : rgb(250, 246, 240));
-    g.textBaseline = "alphabetic";
-  }
 
   private drawFloats(g: G): void {
     for (const f of this.floats) {
@@ -1793,7 +1789,7 @@ export class Game {
     card(g, 440, 200, 400, 460, 28, PAPER, LINE);
     centered(g, "Taking a break", 640, 252, H1, INK);
     centered(g, "Progress also saves automatically after every guest.", 640, 278, SMALL, SOFT_INK);
-    for (const button of this.pauseButtons) this.drawButton(g, button);
+    for (const button of this.pauseButtons) drawButton(g, button);
     if (this.pauseNoteTime > 0) {
       centered(g, this.pauseNote, 640, 628, BOLD_13, alpha(GREEN, Math.min(1, this.pauseNoteTime * 2)));
     } else if (this.confirmClose) {
@@ -1819,7 +1815,7 @@ export class Game {
       case "decor": this.drawDecorTab(g); break;
       case "barista": this.drawBaristaTab(g); break;
     }
-    for (const button of this.summaryButtons) this.drawButton(g, button);
+    for (const button of this.summaryButtons) drawButton(g, button);
     this.drawShopNote(g, 870, 752);
   }
 
@@ -1861,7 +1857,7 @@ export class Game {
     card(g, 250, 125, 780, 400, 28, PAPER, LINE);
     const [ox, oy] = this.customizerOrigin()!;
     this.customizer.draw(g, ox, oy, this.progress, this.time, this.mouseX, this.mouseY);
-    for (const button of this.baristaButtons) this.drawButton(g, button);
+    for (const button of this.baristaButtons) drawButton(g, button);
     this.drawShopNote(g, 640, 700);
   }
 

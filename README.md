@@ -1,6 +1,6 @@
 # Mallow & Mint Café
 
-A cozy barista game that runs in the browser. You work the counter of a little neighbourhood café. Guests order at the counter or sit at a table, and you make each drink and dessert by following its recipe ticket. Perfect orders earn tips. Between days you spend your coins on new equipment (and so new recipes), hire a waitress to serve your seated guests, decorate the shop, and dress up your own barista.
+A cozy barista game that runs in the browser. You work the counter of a little neighbourhood café. Guests order at the counter or sit at a table, and you make each drink and dessert by following its recipe ticket. Perfect orders earn tips. Between days you spend your coins on new equipment (and so new recipes), hire a waitress to serve your seated guests, decorate the shop, and dress up your own barista. After work you head home to a flat you furnish yourself and a pet who waits for you.
 
 ## Run the game
 
@@ -30,6 +30,7 @@ When you start a new café, you first **make your barista**. Pick ears, fur, eye
 4. **Seated guests** need their order carried to the table. Without a waitress you carry it yourself, and the counter pauses for a moment. Seated guests wait 25% longer and stay a little while to enjoy their order.
 5. **Watch the patience bars.** Guests who wait too long walk out.
 6. **Close up.** Each day lasts about 100 seconds. Then you get a summary with a star rating, and the end-of-day screen with four tabs: **Upgrades**, **Staff**, **Decorate** and **Barista**.
+7. **Head home.** Spend the evening at home with your pet, then **Sleep** to start the next day.
 
 ### Saving and closing early
 
@@ -39,7 +40,7 @@ Press **Esc** (or the **Menu** button) to open the break menu:
 - **Close up early** ends the day immediately. Waiting guests head home without counting as walk-outs, and you go straight to the summary and upgrade shop. You click it twice to confirm.
 - **Save & quit to title** saves the shift and returns to the title screen.
 - **Music** and **Sound** switch the background music and the sound effects on or off. **M** toggles the music from anywhere, and the title screen has the same two switches.
-- On the end-of-day screen, **Save & quit to title** (or **Esc**) saves and leaves. **Continue** later opens the next day, and the recipes you just unlocked are still marked ⭐ as new.
+- On the end-of-day screen, **Save & quit to title** (or **Esc**) saves and leaves. **Continue** later takes you home for the evening, and the recipes you just unlocked are still marked ⭐ as new when you open the café.
 
 The game also saves automatically after every guest, at the end of each day, and when you close or switch away from the tab (the break menu opens so guests aren't left waiting). The browser keeps your save in its local storage for the page, so it stays in that browser on that computer.
 
@@ -99,6 +100,20 @@ Open **My barista** from the top-right corner of the title screen, or the **Bari
 
 **Surprise me!** puts together a random outfit from what you own. Guests use the same parts, so every one looks a little different.
 
+## Home
+
+After the end-of-day screen, **Head home** takes your barista back to their flat for the evening. Click anywhere on the floor to walk there.
+
+- **Your pet.** On your first evening a kitten, puppy, bunny or hamster turns up at the door. Pick one and a colour, and roll for a name you like. Each evening you can:
+  - **Feed** them once (**F**, or click the bowl). They trot over and munch away.
+  - **Play ball** (**B**). They chase the ball and bring it back.
+  - Give them **pats** by clicking them.
+
+  Each of these fills their hearts. A well-loved pet sometimes finds a few coins for you. Pets also wander around, come over to say hi, and nap in their pet bed or on a rug.
+- **Furniture.** **Decorate** (**D**) opens the furniture shop: beds, a sofa, an armchair, a tea table, a bookshelf, a record player, a fireplace, lamps, plants, rugs, pet things and wall pieces. Buy a piece, then drag it where you like. Floor pieces stay on the floor and wall pieces on the wall. **Flip** (**R**) turns a piece around, and **Put away** (**Delete**) stores it. You can place it again for free.
+- **Comfort.** Every placed piece adds comfort (shown on its card). Comfort makes you well rested, and the next day's tips are that many percent bigger, up to 40%.
+- **Sleep** (**Enter**) starts the next day. The record player also works: click it to stop or start the music.
+
 ## Sound
 
 The music and sound effects are made in the browser as the game plays, so there are no audio files. Browsers only allow sound after the first click or key press, so the game stays quiet until then.
@@ -110,17 +125,21 @@ The game's source lives in `web/src`:
 | File | What it holds |
 | --- | --- |
 | `main.ts` | Sets up the canvas: scaling to the window, sharp drawing on high-resolution screens, the animation loop, and mouse, touch and keyboard input |
-| `game.ts` | The game itself: screens (title, barista creator, shift, end of day), orders, serving, the shop and all the screen drawing |
+| `game.ts` | The game itself: screens (title, barista creator, shift, end of day; the home lives in `home.ts`), orders, serving, the shop and all the screen drawing |
 | `data.ts` | Game data: stations, recipes, upgrades and decorations |
 | `drink.ts` | The cup or plate being built, layer by layer, and how liquids blend |
 | `character.ts` | The character parts (ears, fur, eyes, hair, hats, glasses, aprons) and how to draw a character or a round portrait |
 | `customizer.ts` | The barista creator screen and wardrobe purchases |
 | `audio.ts` | Sound effects and the background music, made with the Web Audio API |
+| `home.ts` | The home screen: the room, decorating, the pet's day and adopting a pet |
+| `furniture.ts` | Home furniture: prices, comfort, where each piece can go, and its drawing |
+| `pet.ts` | Pets: species, colours, names, drawing and walking around |
+| `ui.ts` | The shared colours and rounded buttons |
 | `customer.ts` | Guests: walking, sitting, patience and reactions |
 | `waitress.ts` | The waitress and her deliveries |
 | `scenery.ts` | The room: wall, decorations, menu boards, tables and counter |
-| `progress.ts` | Coins, day, upgrades, staff, decorations, your barista and the save |
+| `progress.ts` | Coins, day, upgrades, staff, decorations, your barista, your home and pet, and the save |
 | `art.ts` | Drawing for cups, plates, desserts, station icons, coins and stars |
 | `gfx.ts`, `color.ts` | Small canvas and colour helpers |
 
-To add a drink or dessert, add a line to `RECIPES` in `data.ts`. A recipe whose first step is the Plate is a dessert. To add a station, add it to the drink or dessert list in `data.ts`, add it to an upgrade's unlocks, and draw its icon in `art.ts`. To add a decoration, add a line to `DECOR` in `data.ts` and draw it in `scenery.ts`. Then run `npm run build`.
+To add a drink or dessert, add a line to `RECIPES` in `data.ts`. A recipe whose first step is the Plate is a dessert. To add a station, add it to the drink or dessert list in `data.ts`, add it to an upgrade's unlocks, and draw its icon in `art.ts`. To add a decoration, add a line to `DECOR` in `data.ts` and draw it in `scenery.ts`. To add home furniture, write its drawing in `furniture.ts` and add a line to `FURNITURE`. Then run `npm run build`.

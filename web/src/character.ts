@@ -126,6 +126,8 @@ export interface DrawOptions {
   seed?: number;
   /** A white bib apron, for café staff. */
   apron?: boolean;
+  /** Little feet under the body, for when the whole character is on show (at home). */
+  feet?: boolean;
 }
 
 const INK = rgb(58, 44, 40);
@@ -150,6 +152,16 @@ export function drawCharacter(g: G, cx: number, top: number, scale: number, look
   backEars(g, look);
   // long hair falls behind the shoulders, so it goes down before the body
   if (look.hair === "long") longHairBack(g, look.hairColor);
+  if (o.feet) {
+    for (const s of [-1, 1]) {
+      g.beginPath();
+      g.ellipse(s * 13, 106, 11, 7, 0, 0, Math.PI * 2);
+      setFill(g, mix(look.fur, BLACK, 0.08));
+      g.fill();
+      setStroke(g, alpha(mix(look.fur, BLACK, 0.4), 0.6), 1.4, false);
+      g.stroke();
+    }
+  }
   body(g, look, o.apron ?? false);
   head(g, look);
   const blink = Math.floor(time * 10 + (o.seed ?? 0)) % 37 === 0;

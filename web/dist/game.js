@@ -290,6 +290,16 @@
     g.lineJoin = "round";
     backEars(g, look);
     if (look.hair === "long") longHairBack(g, look.hairColor);
+    if (o.feet) {
+      for (const s of [-1, 1]) {
+        g.beginPath();
+        g.ellipse(s * 13, 106, 11, 7, 0, 0, Math.PI * 2);
+        setFill(g, mix(look.fur, BLACK, 0.08));
+        g.fill();
+        setStroke(g, alpha(mix(look.fur, BLACK, 0.4), 0.6), 1.4, false);
+        g.stroke();
+      }
+    }
     body(g, look, o.apron ?? false);
     head(g, look);
     const blink = Math.floor(time * 10 + (o.seed ?? 0)) % 37 === 0;
@@ -1306,10 +1316,10 @@
     }
     let top = -14;
     for (const layer of plate.layers) {
-      const item = layer.ingredient;
+      const item2 = layer.ingredient;
       const s = easeOutBack(layer.grow);
       const t = easeOut(layer.grow);
-      switch (item.id) {
+      switch (item2.id) {
         case "CROISSANT":
           top -= croissant(g, top, s, warm);
           break;
@@ -1323,7 +1333,7 @@
           top -= waffle(g, top, s, warm);
           break;
         case "CREAM": {
-          for (const [shade, dy] of [[rgb(226, 214, 198), 2], [item.color, 0]]) {
+          for (const [shade, dy] of [[rgb(226, 214, 198), 2], [item2.color, 0]]) {
             setFill(g, shade);
             for (const [px, py, pr] of CREAM_PUFFS) {
               const r = pr * s;
@@ -1339,7 +1349,7 @@
           g.moveTo(0, by + 12 * s);
           g.bezierCurveTo(-14 * s, by + 2 * s, -11 * s, by - 10 * s, 0, by - 8 * s);
           g.bezierCurveTo(11 * s, by - 10 * s, 14 * s, by + 2 * s, 0, by + 12 * s);
-          setFill(g, item.color);
+          setFill(g, item2.color);
           g.fill();
           setFill(g, rgb(255, 230, 150));
           for (const [dx, dy] of [[-4, -1], [4, 0], [0, 5], [-2, -5], [3, -5]]) {
@@ -1364,7 +1374,7 @@
           const points = Math.max(2, Math.round(9 * t));
           const pts = [];
           for (let i = 0; i < points; i++) pts.push([-30 + i * 7.5, top + 6 + (i % 2 === 0 ? -4 : 4)]);
-          setStroke(g, item.color, 4.5);
+          setStroke(g, item2.color, 4.5);
           polyPath(g, pts);
           g.stroke();
           break;
@@ -1441,16 +1451,16 @@
     line(g, -34 * s, top - 6 * s, 34 * s, top - 6 * s);
     return 16 * s;
   }
-  function drawIcon(g, item, cx, cy, r, enabled) {
+  function drawIcon(g, item2, cx, cy, r, enabled) {
     g.save();
     if (!enabled) g.globalAlpha *= 0.35;
-    const pale = item.color.r + item.color.g > 440;
-    fillCircle(g, cx, cy, r, pale ? rgb(226, 238, 240) : mix(item.color, WHITE, 0.72));
+    const pale = item2.color.r + item2.color.g > 440;
+    fillCircle(g, cx, cy, r, pale ? rgb(226, 238, 240) : mix(item2.color, WHITE, 0.72));
     g.translate(cx, cy);
     g.scale(r / 20, r / 20);
-    const outline2 = mix(item.color, BLACK, 0.45);
-    setStroke(g, outline2, 2);
-    switch (item.id) {
+    const outline3 = mix(item2.color, BLACK, 0.45);
+    setStroke(g, outline3, 2);
+    switch (item2.id) {
       case "MUG":
         strokeEllipse(g, 5, -6, 10, 12);
         fillRRect(g, -11, -11, 18, 22, 6, WHITE);
@@ -1494,7 +1504,7 @@
         g.stroke();
         break;
       case "DRIZZLE":
-        setStroke(g, item.color, 4);
+        setStroke(g, item2.color, 4);
         polyPath(g, [[-13, -8], [-6, 6], [0, -8], [6, 6], [13, -8]]);
         g.stroke();
         break;
@@ -1509,9 +1519,9 @@
       case "CAKE":
       case "WAFFLE":
         g.scale(0.36, 0.36);
-        if (item.id === "CROISSANT") croissant(g, 14, 1, 0);
-        else if (item.id === "COOKIE") cookie(g, 8, 1, 0);
-        else if (item.id === "CAKE") cake(g, 26, 1);
+        if (item2.id === "CROISSANT") croissant(g, 14, 1, 0);
+        else if (item2.id === "COOKIE") cookie(g, 8, 1, 0);
+        else if (item2.id === "CAKE") cake(g, 26, 1);
         else waffle(g, 8, 1, 0);
         break;
       case "OVEN":
@@ -1521,7 +1531,7 @@
         g.bezierCurveTo(6, 15, -6, 15, -9, 9);
         g.bezierCurveTo(-11, 3, -6, -2, -3, -6);
         g.bezierCurveTo(-2, -1, 2, 0, 0, -15);
-        setFill(g, item.color);
+        setFill(g, item2.color);
         g.fill();
         fillEllipse(g, -4, 2, 8, 10, rgb(255, 206, 96));
         break;
@@ -1530,7 +1540,7 @@
         g.moveTo(0, 14);
         g.bezierCurveTo(-14, 4, -11, -9, 0, -7);
         g.bezierCurveTo(11, -9, 14, 4, 0, 14);
-        setFill(g, item.color);
+        setFill(g, item2.color);
         g.fill();
         fillEllipse(g, -8, -13, 8, 6, rgb(96, 150, 80));
         fillEllipse(g, 0, -13, 8, 6);
@@ -1548,9 +1558,9 @@
         break;
       case "CINNAMON":
         g.rotate(-35 * Math.PI / 180);
-        fillRRect(g, -14, -6, 28, 6, 4, item.color);
-        fillRRect(g, -14, 1, 28, 6, 4, item.color);
-        fillEllipse(g, -14, -6, 5, 6, mix(item.color, WHITE, 0.3));
+        fillRRect(g, -14, -6, 28, 6, 4, item2.color);
+        fillRRect(g, -14, 1, 28, 6, 4, item2.color);
+        fillEllipse(g, -14, -6, 5, 6, mix(item2.color, WHITE, 0.3));
         fillEllipse(g, -14, 1, 5, 6);
         break;
       default:
@@ -1561,9 +1571,9 @@
         g.bezierCurveTo(-7, 16, -12, 13, -12, 6);
         g.bezierCurveTo(-12, -1, -6, -8, 0, -16);
         g.closePath();
-        setFill(g, item.color);
+        setFill(g, item2.color);
         g.fill();
-        setStroke(g, outline2, 2);
+        setStroke(g, outline3, 2);
         g.stroke();
         fillEllipse(g, -6, 2, 5, 7, rgb(255, 255, 255, 150));
     }
@@ -1766,6 +1776,38 @@
           break;
         case "close":
           this.chime([79, 76, 72, 67], t, 0.22, 0.16, bus);
+          break;
+        case "pat":
+          this.tone(660, t, 0.18, "sine", 0.12, bus, 880);
+          this.tone(880, t + 0.12, 0.22, "sine", 0.1, bus, 1050);
+          this.hiss(t, 0.5, "lowpass", 220, 0.12, bus);
+          break;
+        case "munch":
+          for (let i = 0; i < 3; i++) this.hiss(t + i * 0.09, 0.05, "bandpass", 1600 + Math.random() * 800, 0.25, bus, void 0, 2);
+          break;
+        case "place":
+          this.tone(140, t, 0.14, "sine", 0.4, bus, 90);
+          this.hiss(t, 0.06, "lowpass", 900, 0.18, bus);
+          break;
+        case "pop":
+          this.tone(500, t, 0.08, "sine", 0.2, bus, 900);
+          break;
+        case "toss":
+          this.hiss(t, 0.3, "bandpass", 600, 0.18, bus, 2400, 2);
+          break;
+        case "squeak":
+          this.tone(1300, t, 0.09, "square", 0.04, bus, 1800);
+          this.tone(1700, t + 0.1, 0.08, "square", 0.035, bus, 1200);
+          break;
+        case "adopt":
+          this.chime([72, 76, 79, 84, 88], t, 0.09, 0.18, bus);
+          break;
+        case "sleep":
+          this.chime([84, 79, 76, 72, 67], t, 0.28, 0.12, bus);
+          break;
+        case "gift":
+          this.chime([88, 91, 96], t, 0.07, 0.16, bus);
+          this.coin(t + 0.25);
           break;
       }
     }
@@ -2221,152 +2263,916 @@
     }
   };
 
-  // src/progress.ts
-  var STORAGE_KEY = "mallow-mint-cafe";
-  var WAITRESS_COST = 120;
-  var WAITRESS_WAGE = 12;
-  var WAITRESS_NAME = "Marigold";
-  var Progress = class _Progress {
-    constructor() {
-      this.day = 1;
-      this.coins = 0;
-      this.totalServed = 0;
-      this.owned = /* @__PURE__ */ new Set();
-      /** Upgrades bought since the last shift started; their recipes are starred as new. */
-      this.fresh = /* @__PURE__ */ new Set();
-      this.waitress = false;
-      /** Decorations bought (free ones are always owned) and the one shown in each category. */
-      this.decor = /* @__PURE__ */ new Set();
-      this.look = defaultLook();
-      /** How the player's barista looks, one option id per part. */
-      this.barista = { ...DEFAULT_BARISTA };
-      /** Paid outfit pieces the player owns, as "part:id". */
-      this.wardrobe = /* @__PURE__ */ new Set();
-      /** A shift that was saved part-way through, so Continue can pick it back up. */
-      this.inShift = false;
-      this.shiftTime = 0;
-      this.shiftServed = 0;
-      this.shiftPerfect = 0;
-      this.shiftWalkouts = 0;
-      this.shiftEarned = 0;
-      this.shiftTips = 0;
+  // src/furniture.ts
+  var SHELVES = [
+    { id: "furniture", title: "Furniture" },
+    { id: "cozy", title: "Cozy things" },
+    { id: "wall", title: "Wall" }
+  ];
+  var MAX_COMFORT = 40;
+  var WOOD2 = rgb(176, 122, 80);
+  var WOOD_DARK = rgb(124, 84, 56);
+  var WOOD_LIGHT = rgb(214, 170, 120);
+  var OUTLINE = rgb(90, 62, 44, 120);
+  function outline2(g, width = 1.6) {
+    setStroke(g, OUTLINE, width, false);
+    g.stroke();
+  }
+  function rrect(g, x, y, w, h, r, c, stroke = true) {
+    fillRRect(g, x, y, w, h, r * 2, c);
+    if (stroke) {
+      g.beginPath();
+      g.roundRect(x, y, w, h, r);
+      outline2(g);
     }
-    has(u) {
-      return this.owned.has(u);
+  }
+  function glow(g, cx, cy, r, c) {
+    const grad = g.createRadialGradient(cx, cy, 0, cx, cy, r);
+    grad.addColorStop(0, css(c));
+    grad.addColorStop(1, css(alpha(c, 0)));
+    g.fillStyle = grad;
+    g.fillRect(cx - r, cy - r, r * 2, r * 2);
+  }
+  function shadow(g, w) {
+    fillEllipse(g, -w / 2, -6, w, 12, rgb(70, 46, 30, 40));
+  }
+  function bed(g) {
+    shadow(g, 210);
+    rrect(g, -104, -118, 22, 118, 9, WOOD2);
+    fillEllipse(g, -101, -124, 16, 16, WOOD_LIGHT);
+    rrect(g, 84, -64, 20, 64, 8, WOOD2);
+    rrect(g, -86, -44, 172, 30, 6, WOOD_DARK);
+    rrect(g, -84, -66, 168, 28, 12, rgb(250, 246, 238));
+    rrect(g, -80, -84, 50, 24, 12, WHITE);
+    g.beginPath();
+    g.moveTo(-36, -70);
+    g.quadraticCurveTo(10, -80, 86, -70);
+    g.lineTo(86, -30);
+    g.quadraticCurveTo(20, -26, -40, -32);
+    g.closePath();
+    setFill(g, rgb(150, 192, 170));
+    g.fill();
+    outline2(g);
+    setFill(g, rgb(250, 240, 210, 200));
+    for (let x = -24; x < 80; x += 22) {
+      for (let y = -64; y < -34; y += 14) fillEllipse(g, x, y, 5, 5);
     }
-    isUnlocked(i) {
-      if (isStarter(i)) {
-        return true;
+    fillRect(g, -84, -16, 8, 16, WOOD_DARK);
+    fillRect(g, 76, -16, 8, 16, WOOD_DARK);
+  }
+  function cloudBed(g, time) {
+    shadow(g, 230);
+    setFill(g, rgb(236, 232, 252));
+    for (const [x, y, r] of [[-96, -112, 24], [-74, -128, 28], [-48, -118, 24], [-90, -84, 22]]) {
+      g.beginPath();
+      g.arc(x, y, r, 0, Math.PI * 2);
+      g.fill();
+    }
+    setStroke(g, rgb(190, 180, 220), 1.6, false);
+    g.beginPath();
+    g.arc(-74, -128, 28, Math.PI * 0.9, Math.PI * 2.1);
+    g.stroke();
+    rrect(g, -110, -48, 220, 34, 12, rgb(206, 196, 236));
+    rrect(g, -106, -70, 212, 28, 14, WHITE);
+    rrect(g, -96, -92, 56, 26, 13, rgb(255, 240, 246));
+    g.beginPath();
+    g.moveTo(-40, -74);
+    g.quadraticCurveTo(20, -84, 110, -72);
+    g.lineTo(110, -30);
+    g.quadraticCurveTo(30, -24, -44, -32);
+    g.closePath();
+    setFill(g, rgb(120, 130, 196));
+    g.fill();
+    outline2(g);
+    for (let i = 0; i < 9; i++) {
+      const x = -26 + i * 37 % 130;
+      const y = -66 + i * 17 % 30;
+      const tw = 0.6 + 0.4 * Math.sin(time * 2 + i);
+      fillEllipse(g, x - 2.5, y - 2.5, 5, 5, rgb(255, 226, 130, Math.floor(255 * tw)));
+    }
+    rrect(g, -104, -16, 12, 16, 4, rgb(180, 170, 220), false);
+    rrect(g, 92, -16, 12, 16, 4, rgb(180, 170, 220), false);
+  }
+  function sofa(g) {
+    shadow(g, 200);
+    const c = rgb(132, 190, 166);
+    const dark = mix(c, BLACK, 0.16);
+    rrect(g, -90, -92, 180, 56, 22, c);
+    rrect(g, -98, -60, 196, 44, 14, dark);
+    rrect(g, -86, -58, 84, 26, 12, mix(c, WHITE, 0.12));
+    rrect(g, 2, -58, 84, 26, 12, mix(c, WHITE, 0.12));
+    rrect(g, -104, -72, 26, 58, 13, c);
+    rrect(g, 78, -72, 26, 58, 13, c);
+    g.save();
+    g.translate(-58, -76);
+    g.rotate(-0.15);
+    rrect(g, -18, -18, 36, 36, 10, rgb(250, 214, 140));
+    g.restore();
+    g.save();
+    g.translate(60, -76);
+    g.rotate(0.12);
+    rrect(g, -17, -17, 34, 34, 10, rgb(244, 176, 186));
+    g.restore();
+    fillRect(g, -92, -16, 8, 16, WOOD_DARK);
+    fillRect(g, 84, -16, 8, 16, WOOD_DARK);
+  }
+  function armchair(g) {
+    shadow(g, 104);
+    const c = rgb(232, 160, 160);
+    rrect(g, -40, -98, 80, 60, 26, c);
+    rrect(g, -46, -52, 92, 36, 12, mix(c, BLACK, 0.14));
+    rrect(g, -38, -54, 76, 22, 10, mix(c, WHITE, 0.14));
+    rrect(g, -52, -66, 22, 52, 11, c);
+    rrect(g, 30, -66, 22, 52, 11, c);
+    setFill(g, mix(c, WHITE, 0.3));
+    for (const [x, y] of [[-14, -76], [14, -76], [0, -64]]) fillEllipse(g, x - 3, y - 3, 6, 6);
+    fillRect(g, -44, -16, 7, 16, WOOD_DARK);
+    fillRect(g, 37, -16, 7, 16, WOOD_DARK);
+  }
+  function teaTable(g, time) {
+    shadow(g, 104);
+    rrect(g, -6, -56, 12, 50, 4, WOOD_DARK);
+    rrect(g, -30, -10, 60, 10, 5, WOOD_DARK);
+    fillEllipse(g, -54, -66, 108, 22, WOOD_DARK);
+    fillEllipse(g, -54, -70, 108, 22, WOOD_LIGHT);
+    fillEllipse(g, -34, -98, 34, 30, rgb(246, 246, 250));
+    fillRRect(g, -30, -102, 26, 6, 6, rgb(226, 226, 236));
+    fillEllipse(g, -21, -108, 8, 8, rgb(240, 180, 180));
+    setStroke(g, rgb(226, 226, 236), 4);
+    g.beginPath();
+    g.moveTo(-34, -86);
+    g.quadraticCurveTo(-44, -92, -44, -100);
+    g.stroke();
+    fillRRect(g, 14, -84, 18, 16, 8, rgb(246, 246, 250));
+    fillEllipse(g, 14, -88, 18, 6, rgb(180, 120, 80));
+    for (let i = 0; i < 2; i++) {
+      const t = (time * 0.6 + i * 0.5) % 1;
+      setStroke(g, rgb(255, 255, 255, Math.floor(160 * (1 - t))), 2.5);
+      g.beginPath();
+      g.moveTo(23 + i * 4, -92 - t * 26);
+      g.quadraticCurveTo(28 + i * 4, -100 - t * 26, 23 + i * 4, -108 - t * 26);
+      g.stroke();
+    }
+  }
+  var BOOK_COLORS = [rgb(226, 120, 110), rgb(110, 160, 200), rgb(240, 200, 110), rgb(140, 190, 140), rgb(190, 150, 210), rgb(240, 160, 120)];
+  function bookshelf(g) {
+    shadow(g, 104);
+    rrect(g, -50, -184, 100, 184, 8, WOOD2);
+    fillRect(g, -42, -176, 84, 168, WOOD_DARK);
+    for (let shelf = 0; shelf < 4; shelf++) {
+      const base = -132 + shelf * 42;
+      let x = -40;
+      let i = shelf * 2;
+      while (x < 34) {
+        const w = 8 + i * 7 % 5;
+        const h = 26 + i * 11 % 10;
+        if (shelf === 2 && x > 6) {
+          fillRRect(g, 14, base - 14, 20, 14, 6, rgb(226, 150, 110));
+          fillEllipse(g, 10, base - 32, 14, 20, rgb(110, 170, 110));
+          fillEllipse(g, 22, base - 34, 14, 22, rgb(130, 186, 120));
+          break;
+        }
+        fillRRect(g, x, base - h, w, h, 3, BOOK_COLORS[i % BOOK_COLORS.length]);
+        fillRect(g, x + 1, base - h + 5, w - 2, 2, rgb(255, 255, 255, 110));
+        x += w + 1;
+        i++;
       }
-      for (const u of this.owned) {
-        if (u.unlocks.includes(i)) {
-          return true;
+      fillRect(g, -42, base, 84, 6, WOOD2);
+    }
+  }
+  function fireplace(g, time) {
+    glow(g, 0, -50, 120, rgb(255, 170, 80, 70));
+    shadow(g, 176);
+    rrect(g, -80, -150, 160, 150, 8, rgb(214, 196, 180));
+    setStroke(g, rgb(190, 170, 152), 1.4, false);
+    for (let row = 0; row < 7; row++) {
+      const y = -140 + row * 20;
+      g.beginPath();
+      g.moveTo(-78, y);
+      g.lineTo(78, y);
+      g.stroke();
+    }
+    rrect(g, -92, -164, 184, 18, 6, WOOD2);
+    g.beginPath();
+    g.moveTo(-48, -6);
+    g.lineTo(-48, -76);
+    g.quadraticCurveTo(0, -118, 48, -76);
+    g.lineTo(48, -6);
+    g.closePath();
+    setFill(g, rgb(60, 40, 34));
+    g.fill();
+    fillRRect(g, -34, -18, 68, 12, 8, rgb(120, 76, 50));
+    for (let i = 0; i < 3; i++) {
+      const x = -18 + i * 18;
+      const h = 38 + Math.sin(time * 7 + i * 2) * 6 + (i === 1 ? 14 : 0);
+      const grad = g.createLinearGradient(0, -18 - h, 0, -16);
+      grad.addColorStop(0, "rgba(255,226,120,0.9)");
+      grad.addColorStop(1, "rgba(246,120,60,1)");
+      g.fillStyle = grad;
+      g.beginPath();
+      g.moveTo(x - 12, -16);
+      g.quadraticCurveTo(x - 14, -18 - h * 0.5, x + Math.sin(time * 5 + i) * 3, -18 - h);
+      g.quadraticCurveTo(x + 14, -18 - h * 0.5, x + 12, -16);
+      g.closePath();
+      g.fill();
+    }
+    fillRRect(g, -70, -186, 10, 22, 4, rgb(250, 240, 220));
+    fillEllipse(g, -68, -196 + Math.sin(time * 9) * 0.8, 6, 10, rgb(255, 200, 90));
+    rrect(g, 40, -196, 30, 32, 4, WOOD_DARK, false);
+    fillRect(g, 44, -192, 22, 24, rgb(190, 220, 236));
+    fillEllipse(g, 49, -184, 12, 12, rgb(214, 170, 122));
+  }
+  function recordPlayer(g, time, full) {
+    shadow(g, 96);
+    rrect(g, -44, -60, 88, 60, 8, rgb(166, 112, 82));
+    fillRect(g, -36, -48, 72, 2, rgb(130, 84, 60));
+    fillRRect(g, -30, -40, 26, 30, 6, rgb(130, 84, 60));
+    fillRRect(g, 4, -40, 26, 30, 6, rgb(130, 84, 60));
+    rrect(g, -46, -76, 92, 18, 6, rgb(236, 220, 196));
+    g.save();
+    g.translate(-6, -70);
+    g.scale(1, 0.32);
+    fillEllipse(g, -30, -30, 60, 60, rgb(40, 34, 36));
+    g.rotate(time * 3);
+    setStroke(g, rgb(90, 80, 84), 1, false);
+    g.beginPath();
+    g.arc(0, 0, 20, 0, Math.PI * 0.6);
+    g.stroke();
+    fillEllipse(g, -9, -9, 18, 18, rgb(230, 120, 110));
+    g.restore();
+    setStroke(g, rgb(160, 160, 170), 2.5);
+    g.beginPath();
+    g.moveTo(34, -76);
+    g.lineTo(18, -70);
+    g.stroke();
+    if (full) {
+      for (let i = 0; i < 2; i++) {
+        const t = (time * 0.5 + i * 0.5) % 1;
+        const a = Math.floor(255 * Math.sin(Math.PI * t));
+        const x = -10 + i * 22 + Math.sin(time * 2 + i) * 6;
+        const y = -92 - t * 50;
+        setFill(g, rgb(110, 90, 140, a));
+        fillEllipse(g, x - 5, y - 4, 10, 8);
+        setStroke(g, rgb(110, 90, 140, a), 2);
+        g.beginPath();
+        g.moveTo(x + 4, y);
+        g.lineTo(x + 4, y - 16);
+        g.lineTo(x + 10, y - 12);
+        g.stroke();
+      }
+    }
+  }
+  function lamp(g, time) {
+    glow(g, 0, -140, 110 + Math.sin(time * 1.3) * 3, rgb(255, 214, 140, 90));
+    shadow(g, 56);
+    fillEllipse(g, -22, -10, 44, 12, WOOD_DARK);
+    fillRect(g, -2.5, -150, 5, 144, rgb(120, 100, 84));
+    g.beginPath();
+    g.moveTo(-18, -170);
+    g.lineTo(18, -170);
+    g.lineTo(30, -134);
+    g.lineTo(-30, -134);
+    g.closePath();
+    setFill(g, rgb(252, 232, 190));
+    g.fill();
+    outline2(g);
+    fillEllipse(g, -26, -140, 52, 10, rgb(255, 246, 214));
+  }
+  function monstera(g, time) {
+    shadow(g, 70);
+    const sway = Math.sin(time * 1.2) * 0.04;
+    const leaves = [[-0.9, 60, 0], [-0.4, 78, 1], [0.15, 84, 2], [0.7, 68, 3], [1.1, 52, 4]];
+    for (const [angle, len, i] of leaves) {
+      g.save();
+      g.translate(0, -44);
+      g.rotate(angle * 0.9 + sway);
+      setStroke(g, rgb(90, 140, 80), 3);
+      g.beginPath();
+      g.moveTo(0, 0);
+      g.lineTo(0, -len);
+      g.stroke();
+      g.translate(0, -len);
+      const c = i % 2 ? rgb(96, 160, 96) : rgb(120, 180, 110);
+      g.beginPath();
+      g.ellipse(0, 0, 20, 26, 0, 0, Math.PI * 2);
+      setFill(g, c);
+      g.fill();
+      setStroke(g, mix(c, BLACK, 0.2), 2);
+      g.beginPath();
+      g.moveTo(0, 22);
+      g.lineTo(0, -20);
+      g.stroke();
+      setStroke(g, mix(c, WHITE, 0.25), 3);
+      for (const s of [-1, 1]) {
+        g.beginPath();
+        g.moveTo(s * 20, -4);
+        g.lineTo(s * 9, -2);
+        g.stroke();
+      }
+      g.restore();
+    }
+    g.beginPath();
+    g.moveTo(-26, -48);
+    g.lineTo(26, -48);
+    g.lineTo(20, 0);
+    g.lineTo(-20, 0);
+    g.closePath();
+    setFill(g, rgb(230, 150, 110));
+    g.fill();
+    outline2(g);
+    fillRRect(g, -30, -54, 60, 12, 10, rgb(240, 170, 130));
+  }
+  function roundRug(g) {
+    const rings = [rgb(240, 196, 150), rgb(250, 228, 190), rgb(226, 160, 130), rgb(250, 236, 206)];
+    rings.forEach((c, i) => {
+      const s = 1 - i * 0.22;
+      fillEllipse(g, -110 * s, -35 * s, 220 * s, 70 * s, c);
+    });
+  }
+  function stripeRug(g) {
+    g.save();
+    g.beginPath();
+    g.roundRect(-130, -38, 260, 76, 16);
+    g.clip();
+    const colors = [rgb(130, 170, 200), rgb(246, 236, 214), rgb(230, 150, 140), rgb(246, 236, 214)];
+    for (let i = 0; i < 10; i++) fillRect(g, -130 + i * 26, -38, 26, 76, colors[i % colors.length]);
+    g.restore();
+    setStroke(g, rgb(246, 236, 214), 2);
+    for (let y = -34; y <= 34; y += 6) {
+      for (const s of [-1, 1]) {
+        g.beginPath();
+        g.moveTo(s * 130, y);
+        g.lineTo(s * 138, y);
+        g.stroke();
+      }
+    }
+  }
+  function petBed(g) {
+    shadow(g, 94);
+    fillEllipse(g, -46, -36, 92, 36, rgb(214, 140, 150));
+    fillEllipse(g, -38, -30, 76, 22, rgb(250, 226, 226));
+    fillEllipse(g, -46, -22, 92, 22, rgb(226, 156, 164));
+    setFill(g, rgb(250, 226, 226, 200));
+    for (let x = -34; x <= 30; x += 16) fillEllipse(g, x, -14, 5, 5);
+  }
+  function catTower(g) {
+    shadow(g, 84);
+    const post = rgb(222, 196, 150);
+    setStroke(g, rgb(196, 166, 120), 1.4, false);
+    for (const [x, top, bottom] of [[-18, -150, -10], [16, -96, -10]]) {
+      fillRect(g, x - 6, top, 12, bottom - top, post);
+      for (let y = top + 6; y < bottom; y += 7) {
+        g.beginPath();
+        g.moveTo(x - 6, y);
+        g.lineTo(x + 6, y + 3);
+        g.stroke();
+      }
+    }
+    rrect(g, -42, -14, 84, 14, 6, rgb(196, 166, 220));
+    rrect(g, -6, -104, 46, 12, 6, rgb(196, 166, 220));
+    rrect(g, -44, -162, 54, 14, 7, rgb(196, 166, 220));
+    setStroke(g, rgb(150, 130, 120), 1.2);
+    g.beginPath();
+    g.moveTo(30, -92);
+    g.lineTo(30, -66);
+    g.stroke();
+    fillEllipse(g, 25, -68, 10, 10, rgb(240, 120, 120));
+  }
+  function bowl(g, _time, full) {
+    shadow(g, 46);
+    if (full) {
+      setFill(g, rgb(176, 120, 80));
+      for (const [x, y] of [[-12, -22], [-4, -25], [4, -23], [12, -21], [-8, -19], [8, -19], [0, -20]]) fillEllipse(g, x - 4, y - 3, 8, 6);
+    }
+    g.beginPath();
+    g.moveTo(-22, -18);
+    g.lineTo(22, -18);
+    g.lineTo(16, 0);
+    g.lineTo(-16, 0);
+    g.closePath();
+    setFill(g, rgb(120, 170, 210));
+    g.fill();
+    outline2(g);
+    fillEllipse(g, -22, -22, 44, 8, full ? rgb(150, 196, 230) : rgb(90, 130, 170));
+    setFill(g, WHITE);
+    fillEllipse(g, -3, -11, 6, 5);
+    for (const [x, y] of [[-6, -15], [-2, -16.5], [2, -16.5], [6, -15]]) fillEllipse(g, x - 1.3, y - 1.3, 2.6, 2.6);
+  }
+  function frame(g, w, h, c) {
+    rrect(g, -w / 2 - 5, -h / 2 - 5, w + 10, h + 10, 4, c);
+    fillRect(g, -w / 2, -h / 2, w, h, rgb(250, 246, 236));
+  }
+  function photo(g) {
+    frame(g, 60, 46, WOOD2);
+    fillRect(g, -30, -23, 60, 46, rgb(196, 226, 210));
+    fillRect(g, -30, 6, 60, 17, rgb(200, 160, 120));
+    fillRRect(g, -10, -6, 20, 16, 6, WHITE);
+    fillEllipse(g, -10, -10, 20, 6, rgb(170, 110, 70));
+    setStroke(g, WHITE, 2.5);
+    g.beginPath();
+    g.arc(12, 2, 5, -Math.PI / 2, Math.PI / 2);
+    g.stroke();
+  }
+  function clock(g) {
+    const now = /* @__PURE__ */ new Date();
+    fillEllipse(g, -30, -30, 60, 60, WOOD2);
+    fillEllipse(g, -25, -25, 50, 50, rgb(252, 248, 240));
+    setFill(g, rgb(150, 120, 100));
+    for (let i = 0; i < 12; i++) {
+      const a = i / 12 * Math.PI * 2;
+      fillEllipse(g, Math.sin(a) * 20 - 1.5, -Math.cos(a) * 20 - 1.5, 3, 3);
+    }
+    const hand = (angle, len, width, c) => {
+      setStroke(g, c, width);
+      g.beginPath();
+      g.moveTo(0, 0);
+      g.lineTo(Math.sin(angle) * len, -Math.cos(angle) * len);
+      g.stroke();
+    };
+    const m = now.getMinutes() + now.getSeconds() / 60;
+    hand((now.getHours() % 12 + m / 60) / 12 * Math.PI * 2, 11, 3, rgb(80, 60, 50));
+    hand(m / 60 * Math.PI * 2, 16, 2, rgb(80, 60, 50));
+    hand(now.getSeconds() / 60 * Math.PI * 2, 18, 1, rgb(220, 100, 90));
+    fillEllipse(g, -2.5, -2.5, 5, 5, rgb(80, 60, 50));
+  }
+  function plantShelf(g, time) {
+    rrect(g, -60, 12, 120, 10, 4, WOOD2);
+    setFill(g, WOOD_DARK);
+    polyPath(g, [[-44, 22], [-36, 22], [-44, 32]], true);
+    g.fill();
+    polyPath(g, [[44, 22], [36, 22], [44, 32]], true);
+    g.fill();
+    const pots = [[-38, rgb(240, 180, 150)], [0, rgb(170, 200, 230)], [38, rgb(240, 220, 150)]];
+    pots.forEach(([x, c], i) => {
+      if (i === 1) {
+        setStroke(g, rgb(110, 170, 100), 2);
+        for (const s of [-1, 1]) {
+          g.beginPath();
+          g.moveTo(x + s * 6, 0);
+          g.quadraticCurveTo(x + s * 16, 20, x + s * 10 + Math.sin(time + s) * 2, 40);
+          g.stroke();
+          for (let k = 1; k <= 3; k++) fillEllipse(g, x + s * (12 - k) - 3, k * 11 - 2, 7, 5, rgb(120, 180, 110));
+        }
+      } else {
+        fillEllipse(g, x - 9, -22, 10, 22, rgb(110, 170, 100));
+        fillEllipse(g, x - 1, -24, 10, 24, rgb(130, 186, 116));
+      }
+      g.beginPath();
+      g.moveTo(x - 12, -4);
+      g.lineTo(x + 12, -4);
+      g.lineTo(x + 9, 12);
+      g.lineTo(x - 9, 12);
+      g.closePath();
+      setFill(g, c);
+      g.fill();
+      outline2(g, 1.2);
+    });
+  }
+  function fairyLights(g, time) {
+    setStroke(g, rgb(110, 90, 80), 1.5);
+    g.beginPath();
+    g.moveTo(-150, -14);
+    g.quadraticCurveTo(-75, 22, 0, -6);
+    g.quadraticCurveTo(75, 22, 150, -14);
+    g.stroke();
+    const colors = [rgb(255, 214, 120), rgb(255, 170, 180), rgb(170, 220, 255), rgb(190, 240, 180)];
+    for (let i = 0; i <= 12; i++) {
+      const half = i < 6 ? 0 : 1;
+      const u = (i - half * 6) / 6;
+      const [x0, y0, cx, cy, x1, y1] = half === 0 ? [-150, -14, -75, 22, 0, -6] : [0, -6, 75, 22, 150, -14];
+      const x = (1 - u) ** 2 * x0 + 2 * u * (1 - u) * cx + u * u * x1;
+      const y = (1 - u) ** 2 * y0 + 2 * u * (1 - u) * cy + u * u * y1;
+      const on = 0.55 + 0.45 * Math.sin(time * 3 + i * 1.7);
+      const c = colors[i % colors.length];
+      glow(g, x, y + 6, 14, alpha(c, 0.4 * on));
+      fillEllipse(g, x - 4, y + 1, 8, 11, alpha(c, 0.5 + 0.5 * on));
+    }
+  }
+  function moonPrint(g, time) {
+    frame(g, 54, 74, rgb(236, 214, 170));
+    fillRect(g, -27, -37, 54, 74, rgb(60, 70, 120));
+    fillEllipse(g, -14, -24, 28, 28, rgb(255, 240, 200));
+    fillEllipse(g, -6, -28, 26, 26, rgb(60, 70, 120));
+    for (const [x, y, i] of [[12, -26, 0], [-16, 10, 1], [10, 18, 2], [16, -2, 3]]) {
+      const tw = 0.5 + 0.5 * Math.sin(time * 2 + i);
+      fillEllipse(g, x - 2, y - 2, 4, 4, rgb(255, 240, 200, Math.floor(120 + 135 * tw)));
+    }
+    setFill(g, rgb(90, 100, 150));
+    g.beginPath();
+    g.moveTo(-27, 37);
+    g.quadraticCurveTo(-8, 18, 8, 28);
+    g.quadraticCurveTo(18, 22, 27, 26);
+    g.lineTo(27, 37);
+    g.closePath();
+    g.fill();
+  }
+  var item = (id, title, cost, comfort, spot, shelf, w, h, draw) => ({ id, title, cost, comfort, spot, shelf, w, h, draw });
+  var FURNITURE = [
+    item("bed", "Cozy bed", 0, 3, "floor", "furniture", 210, 126, bed),
+    item("sofa", "Mint sofa", 90, 6, "floor", "furniture", 210, 98, sofa),
+    item("armchair", "Armchair", 55, 4, "floor", "furniture", 106, 100, armchair),
+    item("table", "Tea table", 40, 3, "floor", "furniture", 110, 112, teaTable),
+    item("bookshelf", "Bookshelf", 70, 4, "floor", "furniture", 102, 186, bookshelf),
+    item("record", "Record player", 110, 5, "floor", "furniture", 94, 80, recordPlayer),
+    item("cloudbed", "Cloud bed", 180, 8, "floor", "furniture", 232, 154, cloudBed),
+    item("fireplace", "Fireplace", 220, 10, "floor", "furniture", 186, 200, fireplace),
+    item("lamp", "Floor lamp", 35, 3, "floor", "cozy", 60, 172, lamp),
+    item("monstera", "Monstera", 30, 2, "floor", "cozy", 90, 150, monstera),
+    item("rug", "Round rug", 30, 2, "rug", "cozy", 220, 70, roundRug),
+    item("striperug", "Striped rug", 45, 3, "rug", "cozy", 276, 76, stripeRug),
+    item("bowl", "Food bowl", 0, 0, "floor", "cozy", 48, 28, bowl),
+    item("petbed", "Pet bed", 25, 2, "floor", "cozy", 94, 38, petBed),
+    item("cattower", "Cat tower", 80, 3, "floor", "cozy", 88, 166, catTower),
+    item("photo", "Caf\xE9 photo", 20, 1, "wall", "wall", 72, 58, photo),
+    item("clock", "Wall clock", 35, 1, "wall", "wall", 62, 62, clock),
+    item("moon", "Moon print", 30, 1, "wall", "wall", 66, 86, moonPrint),
+    item("plantshelf", "Plant shelf", 40, 2, "wall", "wall", 124, 70, plantShelf),
+    item("fairy", "Fairy lights", 50, 3, "wall", "wall", 304, 40, fairyLights)
+  ];
+  function furnitureById(id) {
+    return FURNITURE.find((f) => f.id === id);
+  }
+  var ROOM = { left: 30, right: 1250, top: 66, floorY: 362, bottom: 612 };
+  function clampPlacement(p) {
+    const f = p.item;
+    const halfW = f.w / 2;
+    p.x = Math.max(ROOM.left + halfW, Math.min(ROOM.right - halfW, p.x));
+    if (f.spot === "wall") {
+      p.y = Math.max(ROOM.top + f.h / 2 + 8, Math.min(ROOM.floorY - f.h / 2 - 8, p.y));
+    } else if (f.spot === "rug") {
+      p.y = Math.max(ROOM.floorY + 22 + f.h / 2, Math.min(ROOM.bottom - f.h / 2 - 4, p.y));
+    } else {
+      p.y = Math.max(ROOM.floorY + 36, Math.min(ROOM.bottom - 8, p.y));
+    }
+  }
+  function placedBounds(p) {
+    const f = p.item;
+    return f.spot === "floor" ? { x: p.x - f.w / 2, y: p.y - f.h, w: f.w, h: f.h + 4 } : { x: p.x - f.w / 2, y: p.y - f.h / 2, w: f.w, h: f.h };
+  }
+  function drawPlaced(g, p, time, full = false) {
+    g.save();
+    g.translate(p.x, p.y);
+    if (p.flip) g.scale(-1, 1);
+    p.item.draw(g, time, full);
+    g.restore();
+  }
+  function drawThumb(g, f, cx, cy, box, time) {
+    const s = Math.min(1, box / Math.max(f.w, f.h));
+    g.save();
+    g.translate(cx, f.spot === "floor" ? cy + f.h * s / 2 : cy);
+    g.scale(s, s);
+    f.draw(g, time, true);
+    g.restore();
+  }
+
+  // src/pet.ts
+  var SPECIES = [
+    { id: "cat", title: "Kitten" },
+    { id: "pup", title: "Puppy" },
+    { id: "bunny", title: "Bunny" },
+    { id: "hamster", title: "Hamster" }
+  ];
+  var PET_COLORS = [
+    { id: "ginger", title: "Ginger", color: rgb(232, 158, 96) },
+    { id: "snow", title: "Snow", color: rgb(250, 246, 240) },
+    { id: "cocoa", title: "Cocoa", color: rgb(150, 106, 78) },
+    { id: "grey", title: "Grey", color: rgb(176, 170, 168) },
+    { id: "honey", title: "Honey", color: rgb(226, 190, 130) },
+    { id: "charcoal", title: "Charcoal", color: rgb(96, 88, 88) }
+  ];
+  var PET_NAMES = [
+    "Mochi",
+    "Biscuit",
+    "Latte",
+    "Bean",
+    "Sugar",
+    "Pudding",
+    "Tofu",
+    "Maple",
+    "Peanut",
+    "Dumpling",
+    "Muffin",
+    "Clover",
+    "Pebble",
+    "Toffee",
+    "Waffles",
+    "Noodle",
+    "Sesame",
+    "Honey",
+    "Crumble",
+    "Boba"
+  ];
+  function petColor(id) {
+    return (PET_COLORS.find((c) => c.id === id) ?? PET_COLORS[0]).color;
+  }
+  var INK3 = rgb(58, 44, 40);
+  var NOSE2 = rgb(120, 74, 66);
+  var BLUSH = rgb(246, 150, 150, 120);
+  function circle2(g, cx, cy, r) {
+    g.beginPath();
+    g.arc(cx, cy, r, 0, Math.PI * 2);
+  }
+  function edge(c) {
+    return mix(c, BLACK, 0.32);
+  }
+  function blob(g, cx, cy, rx, ry, c) {
+    g.beginPath();
+    g.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+    setFill(g, c);
+    g.fill();
+    setStroke(g, edge(c), 1.6, false);
+    g.stroke();
+  }
+  function drawPet(g, x, ground, scale, pet, pose, facing, time, phase = 0) {
+    const fur = petColor(pet.color);
+    const light = mix(fur, WHITE, 0.55);
+    const sp = pet.species;
+    g.save();
+    g.translate(x, ground);
+    g.scale(scale * (facing < 0 ? -1 : 1), scale);
+    g.lineCap = "round";
+    g.lineJoin = "round";
+    fillEllipse(g, -32, -5, 64, 10, rgb(60, 40, 28, 40));
+    const hop = pose === "happy" ? -Math.abs(Math.sin(time * 9)) * 8 : 0;
+    g.translate(0, hop);
+    if (pose === "sleep") {
+      sleeping(g, pet, fur, light, time);
+      g.restore();
+      return;
+    }
+    const sitting = pose === "sit" || pose === "happy";
+    const step = pose === "walk" ? Math.sin(phase * 10) : 0;
+    const wag = Math.sin(time * (pose === "happy" ? 16 : 5));
+    tail(g, sp, fur, sitting ? -18 : -24, sitting ? -12 : -20, wag);
+    const bodyX = sitting ? -6 : -4;
+    const bodyY = sitting ? -22 : -20;
+    const bodyRx = sitting ? 20 : 24;
+    const bodyRy = sitting ? 20 : 15;
+    if (sp !== "hamster") {
+      blob(g, -16, -5 + Math.min(0, step) * 3, 7, 5, mix(fur, BLACK, 0.06));
+      if (!sitting) blob(g, -6, -5 - Math.max(0, step) * 3, 7, 5, mix(fur, BLACK, 0.06));
+    }
+    blob(g, bodyX, bodyY, bodyRx, bodyRy, fur);
+    fillEllipse(g, bodyX - bodyRx * 0.4 + 6, bodyY - bodyRy * 0.3, bodyRx * 1.1, bodyRy * 1.1, light);
+    if (sp !== "hamster") {
+      blob(g, 8, -5 - Math.max(0, -step) * 3, 6, 5, mix(fur, WHITE, 0.15));
+      blob(g, sitting ? 0 : 16, -5 - Math.max(0, step) * 3, 6, 5, mix(fur, WHITE, 0.15));
+    }
+    let hx = sitting ? 6 : 14;
+    let hy = sitting ? -46 : -38;
+    if (pose === "eat") {
+      hx = 20;
+      hy = -20;
+    }
+    if (sp === "hamster") {
+      hx -= 4;
+      hy += 6;
+    }
+    head2(g, sp, fur, light, hx, hy, pose, time, wag);
+    g.restore();
+  }
+  function tail(g, sp, fur, x, y, wag) {
+    switch (sp) {
+      case "cat":
+        setStroke(g, edge(fur), 9);
+        curve(g, x, y, wag);
+        setStroke(g, fur, 6.5);
+        curve(g, x, y, wag);
+        break;
+      case "pup":
+        g.save();
+        g.translate(x + 2, y);
+        g.rotate(-0.9 + wag * 0.35);
+        blob(g, 0, -9, 5, 10, fur);
+        g.restore();
+        break;
+      case "bunny":
+        blob(g, x + 2, y + 4, 8, 8, mix(fur, WHITE, 0.6));
+        break;
+      case "hamster":
+        break;
+    }
+  }
+  function curve(g, x, y, wag) {
+    g.beginPath();
+    g.moveTo(x + 4, y + 4);
+    g.quadraticCurveTo(x - 16, y - 2, x - 12 + wag * 4, y - 26);
+    g.stroke();
+  }
+  function head2(g, sp, fur, light, hx, hy, pose, time, wag) {
+    const r = sp === "hamster" ? 17 : 18;
+    switch (sp) {
+      case "cat":
+        for (const s of [-1, 1]) {
+          g.beginPath();
+          g.moveTo(hx + s * 16, hy - 4);
+          g.lineTo(hx + s * 13, hy - 24);
+          g.lineTo(hx + s * 2, hy - 15);
+          g.closePath();
+          setFill(g, fur);
+          g.fill();
+          setStroke(g, edge(fur), 1.6, false);
+          g.stroke();
+          g.beginPath();
+          g.moveTo(hx + s * 13, hy - 9);
+          g.lineTo(hx + s * 12, hy - 19);
+          g.lineTo(hx + s * 6, hy - 14);
+          g.closePath();
+          setFill(g, rgb(246, 176, 176));
+          g.fill();
+        }
+        break;
+      case "bunny":
+        for (const s of [-1, 1]) {
+          g.save();
+          g.translate(hx + s * 8, hy - 14);
+          g.rotate(s * 0.18 + (s > 0 ? wag * 0.04 : 0));
+          blob(g, 0, -14, 6.5, 16, fur);
+          fillEllipse(g, -3, -26, 6, 22, rgb(246, 186, 186));
+          g.restore();
+        }
+        break;
+      case "hamster":
+        for (const s of [-1, 1]) {
+          blob(g, hx + s * 12, hy - 13, 6, 6, fur);
+          fillEllipse(g, hx + s * 12 - 3, hy - 16, 6, 6, rgb(246, 186, 186));
+        }
+        break;
+      case "pup":
+        break;
+    }
+    circle2(g, hx, hy, r);
+    const grad = g.createRadialGradient(hx - 6, hy - 8, 2, hx, hy, r);
+    grad.addColorStop(0, css(mix(fur, WHITE, 0.2)));
+    grad.addColorStop(1, css(fur));
+    g.fillStyle = grad;
+    g.fill();
+    setStroke(g, edge(fur), 1.6, false);
+    g.stroke();
+    if (sp === "hamster") {
+      fillEllipse(g, hx - 16, hy, 14, 12, light);
+      fillEllipse(g, hx + 2, hy, 14, 12, light);
+    }
+    fillEllipse(g, hx - 9 + 3, hy + 1, 18, 13, light);
+    if (sp === "pup") {
+      for (const s of [-1, 1]) {
+        g.save();
+        g.translate(hx + s * 15, hy - 8);
+        g.rotate(s * -0.35 + s * wag * 0.06);
+        blob(g, 0, 8, 6.5, 12, mix(fur, BLACK, 0.18));
+        g.restore();
+      }
+    }
+    const fx = hx + 3;
+    const happy = pose === "happy" || pose === "eat";
+    const blink = Math.floor(time * 10 + hx) % 41 === 0;
+    fillEllipse(g, fx - 14, hy + 2, 7, 4.5, BLUSH);
+    fillEllipse(g, fx + 7, hy + 2, 7, 4.5, BLUSH);
+    for (const s of [-1, 1]) {
+      const ex = fx + s * 7;
+      const ey = hy - 3;
+      if (happy || blink) {
+        setStroke(g, INK3, 2);
+        g.beginPath();
+        if (happy) g.arc(ex, ey + 2, 3, Math.PI * 1.1, Math.PI * 1.9);
+        else {
+          g.moveTo(ex - 3, ey);
+          g.lineTo(ex + 3, ey);
+        }
+        g.stroke();
+      } else {
+        fillEllipse(g, ex - 3.4, ey - 4, 6.8, 8, INK3);
+        fillEllipse(g, ex - 1.6, ey - 3, 2.6, 2.6, WHITE);
+        fillEllipse(g, ex + 0.6, ey + 1, 1.2, 1.2, WHITE);
+      }
+    }
+    setFill(g, NOSE2);
+    g.beginPath();
+    g.moveTo(fx - 2.5, hy + 3);
+    g.lineTo(fx + 2.5, hy + 3);
+    g.lineTo(fx, hy + 5.5);
+    g.closePath();
+    g.fill();
+    setStroke(g, NOSE2, 1.3);
+    g.beginPath();
+    g.moveTo(fx - 4, hy + 7);
+    g.quadraticCurveTo(fx - 2, hy + 9, fx, hy + 6);
+    g.quadraticCurveTo(fx + 2, hy + 9, fx + 4, hy + 7);
+    g.stroke();
+    if (sp === "cat") {
+      setStroke(g, edge(fur), 0.9);
+      for (const s of [-1, 1]) {
+        for (const dy of [-1.5, 1.5]) {
+          g.beginPath();
+          g.moveTo(fx + s * 9, hy + 5 + dy);
+          g.lineTo(fx + s * 17, hy + 4 + dy * 2);
+          g.stroke();
         }
       }
-      return false;
     }
-    canMake(r) {
-      return r.steps.every((s) => this.isUnlocked(s));
+  }
+  function sleeping(g, pet, fur, light, time) {
+    const breathe = Math.sin(time * 2) * 1.2;
+    const sp = pet.species;
+    if (sp === "cat") {
+      setStroke(g, edge(fur), 9);
+      g.beginPath();
+      g.moveTo(-20, -8);
+      g.quadraticCurveTo(-6, 4, 18, -4);
+      g.stroke();
+      setStroke(g, fur, 6.5);
+      g.stroke();
     }
-    menu() {
-      return RECIPES.filter((r) => this.canMake(r));
+    if (sp === "bunny") blob(g, -24, -12, 7, 7, mix(fur, WHITE, 0.6));
+    blob(g, -4, -13 - breathe / 2, 26, 13 + breathe / 2, fur);
+    fillEllipse(g, -16, -16, 22, 8, light);
+    const hx = 14;
+    const hy = -15;
+    if (sp === "bunny") {
+      g.save();
+      g.translate(hx - 4, hy - 6);
+      g.rotate(-1.2);
+      blob(g, 0, -12, 5.5, 14, fur);
+      g.restore();
     }
-    ownsOption(part, id) {
-      const o = option(part, id);
-      return o !== void 0 && (o.cost === 0 || this.wardrobe.has(`${part}:${id}`));
-    }
-    ownsDecor(d) {
-      return d.cost === 0 || this.decor.has(d);
-    }
-    /** Sum of the equipped decorations' coziness: a percentage boost to guest patience. */
-    coziness() {
-      const total = Object.values(this.look).reduce((sum, d) => sum + d.cozy, 0);
-      return Math.min(MAX_COZINESS, total);
-    }
-    isFresh() {
-      return this.day <= 1 && this.totalServed === 0 && this.coins === 0 && this.owned.size === 0 && !this.inShift && !this.waitress && this.decor.size === 0 && this.wardrobe.size === 0;
-    }
-    save() {
-      const data = {
-        day: this.day,
-        coins: this.coins,
-        served: this.totalServed,
-        upgrades: [...this.owned].map((u) => u.id),
-        fresh: [...this.fresh].map((u) => u.id),
-        waitress: this.waitress,
-        decor: [...this.decor].map((d) => d.id),
-        look: Object.values(this.look).map((d) => d.id),
-        barista: this.barista,
-        wardrobe: [...this.wardrobe],
-        inShift: this.inShift,
-        shift: this.inShift ? {
-          time: this.shiftTime,
-          served: this.shiftServed,
-          perfect: this.shiftPerfect,
-          walkouts: this.shiftWalkouts,
-          earned: this.shiftEarned,
-          tips: this.shiftTips
-        } : null
-      };
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-      } catch {
+    if (sp === "cat") {
+      for (const s of [-1, 1]) {
+        g.beginPath();
+        g.moveTo(hx + s * 13, hy - 4);
+        g.lineTo(hx + s * 11, hy - 19);
+        g.lineTo(hx + s * 2, hy - 12);
+        g.closePath();
+        setFill(g, fur);
+        g.fill();
+        setStroke(g, edge(fur), 1.4, false);
+        g.stroke();
       }
     }
-    static load() {
-      const progress = new _Progress();
-      let raw = null;
-      try {
-        raw = localStorage.getItem(STORAGE_KEY);
-      } catch {
-        return progress;
+    if (sp === "hamster") {
+      for (const s of [-1, 1]) blob(g, hx + s * 10, hy - 11, 5, 5, fur);
+    }
+    blob(g, hx, hy, 15, 13, fur);
+    fillEllipse(g, hx - 7, hy, 16, 10, light);
+    if (sp === "pup") {
+      for (const s of [-1, 1]) blob(g, hx + s * 12, hy, 5, 9, mix(fur, BLACK, 0.18));
+    }
+    setStroke(g, INK3, 1.6);
+    for (const s of [-1, 1]) {
+      g.beginPath();
+      g.arc(hx + s * 6, hy - 2, 3, Math.PI * 0.1, Math.PI * 0.9);
+      g.stroke();
+    }
+    fillEllipse(g, hx - 1.5, hy + 2, 3, 2.4, NOSE2);
+    for (let i = 0; i < 3; i++) {
+      const t = (time * 0.4 + i / 3) % 1;
+      const a = Math.floor(255 * Math.sin(Math.PI * t));
+      text(g, "z", hx + 10 + t * 18 + i * 2, hy - 18 - t * 30, font(10 + i * 3), rgb(120, 110, 150, a));
+    }
+  }
+  var PetWalker = class {
+    constructor(speed) {
+      this.speed = speed;
+      this.x = 640;
+      this.y = 520;
+      this.facing = 1;
+      this.phase = 0;
+      this.targetX = 640;
+      this.targetY = 520;
+      this.moving = false;
+      this.onArrive = null;
+    }
+    walkTo(x, y, then = null) {
+      this.targetX = x;
+      this.targetY = y;
+      this.moving = true;
+      this.onArrive = then;
+    }
+    stop() {
+      this.moving = false;
+      this.onArrive = null;
+    }
+    get walking() {
+      return this.moving;
+    }
+    update(dt) {
+      if (!this.moving) return;
+      const dx = this.targetX - this.x;
+      const dy = this.targetY - this.y;
+      const dist = Math.hypot(dx, dy);
+      const stepLen = this.speed * dt;
+      if (Math.abs(dx) > 2) this.facing = dx > 0 ? 1 : -1;
+      if (dist <= stepLen) {
+        this.x = this.targetX;
+        this.y = this.targetY;
+        this.moving = false;
+        const done = this.onArrive;
+        this.onArrive = null;
+        done?.();
+        return;
       }
-      if (!raw) {
-        return progress;
-      }
-      try {
-        const data = JSON.parse(raw);
-        progress.day = Math.max(1, Number(data.day) || 1);
-        progress.coins = Math.max(0, Number(data.coins) || 0);
-        progress.totalServed = Math.max(0, Number(data.served) || 0);
-        progress.waitress = Boolean(data.waitress);
-        for (const id of data.upgrades ?? []) {
-          const u = upgradeById(id);
-          if (u) progress.owned.add(u);
-        }
-        for (const id of data.fresh ?? []) {
-          const u = upgradeById(id);
-          if (u) progress.fresh.add(u);
-        }
-        for (const id of data.decor ?? []) {
-          const d = decorById(id);
-          if (d) progress.decor.add(d);
-        }
-        for (const id of data.look ?? []) {
-          const d = decorById(id);
-          if (d && progress.ownsDecor(d)) progress.look[d.category] = d;
-        }
-        for (const key of data.wardrobe ?? []) {
-          const [part, id] = String(key).split(":");
-          if (part in OPTIONS && option(part, id)) progress.wardrobe.add(`${part}:${id}`);
-        }
-        for (const part of Object.keys(OPTIONS)) {
-          const id = data.barista?.[part];
-          if (typeof id === "string" && progress.ownsOption(part, id)) progress.barista[part] = id;
-        }
-        if (data.inShift && data.shift) {
-          progress.inShift = true;
-          progress.shiftTime = Math.max(0, Number(data.shift.time) || 0);
-          progress.shiftServed = Number(data.shift.served) || 0;
-          progress.shiftPerfect = Number(data.shift.perfect) || 0;
-          progress.shiftWalkouts = Number(data.shift.walkouts) || 0;
-          progress.shiftEarned = Number(data.shift.earned) || 0;
-          progress.shiftTips = Number(data.shift.tips) || 0;
-        }
-      } catch {
-        return new _Progress();
-      }
-      return progress;
+      this.x += dx / dist * stepLen;
+      this.y += dy / dist * stepLen;
+      this.phase += dt;
     }
   };
 
@@ -2739,6 +3545,1199 @@
     for (let y = 420; y < H; y += 64) g.fillRect(0, y, W, 2);
   }
 
+  // src/ui.ts
+  var INK4 = rgb(69, 61, 52);
+  var SOFT_INK2 = rgb(128, 112, 94);
+  var CREAM = rgb(255, 249, 236);
+  var PAPER = rgb(255, 252, 245);
+  var LINE2 = rgb(226, 210, 184);
+  var GREEN2 = rgb(88, 140, 98);
+  var ORANGE2 = rgb(220, 146, 70);
+  var RED = rgb(198, 90, 76);
+  var GOLD = rgb(236, 186, 76);
+  var MUTED = rgb(150, 128, 104);
+  var WOOD_DARK2 = rgb(86, 60, 42);
+  var BOLD_18 = font(18);
+  var BOLD_15 = font(15);
+  function contains(r, px, py) {
+    return px >= r.x && px < r.x + r.w && py >= r.y && py < r.y + r.h;
+  }
+  var Button = class {
+    constructor(x, y, w, h, label, color, action) {
+      this.x = x;
+      this.y = y;
+      this.w = w;
+      this.h = h;
+      this.label = label;
+      this.color = color;
+      this.action = action;
+      this.enabled = true;
+      this.visible = true;
+      /** Drawn by its screen rather than by drawButton. */
+      this.custom = false;
+      this.hover = 0;
+    }
+    hit(mx, my) {
+      return this.visible && this.enabled && contains(this, mx, my);
+    }
+    /** Eases the hover highlight toward whether the pointer is over it. */
+    updateHover(mx, my, dt) {
+      const over = this.hit(mx, my) ? 1 : 0;
+      this.hover += (over - this.hover) * Math.min(1, dt * 14);
+    }
+  };
+  function drawButton(g, b) {
+    if (!b.visible || b.custom) return;
+    const lift = b.enabled ? b.hover * 2 : 0;
+    const base = b.enabled ? mix(b.color, WHITE, b.hover * 0.12) : rgb(196, 184, 168);
+    const arc = Math.min(b.h, 26);
+    fillRRect(g, b.x, b.y + 4, b.w, b.h, arc, mix(b.enabled ? b.color : base, BLACK, 0.28));
+    fillRRect(g, b.x, b.y - lift, b.w, b.h, arc, base);
+    const f = fit(g, b.label, b.h > 46 ? BOLD_18 : BOLD_15, b.w - 20);
+    g.textBaseline = "middle";
+    centered(g, b.label, b.x + b.w / 2, b.y + b.h / 2 - lift + 1, f, b.enabled ? WHITE : rgb(250, 246, 240));
+    g.textBaseline = "alphabetic";
+  }
+
+  // src/home.ts
+  var H2 = font(24, true, true);
+  var BOLD_152 = font(15);
+  var BOLD_13 = font(13);
+  var BOLD_11 = font(11);
+  var BODY = font(14, false);
+  var SMALL = font(12, false);
+  var SCRIPT = italic(17);
+  var BARISTA_SCALE = 1.2;
+  var PANEL_Y = 626;
+  var FEED_LOVE = 6;
+  var PLAY_LOVE = 3;
+  var PAT_LOVE = 1;
+  var PLAYS_PER_DAY = 3;
+  var PATS_PER_DAY = 6;
+  var PET_MIN_Y = ROOM.floorY + 60;
+  var PET_MAX_Y = ROOM.bottom - 14;
+  var Home = class {
+    constructor(host) {
+      this.host = host;
+      this.decorating = false;
+      this.shelf = "furniture";
+      this.selected = null;
+      this.adopting = false;
+      this.adoptSpecies = "cat";
+      this.adoptColor = PET_COLORS[0].id;
+      this.adoptName = PET_NAMES[0];
+      this.barista = new PetWalker(170);
+      this.pet = new PetWalker(110);
+      this.petState = "idle";
+      this.petTimer = 2;
+      this.bowlFull = false;
+      this.ball = null;
+      this.drag = null;
+      this.floats = [];
+      this.note = "";
+      this.noteTime = 0;
+      this.buttons = [];
+      this.adoptButtons = [];
+      this.shelfButtons = /* @__PURE__ */ new Map();
+      this.feedButton = new Button(510, 650, 170, 46, "Feed   [F]", ORANGE2, () => this.feed());
+      this.playButton = new Button(690, 650, 170, 46, "Play ball   [B]", rgb(110, 150, 190), () => this.throwBall());
+      this.decorateButton = new Button(510, 710, 350, 46, "Decorate   [D]", rgb(170, 130, 190), () => this.setDecorating(true));
+      this.sleepButton = new Button(900, 706, 326, 56, "", GREEN2, () => this.sleep());
+      this.adoptOpenButton = new Button(60, 690, 380, 48, "Adopt a pet", ORANGE2, () => this.openAdoption());
+      this.doneButton = new Button(930, 10, 150, 36, "Done   [D]", GREEN2, () => this.setDecorating(false));
+      this.buttons.push(
+        this.feedButton,
+        this.playButton,
+        this.decorateButton,
+        this.sleepButton,
+        this.adoptOpenButton,
+        this.doneButton,
+        new Button(1090, 10, 174, 36, "Save & quit   [Esc]", MUTED, () => this.host.quitToTitle())
+      );
+      SHELVES.forEach((s, i) => {
+        const b = new Button(46, 642 + i * 46, 124, 38, s.title, MUTED, () => {
+          this.shelf = s.id;
+          this.selected = null;
+        });
+        this.shelfButtons.set(s.id, b);
+        this.buttons.push(b);
+      });
+      this.adoptButtons.push(
+        new Button(470, 566, 200, 50, "Adopt   [Enter]", GREEN2, () => this.adopt()),
+        new Button(690, 566, 120, 50, "Not now", MUTED, () => {
+          this.adopting = false;
+        }),
+        new Button(760, 482, 132, 34, "New name", MUTED, () => this.newName())
+      );
+    }
+    get p() {
+      return this.host.progress;
+    }
+    /** Called each time the barista comes home. */
+    enter() {
+      const p = this.p;
+      p.careToday();
+      this.decorating = false;
+      this.selected = null;
+      this.drag = null;
+      this.ball = null;
+      this.floats = [];
+      this.noteTime = 0;
+      this.bowlFull = false;
+      this.barista.stop();
+      this.barista.x = 140;
+      this.barista.y = ROOM.bottom - 40;
+      this.pet.stop();
+      this.pet.x = 640;
+      this.pet.y = ROOM.bottom - 70;
+      this.petState = "idle";
+      this.petTimer = 1.5;
+      this.barista.walkTo(300, ROOM.bottom - 46);
+      if (!p.pet) {
+        this.openAdoption();
+        return;
+      }
+      const pet = p.pet;
+      if (pet.love >= 30 && p.petGiftDay !== p.day && Math.random() < 0.3 + pet.love / 250) {
+        const found = 3 + Math.floor(Math.random() * (pet.love / 6));
+        const where = ["under the sofa", "behind the bookshelf", "in the garden", "in your coat pocket", "under the rug"];
+        p.coins += found;
+        p.petGiftDay = p.day;
+        p.save();
+        this.say(`${pet.name} found $${found} ${where[Math.floor(Math.random() * where.length)]}!`);
+        this.host.audio.play("gift");
+        this.floats.push({ x: this.pet.x, y: this.pet.y - 70, age: 0, text: `+$${found}` });
+      }
+    }
+    // ===================================================================== actions
+    say(message) {
+      this.note = message;
+      this.noteTime = 3.5;
+    }
+    nope(message) {
+      this.say(message);
+      this.host.audio.play("nope");
+    }
+    placedOf(id) {
+      return this.p.placed.find((pl) => pl.item.id === id);
+    }
+    setDecorating(on) {
+      this.decorating = on;
+      this.selected = null;
+      this.drag = null;
+      if (!on) this.p.save();
+    }
+    openAdoption() {
+      this.adopting = true;
+      this.adoptSpecies = SPECIES[Math.floor(Math.random() * SPECIES.length)].id;
+      this.adoptColor = PET_COLORS[Math.floor(Math.random() * PET_COLORS.length)].id;
+      this.newName();
+    }
+    newName() {
+      let name = this.adoptName;
+      while (name === this.adoptName) name = PET_NAMES[Math.floor(Math.random() * PET_NAMES.length)];
+      this.adoptName = name;
+    }
+    adopt() {
+      this.p.pet = { species: this.adoptSpecies, color: this.adoptColor, name: this.adoptName, love: 10 };
+      this.p.save();
+      this.adopting = false;
+      this.host.audio.play("adopt");
+      this.say(`Welcome home, ${this.adoptName}!`);
+      this.pet.x = 180;
+      this.pet.y = ROOM.bottom - 60;
+      this.setPet("happy", 1.4);
+      this.hearts(this.pet.x, this.pet.y - 70, 3);
+    }
+    love(amount) {
+      const pet = this.p.pet;
+      pet.love = Math.min(100, pet.love + amount);
+    }
+    hearts(x, y, n) {
+      for (let i = 0; i < n; i++) this.floats.push({ x: x + (i - (n - 1) / 2) * 16, y: y - i * 6, age: -i * 0.12 });
+    }
+    feed() {
+      const p = this.p;
+      if (!p.pet) return;
+      const bowl2 = this.placedOf("bowl");
+      if (!bowl2) {
+        this.nope("Put the food bowl down first: Decorate, then Cozy things.");
+        return;
+      }
+      if (p.petFedDay === p.day) {
+        this.nope(`${p.pet.name} has already had dinner tonight.`);
+        return;
+      }
+      this.ball = null;
+      this.pet.speed = 110;
+      this.bowlFull = true;
+      p.petFedDay = p.day;
+      p.save();
+      this.host.audio.play("pop");
+      this.say(`Dinner time, ${p.pet.name}!`);
+      this.petState = "walk";
+      const side = this.pet.x < bowl2.x ? -1 : 1;
+      this.pet.walkTo(bowl2.x + side * 34, Math.max(PET_MIN_Y, bowl2.y + 2), () => {
+        this.pet.facing = -side;
+        this.setPet("eat", 2.8);
+      });
+    }
+    throwBall() {
+      const p = this.p;
+      if (!p.pet) return;
+      if (this.ball) return;
+      const dir = this.barista.x > 640 ? -1 : 1;
+      const toX = Math.max(90, Math.min(W - 90, this.barista.x + dir * (200 + Math.random() * 260)));
+      const toY = PET_MIN_Y + Math.random() * (PET_MAX_Y - PET_MIN_Y);
+      const fromX = this.barista.x + 24;
+      const fromY = this.barista.y - 70;
+      this.ball = { fromX, fromY, x: fromX, y: fromY, toX, toY, age: 0, state: "flying" };
+      this.host.audio.play("toss");
+      this.petState = "chase";
+      this.pet.speed = 200;
+      this.pet.walkTo(toX, toY, () => this.grabBall());
+    }
+    grabBall() {
+      const ball = this.ball;
+      if (!ball) return;
+      if (ball.state === "flying") {
+        this.petState = "chase";
+        return;
+      }
+      ball.state = "carried";
+      this.host.audio.play("squeak");
+      this.petState = "fetch";
+      const side = this.pet.x < this.barista.x ? -1 : 1;
+      this.pet.walkTo(this.barista.x + side * 56, Math.max(PET_MIN_Y, this.barista.y - 4), () => this.dropBall());
+    }
+    dropBall() {
+      const p = this.p;
+      this.ball = null;
+      this.pet.facing = this.barista.x > this.pet.x ? 1 : -1;
+      p.careToday();
+      if (p.petPlays < PLAYS_PER_DAY) {
+        p.petPlays++;
+        this.love(PLAY_LOVE);
+        p.save();
+      }
+      this.hearts(this.pet.x, this.pet.y - 70, 2);
+      this.host.audio.play("pat");
+      this.setPet("happy", 1.2);
+    }
+    patPet() {
+      const p = this.p;
+      if (!p.pet || this.petState === "chase" || this.petState === "fetch") return;
+      p.careToday();
+      if (p.petPats < PATS_PER_DAY) {
+        p.petPats++;
+        this.love(PAT_LOVE);
+        p.save();
+      }
+      this.host.audio.play("pat");
+      this.hearts(this.pet.x, this.pet.y - 72, 1);
+      this.pet.stop();
+      this.setPet(this.petState === "eat" ? "eat" : "happy", this.petState === "eat" ? this.petTimer : 1.1);
+    }
+    sleep() {
+      this.p.save();
+      this.host.audio.play("sleep");
+      this.host.goToWork();
+    }
+    setPet(state, seconds) {
+      this.petState = state;
+      this.pet.speed = 110;
+      this.petTimer = seconds;
+    }
+    // ----------------------------------------------------------- furniture
+    pressCard(f) {
+      const p = this.p;
+      const placed = this.placedOf(f.id);
+      if (placed) {
+        this.selected = placed;
+        this.host.audio.play("click");
+        return;
+      }
+      if (!p.ownsFurniture(f.id)) {
+        if (p.coins < f.cost) {
+          this.nope(`You need $${f.cost} for the ${f.title.toLowerCase()}.`);
+          return;
+        }
+        p.coins -= f.cost;
+        p.furniture.add(f.id);
+        this.host.audio.play("buy");
+        this.say(`Bought the ${f.title.toLowerCase()}! Drag it where you like.`);
+      } else {
+        this.host.audio.play("place");
+      }
+      const spot = f.spot === "wall" ? { x: 380, y: 200 } : f.spot === "rug" ? { x: 640, y: 520 } : { x: 640, y: 520 };
+      const piece = { item: f, x: spot.x, y: spot.y, flip: false };
+      clampPlacement(piece);
+      p.placed.push(piece);
+      this.selected = piece;
+      p.save();
+    }
+    putAway(piece) {
+      const p = this.p;
+      p.placed = p.placed.filter((pl) => pl !== piece);
+      if (piece.item.id === "bowl") this.bowlFull = false;
+      this.selected = null;
+      this.host.audio.play("pop");
+      this.say(`${piece.item.title} put away. It's still yours to place again.`);
+      p.save();
+    }
+    flip(piece) {
+      piece.flip = !piece.flip;
+      this.host.audio.play("click");
+      this.p.save();
+    }
+    // ===================================================================== layout
+    cardRect(i) {
+      return { x: 186 + i * 116, y: 638, w: 108, h: 142 };
+    }
+    shelfItems() {
+      return FURNITURE.filter((f) => f.shelf === this.shelf);
+    }
+    toolbar(piece) {
+      const b = placedBounds(piece);
+      let y = b.y - 34;
+      if (y < 64) y = b.y + b.h + 8;
+      const cx = Math.max(110, Math.min(W - 110, piece.x));
+      return { flip: { x: cx - 92, y, w: 80, h: 28 }, away: { x: cx - 6, y, w: 98, h: 28 } };
+    }
+    /** Placed pieces in drawing order: wall, then rugs, then floor pieces from back to front. */
+    drawOrder() {
+      const rank = { wall: 0, rug: 1, floor: 2 };
+      return [...this.p.placed].sort((a, b) => rank[a.item.spot] - rank[b.item.spot] || (a.item.spot === "floor" ? a.y - b.y : 0));
+    }
+    pieceAt(x, y) {
+      const order = this.drawOrder();
+      for (let i = order.length - 1; i >= 0; i--) {
+        if (contains(placedBounds(order[i]), x, y)) return order[i];
+      }
+      return null;
+    }
+    petHit(x, y) {
+      return this.p.pet !== null && Math.abs(x - this.pet.x) < 36 && y > this.pet.y - 66 && y < this.pet.y + 6;
+    }
+    visibleButtons() {
+      if (this.adopting) return this.adoptButtons;
+      return this.buttons.filter((b) => b.visible);
+    }
+    refreshButtons() {
+      const p = this.p;
+      const pet = p.pet;
+      const care = !this.decorating;
+      this.feedButton.visible = care && pet !== null;
+      this.playButton.visible = care && pet !== null;
+      this.decorateButton.visible = care;
+      this.sleepButton.visible = care;
+      this.adoptOpenButton.visible = care && pet === null;
+      this.doneButton.visible = this.decorating;
+      this.sleepButton.label = `Sleep  \xB7  off to Day ${p.day}   [Enter]`;
+      this.feedButton.enabled = pet !== null && p.petFedDay !== p.day;
+      this.feedButton.label = this.feedButton.enabled ? "Feed   [F]" : "Fed  \u2713";
+      this.playButton.enabled = this.ball === null;
+      for (const [shelf, b] of this.shelfButtons) {
+        b.visible = this.decorating;
+        b.color = shelf === this.shelf ? WOOD_DARK2 : rgb(200, 180, 154);
+      }
+    }
+    // ===================================================================== input
+    press(x, y) {
+      this.refreshButtons();
+      for (const b of this.visibleButtons()) {
+        if (b.hit(x, y)) {
+          this.host.audio.play("click");
+          b.action();
+          return;
+        }
+      }
+      if (this.adopting) {
+        this.pressAdoption(x, y);
+        return;
+      }
+      if (this.decorating) {
+        this.pressDecorating(x, y);
+        return;
+      }
+      if (this.petHit(x, y)) {
+        this.patPet();
+        return;
+      }
+      const piece = this.pieceAt(x, y);
+      if (piece?.item.id === "bowl" && this.p.pet && this.p.petFedDay !== this.p.day) {
+        this.feed();
+        return;
+      }
+      if (piece?.item.id === "record") {
+        this.host.audio.toggleMusic();
+        this.say(this.host.audio.musicOn ? "The record spins up again." : "You lift the needle. Nice and quiet.");
+        return;
+      }
+      if (y > ROOM.floorY + 30 && y < ROOM.bottom) {
+        this.barista.walkTo(Math.max(70, Math.min(W - 70, x)), Math.max(ROOM.floorY + 70, Math.min(ROOM.bottom - 10, y + 40)));
+      }
+    }
+    pressAdoption(x, y) {
+      SPECIES.forEach((s, i) => {
+        if (contains(this.speciesRect(i), x, y)) {
+          this.adoptSpecies = s.id;
+          this.host.audio.play("pat");
+        }
+      });
+      PET_COLORS.forEach((c, i) => {
+        if (contains(this.colorRect(i), x, y)) {
+          this.adoptColor = c.id;
+          this.host.audio.play("click");
+        }
+      });
+    }
+    pressDecorating(x, y) {
+      if (this.selected) {
+        const bar = this.toolbar(this.selected);
+        if (contains(bar.flip, x, y)) {
+          this.flip(this.selected);
+          return;
+        }
+        if (contains(bar.away, x, y)) {
+          this.putAway(this.selected);
+          return;
+        }
+      }
+      if (y >= PANEL_Y) {
+        this.shelfItems().forEach((f, i) => {
+          if (contains(this.cardRect(i), x, y)) this.pressCard(f);
+        });
+        return;
+      }
+      const piece = this.pieceAt(x, y);
+      this.selected = piece;
+      if (piece) {
+        this.drag = { placed: piece, dx: x - piece.x, dy: y - piece.y, moved: false };
+        this.host.audio.play("pop");
+      }
+    }
+    release() {
+      if (this.drag) {
+        if (this.drag.moved) this.host.audio.play("place");
+        this.drag = null;
+        this.p.save();
+      }
+    }
+    key(key) {
+      if (this.adopting) {
+        if (key === "Enter" || key === " ") {
+          this.adopt();
+          return true;
+        }
+        if (key === "Escape") {
+          this.adopting = false;
+          return true;
+        }
+        return false;
+      }
+      const k = key.length === 1 ? key.toLowerCase() : key;
+      if (this.decorating) {
+        if (k === "d" || k === "Escape" || k === "Enter") {
+          this.setDecorating(false);
+          return true;
+        }
+        if (this.selected && (k === "Backspace" || k === "Delete")) {
+          this.putAway(this.selected);
+          return true;
+        }
+        if (this.selected && k === "r") {
+          this.flip(this.selected);
+          return true;
+        }
+        return false;
+      }
+      switch (k) {
+        case "Enter":
+        case " ":
+          this.sleep();
+          return true;
+        case "Escape":
+          this.host.quitToTitle();
+          return true;
+        case "d":
+          this.setDecorating(true);
+          return true;
+        case "f":
+          this.feed();
+          return true;
+        case "b":
+          this.throwBall();
+          return true;
+      }
+      return false;
+    }
+    wantsHand() {
+      const mx = this.host.mouseX, my = this.host.mouseY;
+      this.refreshButtons();
+      if (this.visibleButtons().some((b) => b.hit(mx, my))) return true;
+      if (this.adopting) {
+        return SPECIES.some((_, i) => contains(this.speciesRect(i), mx, my)) || PET_COLORS.some((_, i) => contains(this.colorRect(i), mx, my));
+      }
+      if (this.decorating) {
+        if (this.selected) {
+          const bar = this.toolbar(this.selected);
+          if (contains(bar.flip, mx, my) || contains(bar.away, mx, my)) return true;
+        }
+        return this.pieceAt(mx, my) !== null || this.shelfItems().some((_, i) => contains(this.cardRect(i), mx, my));
+      }
+      if (this.petHit(mx, my)) return true;
+      const piece = this.pieceAt(mx, my);
+      return piece?.item.id === "record" || piece?.item.id === "bowl" && this.p.pet !== null && this.p.petFedDay !== this.p.day;
+    }
+    // ===================================================================== update
+    update(dt) {
+      const mx = this.host.mouseX, my = this.host.mouseY;
+      this.refreshButtons();
+      for (const b of [...this.buttons, ...this.adoptButtons]) b.updateHover(mx, my, dt);
+      this.noteTime -= dt;
+      for (const f of this.floats) f.age += dt;
+      this.floats = this.floats.filter((f) => f.age < 1.4);
+      if (this.drag && mx >= 0) {
+        const d = this.drag;
+        const nx = mx - d.dx;
+        const ny = my - d.dy;
+        if (Math.abs(nx - d.placed.x) + Math.abs(ny - d.placed.y) > 1) d.moved = true;
+        d.placed.x = nx;
+        d.placed.y = ny;
+        clampPlacement(d.placed);
+      }
+      this.barista.update(dt);
+      if (this.ball) {
+        const ball = this.ball;
+        ball.age += dt;
+        if (ball.state === "flying") {
+          const t = Math.min(1, ball.age / 0.8);
+          ball.x = ball.fromX + (ball.toX - ball.fromX) * t;
+          ball.y = ball.fromY + (ball.toY - ball.fromY) * t - Math.sin(Math.PI * t) * 140;
+          if (t >= 1) {
+            ball.state = "resting";
+            ball.age = 0;
+            this.host.audio.play("place");
+            if (!this.pet.walking && this.petState === "chase") this.grabBall();
+          }
+        } else if (ball.state === "carried") {
+          ball.x = this.pet.x + this.pet.facing * 30;
+          ball.y = this.pet.y - 22;
+        }
+      }
+      if (this.p.pet && !this.adopting) this.updatePet(dt);
+    }
+    updatePet(dt) {
+      this.pet.update(dt);
+      this.petTimer -= dt;
+      switch (this.petState) {
+        case "walk":
+          if (!this.pet.walking) this.setPet("idle", 2 + Math.random() * 3);
+          break;
+        case "eat":
+          if (Math.floor((this.petTimer + dt) / 0.6) !== Math.floor(this.petTimer / 0.6)) this.host.audio.play("munch");
+          if (this.petTimer <= 0) {
+            this.bowlFull = false;
+            this.love(FEED_LOVE);
+            this.p.save();
+            this.hearts(this.pet.x, this.pet.y - 70, 3);
+            this.setPet("happy", 1.2);
+          }
+          break;
+        case "happy":
+          if (this.petTimer <= 0) this.setPet("idle", 2 + Math.random() * 2);
+          break;
+        case "sleep":
+          if (this.petTimer <= 0) this.setPet("idle", 1.5);
+          break;
+        case "chase":
+        case "fetch":
+          break;
+        case "idle":
+          if (this.petTimer <= 0) this.choosePetActivity();
+          break;
+      }
+    }
+    choosePetActivity() {
+      const roll = Math.random();
+      const bed2 = this.placedOf("petbed") ?? this.placedOf("rug") ?? this.placedOf("striperug");
+      if (roll < 0.2 && bed2) {
+        const y = bed2.item.spot === "rug" ? bed2.y + 4 : bed2.y + 1;
+        this.petState = "walk";
+        this.pet.walkTo(bed2.x, Math.max(PET_MIN_Y, Math.min(PET_MAX_Y + 10, y)), () => this.setPet("sleep", 8 + Math.random() * 6));
+      } else if (roll < 0.4) {
+        this.petState = "walk";
+        const side = this.pet.x < this.barista.x ? -1 : 1;
+        this.pet.walkTo(this.barista.x + side * 60, Math.max(PET_MIN_Y, this.barista.y - 6), () => {
+          this.pet.facing = -side;
+          this.setPet("idle", 3);
+        });
+      } else if (roll < 0.85) {
+        this.petState = "walk";
+        this.pet.walkTo(80 + Math.random() * (W - 160), PET_MIN_Y + Math.random() * (PET_MAX_Y - PET_MIN_Y));
+      } else {
+        this.setPet("idle", 3);
+      }
+    }
+    // ===================================================================== drawing
+    draw(g) {
+      const t = this.host.time;
+      this.refreshButtons();
+      this.drawRoom(g, t);
+      this.drawTopBar(g);
+      this.drawPanel(g, t);
+      for (const b of this.buttons) drawButton(g, b);
+      this.drawNote(g);
+      if (this.adopting) this.drawAdoption(g, t);
+    }
+    drawRoom(g, t) {
+      fillRect(g, 0, 0, W, H, rgb(92, 66, 50));
+      const { left, right, top, floorY, bottom } = ROOM;
+      gradientRect(g, left, top, right - left, floorY - top, top, rgb(250, 236, 222), floorY, rgb(240, 220, 204));
+      setFill(g, rgb(238, 214, 196, 160));
+      for (let y = top + 22; y < floorY - 30; y += 34) {
+        for (let x = left + 20 + y / 34 % 2 * 22; x < right; x += 44) fillEllipse(g, x - 3, y - 3, 6, 6);
+      }
+      fillRect(g, left, floorY - 28, right - left, 28, rgb(222, 190, 160));
+      fillRect(g, left, floorY - 30, right - left, 4, rgb(206, 170, 136));
+      gradientRect(g, left, floorY, right - left, bottom - floorY, floorY, rgb(196, 146, 104), bottom, rgb(170, 120, 84));
+      setStroke(g, rgb(150, 104, 72, 110), 1.2, false);
+      for (let y = floorY + 26, row = 0; y < bottom; y += 26, row++) {
+        g.beginPath();
+        g.moveTo(left, y);
+        g.lineTo(right, y);
+        g.stroke();
+        for (let x = left + row % 2 * 90 + 40; x < right; x += 180) {
+          g.beginPath();
+          g.moveTo(x, y - 26);
+          g.lineTo(x, y);
+          g.stroke();
+        }
+      }
+      fillRect(g, left, floorY, right - left, 6, rgb(150, 106, 74));
+      this.drawWindow(g, t);
+      this.drawDoor(g);
+      const order = this.drawOrder();
+      for (const pl of order) {
+        if (pl.item.spot !== "floor") this.drawPiece(g, pl, t);
+      }
+      const things = order.filter((pl) => pl.item.spot === "floor").map((pl) => ({ y: pl.y, draw: () => this.drawPiece(g, pl, t) }));
+      const look = resolve(this.p.barista);
+      const bob = this.barista.walking ? Math.abs(Math.sin(this.barista.phase * 9)) * 4 : 0;
+      things.push({
+        y: this.barista.y,
+        draw: () => {
+          fillEllipse(g, this.barista.x - 34, this.barista.y - 6, 68, 12, rgb(60, 40, 28, 50));
+          drawCharacter(
+            g,
+            this.barista.x,
+            this.barista.y - 116 * BARISTA_SCALE - bob,
+            BARISTA_SCALE,
+            look,
+            { time: t, seed: 5, feet: true, mood: this.petState === "happy" ? "delighted" : "normal" }
+          );
+        }
+      });
+      const pet = this.p.pet;
+      if (pet && !this.adopting) {
+        things.push({ y: this.pet.y + 0.5, draw: () => this.drawThePet(g, pet, t) });
+      }
+      things.sort((a, b) => a.y - b.y);
+      for (const thing of things) thing.draw();
+      if (this.ball && this.ball.state !== "carried") {
+        const b = this.ball;
+        if (b.state === "flying") fillEllipse(g, b.x - 8, b.toY - 4, 16, 6, rgb(60, 40, 28, 40));
+        this.drawBall(g, b.x, b.y - 8);
+      }
+      for (const f of this.floats) {
+        if (f.age < 0) continue;
+        const a = 1 - f.age / 1.4;
+        if (f.text) centered(g, f.text, f.x, f.y - f.age * 40, font(18), alpha(GREEN2, a));
+        else heart(g, f.x, f.y - f.age * 40, 20, alpha(rgb(236, 110, 130), a));
+      }
+      if (this.decorating && this.selected) this.drawSelection(g, this.selected);
+    }
+    drawPiece(g, pl, t) {
+      const full = pl.item.id === "bowl" ? this.bowlFull : pl.item.id === "record" ? this.host.audio.musicOn : true;
+      drawPlaced(g, pl, t, full);
+      if (this.decorating && !this.drag) {
+        const hover = this.pieceAt(this.host.mouseX, this.host.mouseY) === pl && this.host.mouseY < PANEL_Y;
+        if (hover && this.selected !== pl) {
+          const b = placedBounds(pl);
+          setStroke(g, rgb(255, 255, 255, 200), 2, false);
+          g.setLineDash([6, 5]);
+          strokeRRect(g, b.x - 4, b.y - 4, b.w + 8, b.h + 8, 14);
+          g.setLineDash([]);
+        }
+      }
+    }
+    drawThePet(g, pet, t) {
+      let pose = "sit";
+      switch (this.petState) {
+        case "sleep":
+          pose = "sleep";
+          break;
+        case "eat":
+          pose = "eat";
+          break;
+        case "happy":
+          pose = "happy";
+          break;
+        default:
+          pose = this.pet.walking ? "walk" : "sit";
+      }
+      drawPet(g, this.pet.x, this.pet.y, 1.15, pet, pose, this.pet.facing, t, this.pet.phase);
+      if (this.ball?.state === "carried") this.drawBall(g, this.ball.x, this.ball.y);
+      if (!this.decorating && this.petHit(this.host.mouseX, this.host.mouseY) && pose !== "sleep") {
+        centered(g, pet.name, this.pet.x, this.pet.y - 84, BOLD_13, INK4);
+      }
+    }
+    drawBall(g, x, y) {
+      fillEllipse(g, x - 8, y - 8, 16, 16, rgb(236, 96, 96));
+      setStroke(g, WHITE, 2.4);
+      g.beginPath();
+      g.arc(x, y, 8, -0.6, 0.6);
+      g.stroke();
+      g.beginPath();
+      g.arc(x, y, 8, Math.PI - 0.6, Math.PI + 0.6);
+      g.stroke();
+    }
+    drawWindow(g, t) {
+      const x = 520, y = 96, w = 240, h = 170;
+      fillRRect(g, x - 12, y - 12, w + 24, h + 24, 20, rgb(236, 220, 200));
+      g.save();
+      g.beginPath();
+      g.roundRect(x, y, w, h, 8);
+      g.clip();
+      gradientRect(g, x, y, w, h, y, rgb(70, 76, 140), y + h, rgb(236, 150, 140));
+      for (let i = 0; i < 14; i++) {
+        const sx = x + 10 + i * 53 % (w - 20);
+        const sy = y + 8 + i * 29 % 80;
+        const tw = 0.4 + 0.6 * Math.abs(Math.sin(t * 1.5 + i));
+        fillEllipse(g, sx - 1.5, sy - 1.5, 3, 3, rgb(255, 246, 220, Math.floor(255 * tw)));
+      }
+      fillEllipse(g, x + 166, y + 26, 34, 34, rgb(255, 244, 210));
+      fillEllipse(g, x + 176, y + 22, 30, 30, rgb(92, 92, 150));
+      setFill(g, rgb(70, 60, 90));
+      const roofs = [[0, 120, 50], [46, 104, 44], [86, 128, 60], [140, 98, 46], [180, 116, 60]];
+      for (const [rx, ry, rw] of roofs) {
+        g.fillRect(x + rx, y + ry, rw, h - ry);
+        g.beginPath();
+        g.moveTo(x + rx - 4, y + ry);
+        g.lineTo(x + rx + rw / 2, y + ry - 16);
+        g.lineTo(x + rx + rw + 4, y + ry);
+        g.fill();
+      }
+      for (let i = 0; i < 8; i++) {
+        const [rx, ry, rw] = roofs[i % roofs.length];
+        fillRect(g, x + rx + 8 + i * 13 % (rw - 16), y + ry + 12 + Math.floor(i / 5) * 18, 7, 9, rgb(255, 214, 130, 220));
+      }
+      g.restore();
+      setFill(g, rgb(236, 220, 200));
+      g.fillRect(x + w / 2 - 4, y, 8, h);
+      g.fillRect(x, y + h / 2 - 4, w, 8);
+      fillRRect(g, x - 20, y + h + 6, w + 40, 14, 8, rgb(222, 196, 168));
+      for (const s of [-1, 1]) {
+        const cx = s < 0 ? x - 14 : x + w + 14;
+        g.beginPath();
+        g.moveTo(cx - 22, y - 22);
+        g.lineTo(cx + 22, y - 22);
+        g.quadraticCurveTo(cx + 6 * -s, y + h * 0.6, cx + 16 * -s, y + h + 20);
+        g.lineTo(cx + 16 * s, y + h + 20);
+        g.closePath();
+        setFill(g, rgb(232, 168, 168));
+        g.fill();
+      }
+      fillRRect(g, x - 48, y - 28, w + 96, 10, 10, WOOD_DARK2);
+    }
+    drawDoor(g) {
+      const x = 66, y = 160, w = 104, h = ROOM.floorY - 160;
+      fillRRect(g, x - 8, y - 8, w + 16, h + 8, 14, rgb(214, 180, 146));
+      fillRRect(g, x, y, w, h, 10, rgb(176, 120, 84));
+      fillRRect(g, x + 14, y + 16, w - 28, 70, 10, rgb(160, 106, 74));
+      fillRRect(g, x + 14, y + 100, w - 28, h - 120, 10, rgb(160, 106, 74));
+      fillEllipse(g, x + w - 22, y + h / 2, 10, 10, rgb(236, 196, 110));
+      fillRect(g, x + w + 22, y + 20, 30, 6, WOOD_DARK2);
+      g.beginPath();
+      g.moveTo(x + w + 26, y + 26);
+      g.lineTo(x + w + 48, y + 26);
+      g.lineTo(x + w + 52, y + 80);
+      g.lineTo(x + w + 22, y + 80);
+      g.closePath();
+      setFill(g, resolve(this.p.barista).outfit);
+      g.fill();
+      fillRRect(g, x + w + 28, y + 34, 18, 40, 6, rgb(252, 248, 240));
+    }
+    drawSelection(g, piece) {
+      const b = placedBounds(piece);
+      setStroke(g, GREEN2, 3, false);
+      g.setLineDash([8, 6]);
+      strokeRRect(g, b.x - 6, b.y - 6, b.w + 12, b.h + 12, 16);
+      g.setLineDash([]);
+      const bar = this.toolbar(piece);
+      const mx = this.host.mouseX, my = this.host.mouseY;
+      for (const [r, label, color] of [[bar.flip, "Flip  R", rgb(110, 150, 190)], [bar.away, "Put away", RED]]) {
+        const over = contains(r, mx, my);
+        fillRRect(g, r.x, r.y + 3, r.w, r.h, r.h, mix(color, BLACK, 0.28));
+        fillRRect(g, r.x, r.y - (over ? 1 : 0), r.w, r.h, r.h, over ? mix(color, WHITE, 0.15) : color);
+        centered(g, label, r.x + r.w / 2, r.y + 19 - (over ? 1 : 0), BOLD_13, WHITE);
+      }
+    }
+    drawTopBar(g) {
+      const p = this.p;
+      fillRect(g, 0, 0, W, 56, WOOD_DARK2);
+      fillRect(g, 0, 52, W, 4, rgb(110, 78, 54));
+      drawPortrait(g, 32, 28, 22, resolve(p.barista), { time: this.host.time, seed: 5, ring: rgb(236, 214, 180), bg: rgb(250, 240, 222) });
+      text(g, "Home sweet home", 66, 34, H2, CREAM);
+      text(g, `Evening, before Day ${p.day}`, 66 + textWidth(g, "Home sweet home", H2) + 14, 33, SCRIPT, rgb(226, 204, 170));
+      coin(g, 560, 28, 12);
+      text(g, `$${p.coins}`, 578, 36, font(18), CREAM);
+      const comfort = p.comfort();
+      heart(g, 680, 28, 18, rgb(236, 130, 140));
+      text(g, `Comfort ${comfort}`, 696, 34, BOLD_152, CREAM);
+      text(g, comfort > 0 ? `tips +${comfort}% tomorrow` : "add furniture to rest better", 800, 33, SMALL, rgb(226, 204, 170));
+    }
+    drawPanel(g, t) {
+      card(g, 30, PANEL_Y, 1220, 164, 22, PAPER, LINE2);
+      if (this.decorating) {
+        this.drawShop(g, t);
+        return;
+      }
+      const p = this.p;
+      const pet = p.pet;
+      if (pet) {
+        fillEllipse(g, 52, 646, 104, 104, rgb(246, 234, 214));
+        drawPet(g, 104, 732, 1.1, pet, "sit", 1, t);
+        text(g, pet.name, 176, 672, H2, INK4);
+        const kind = SPECIES.find((s) => s.id === pet.species).title.toLowerCase();
+        text(g, `Your ${kind}`, 176 + textWidth(g, pet.name, H2) + 10, 671, SMALL, SOFT_INK2);
+        for (let i = 0; i < 5; i++) {
+          const fill = Math.max(0, Math.min(1, pet.love / 20 - i));
+          heart(g, 188 + i * 26, 694, 20, rgb(226, 214, 204));
+          if (fill > 0) {
+            g.save();
+            g.beginPath();
+            g.rect(178 + i * 26, 680, 20 * fill, 30);
+            g.clip();
+            heart(g, 188 + i * 26, 694, 20, rgb(236, 110, 130));
+            g.restore();
+          }
+        }
+        const hungry = p.petFedDay !== p.day;
+        const status = this.petState === "sleep" ? "Fast asleep. Shh..." : this.petState === "eat" ? "Munching away happily." : hungry ? "Hungry. Fill the bowl!" : p.petPlays < PLAYS_PER_DAY ? "Full. Wants to play ball!" : "Happy and tired out.";
+        text(g, status, 176, 728, BODY, hungry ? ORANGE2 : SOFT_INK2);
+        text(g, `Click ${pet.name} for pats`, 176, 750, SMALL, SOFT_INK2);
+      } else {
+        text(g, "It's a little quiet in here...", 60, 672, H2, INK4);
+      }
+      const comfort = p.comfort();
+      text(g, "Well rested?", 900, 668, BOLD_152, INK4);
+      const restLine = comfort >= MAX_COMFORT ? `Comfort ${comfort} (max): tips +${comfort}% tomorrow` : `Comfort ${comfort}: tips +${comfort}% tomorrow`;
+      text(g, restLine, 900, 690, fit(g, restLine, BODY, 330), comfort > 0 ? GREEN2 : SOFT_INK2);
+    }
+    drawShop(g, t) {
+      const p = this.p;
+      const mx = this.host.mouseX, my = this.host.mouseY;
+      this.shelfItems().forEach((f, i) => {
+        const r = this.cardRect(i);
+        const over = contains(r, mx, my);
+        const placed = p.isPlaced(f.id);
+        const owned = p.ownsFurniture(f.id);
+        const lift = over ? 2 : 0;
+        fillRRect(g, r.x, r.y + 3, r.w, r.h, 18, rgb(60, 40, 25, 30));
+        fillRRect(g, r.x, r.y - lift, r.w, r.h, 18, over ? rgb(255, 246, 230) : WHITE);
+        setStroke(g, placed ? GREEN2 : LINE2, placed ? 2.5 : 1.4, false);
+        strokeRRect(g, r.x, r.y - lift, r.w, r.h, 18);
+        g.save();
+        g.beginPath();
+        g.rect(r.x + 4, r.y + 4 - lift, r.w - 8, 92);
+        g.clip();
+        if (!owned && p.coins < f.cost) g.globalAlpha = 0.55;
+        drawThumb(g, f, r.x + r.w / 2, r.y + 52 - lift, 84, t);
+        g.restore();
+        centered(g, f.title, r.x + r.w / 2, r.y + 108 - lift, fit(g, f.title, BOLD_11, r.w - 10), INK4);
+        if (placed) {
+          centered(g, "In your home", r.x + r.w / 2, r.y + 128 - lift, BOLD_11, GREEN2);
+        } else if (owned) {
+          centered(g, "Click to place", r.x + r.w / 2, r.y + 128 - lift, BOLD_11, SOFT_INK2);
+        } else {
+          const ok = p.coins >= f.cost;
+          fillRRect(g, r.x + r.w / 2 - 26, r.y + 116 - lift, 52, 20, 20, ok ? ORANGE2 : rgb(196, 184, 168));
+          centered(g, `$${f.cost}`, r.x + r.w / 2, r.y + 130 - lift, BOLD_11, WHITE);
+        }
+        if (f.comfort > 0) {
+          heart(g, r.x + 16, r.y + 15 - lift, 12, rgb(236, 130, 140));
+          text(g, `+${f.comfort}`, r.x + 24, r.y + 19 - lift, BOLD_11, SOFT_INK2);
+        }
+      });
+      if (!this.selected) {
+        rightAligned(g, "Drag furniture to move it", 1236, 620, SMALL, CREAM);
+      }
+    }
+    drawNote(g) {
+      if (this.noteTime <= 0 || !this.note) return;
+      const a = Math.min(1, this.noteTime * 2);
+      const pop = easeOutBack(Math.min(1, (3.5 - this.noteTime) / 0.3));
+      const f = fit(g, this.note, BOLD_152, 700);
+      const w = textWidth(g, this.note, f) + 48;
+      const y = 566 + (1 - pop) * 16;
+      fillRRect(g, 640 - w / 2, y, w, 36, 36, alpha(GREEN2, a));
+      centered(g, this.note, 640, y + 24, f, alpha(WHITE, a));
+    }
+    // ----------------------------------------------------------- adoption
+    speciesRect(i) {
+      return { x: 384 + i * 132, y: 236, w: 120, h: 150 };
+    }
+    colorRect(i) {
+      return { x: 452 + i * 64, y: 404, w: 48, h: 48 };
+    }
+    drawAdoption(g, t) {
+      fillRect(g, 0, 0, W, H, rgb(40, 28, 20, 150));
+      card(g, 350, 130, 580, 510, 28, PAPER, LINE2);
+      centered(g, "A little friend is at the door!", 640, 180, H2, INK4);
+      centered(g, "Pick a pet to share your home. Feed, pat and play with them every evening.", 640, 208, SMALL, SOFT_INK2);
+      const mx = this.host.mouseX, my = this.host.mouseY;
+      SPECIES.forEach((s, i) => {
+        const r = this.speciesRect(i);
+        const on = s.id === this.adoptSpecies;
+        const over = contains(r, mx, my);
+        fillRRect(g, r.x, r.y, r.w, r.h, 20, on ? rgb(236, 246, 230) : over ? rgb(255, 246, 230) : WHITE);
+        setStroke(g, on ? GREEN2 : LINE2, on ? 3 : 1.4, false);
+        strokeRRect(g, r.x, r.y, r.w, r.h, 20);
+        const data = { species: s.id, color: this.adoptColor, name: "", love: 0 };
+        drawPet(g, r.x + r.w / 2, r.y + 112, 1.25, data, on ? "happy" : "sit", 1, t);
+        centered(g, s.title, r.x + r.w / 2, r.y + 138, BOLD_13, on ? GREEN2 : INK4);
+      });
+      PET_COLORS.forEach((c, i) => {
+        const r = this.colorRect(i);
+        const on = c.id === this.adoptColor;
+        fillEllipse(g, r.x + 4, r.y + 4, r.w - 8, r.h - 8, c.color);
+        setStroke(g, on ? GREEN2 : mix(c.color, BLACK, 0.3), on ? 3.5 : 1.4, false);
+        g.beginPath();
+        g.arc(r.x + r.w / 2, r.y + r.h / 2, r.w / 2 - (on ? 1 : 4), 0, Math.PI * 2);
+        g.stroke();
+      });
+      text(g, "Name:", 392, 506, BOLD_152, SOFT_INK2);
+      text(g, this.adoptName, 452, 508, H2, INK4);
+      for (const b of this.adoptButtons) drawButton(g, b);
+    }
+  };
+
+  // src/progress.ts
+  var STORAGE_KEY = "mallow-mint-cafe";
+  var WAITRESS_COST = 120;
+  var WAITRESS_WAGE = 12;
+  var WAITRESS_NAME = "Marigold";
+  var Progress = class _Progress {
+    constructor() {
+      this.day = 1;
+      this.coins = 0;
+      this.totalServed = 0;
+      this.owned = /* @__PURE__ */ new Set();
+      /** Upgrades bought since the last shift started; their recipes are starred as new. */
+      this.fresh = /* @__PURE__ */ new Set();
+      this.waitress = false;
+      /** Decorations bought (free ones are always owned) and the one shown in each category. */
+      this.decor = /* @__PURE__ */ new Set();
+      this.look = defaultLook();
+      /** How the player's barista looks, one option id per part. */
+      this.barista = { ...DEFAULT_BARISTA };
+      /** Paid outfit pieces the player owns, as "part:id". */
+      this.wardrobe = /* @__PURE__ */ new Set();
+      /** Furniture bought for the home (free pieces are always owned), and where each placed one stands. */
+      this.furniture = /* @__PURE__ */ new Set();
+      this.placed = defaultPlaced();
+      this.pet = null;
+      /** The evening (day number) the pet was last fed, and today's play and pat counts. */
+      this.petFedDay = 0;
+      this.petCareDay = 0;
+      this.petPlays = 0;
+      this.petPats = 0;
+      this.petGiftDay = 0;
+      /** A shift that was saved part-way through, so Continue can pick it back up. */
+      this.inShift = false;
+      this.shiftTime = 0;
+      this.shiftServed = 0;
+      this.shiftPerfect = 0;
+      this.shiftWalkouts = 0;
+      this.shiftEarned = 0;
+      this.shiftTips = 0;
+    }
+    has(u) {
+      return this.owned.has(u);
+    }
+    isUnlocked(i) {
+      if (isStarter(i)) {
+        return true;
+      }
+      for (const u of this.owned) {
+        if (u.unlocks.includes(i)) {
+          return true;
+        }
+      }
+      return false;
+    }
+    canMake(r) {
+      return r.steps.every((s) => this.isUnlocked(s));
+    }
+    menu() {
+      return RECIPES.filter((r) => this.canMake(r));
+    }
+    ownsOption(part, id) {
+      const o = option(part, id);
+      return o !== void 0 && (o.cost === 0 || this.wardrobe.has(`${part}:${id}`));
+    }
+    ownsFurniture(id) {
+      const f = furnitureById(id);
+      return f !== void 0 && (f.cost === 0 || this.furniture.has(id));
+    }
+    isPlaced(id) {
+      return this.placed.some((p) => p.item.id === id);
+    }
+    /** Comfort from the furniture in the home: tips are this many percent bigger at work. */
+    comfort() {
+      return Math.min(MAX_COMFORT, this.placed.reduce((sum, p) => sum + p.item.comfort, 0));
+    }
+    /** Resets the pet's daily care counts when a new evening starts. */
+    careToday() {
+      if (this.petCareDay !== this.day) {
+        this.petCareDay = this.day;
+        this.petPlays = 0;
+        this.petPats = 0;
+      }
+    }
+    ownsDecor(d) {
+      return d.cost === 0 || this.decor.has(d);
+    }
+    /** Sum of the equipped decorations' coziness: a percentage boost to guest patience. */
+    coziness() {
+      const total = Object.values(this.look).reduce((sum, d) => sum + d.cozy, 0);
+      return Math.min(MAX_COZINESS, total);
+    }
+    isFresh() {
+      return this.day <= 1 && this.totalServed === 0 && this.coins === 0 && this.owned.size === 0 && !this.inShift && !this.waitress && this.decor.size === 0 && this.wardrobe.size === 0 && this.furniture.size === 0 && this.pet === null;
+    }
+    save() {
+      const data = {
+        day: this.day,
+        coins: this.coins,
+        served: this.totalServed,
+        upgrades: [...this.owned].map((u) => u.id),
+        fresh: [...this.fresh].map((u) => u.id),
+        waitress: this.waitress,
+        decor: [...this.decor].map((d) => d.id),
+        look: Object.values(this.look).map((d) => d.id),
+        barista: this.barista,
+        wardrobe: [...this.wardrobe],
+        furniture: [...this.furniture],
+        placed: this.placed.map((p) => ({ id: p.item.id, x: Math.round(p.x), y: Math.round(p.y), flip: p.flip })),
+        pet: this.pet,
+        petCare: { fed: this.petFedDay, day: this.petCareDay, plays: this.petPlays, pats: this.petPats, gift: this.petGiftDay },
+        inShift: this.inShift,
+        shift: this.inShift ? {
+          time: this.shiftTime,
+          served: this.shiftServed,
+          perfect: this.shiftPerfect,
+          walkouts: this.shiftWalkouts,
+          earned: this.shiftEarned,
+          tips: this.shiftTips
+        } : null
+      };
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      } catch {
+      }
+    }
+    static load() {
+      const progress = new _Progress();
+      let raw = null;
+      try {
+        raw = localStorage.getItem(STORAGE_KEY);
+      } catch {
+        return progress;
+      }
+      if (!raw) {
+        return progress;
+      }
+      try {
+        const data = JSON.parse(raw);
+        progress.day = Math.max(1, Number(data.day) || 1);
+        progress.coins = Math.max(0, Number(data.coins) || 0);
+        progress.totalServed = Math.max(0, Number(data.served) || 0);
+        progress.waitress = Boolean(data.waitress);
+        for (const id of data.upgrades ?? []) {
+          const u = upgradeById(id);
+          if (u) progress.owned.add(u);
+        }
+        for (const id of data.fresh ?? []) {
+          const u = upgradeById(id);
+          if (u) progress.fresh.add(u);
+        }
+        for (const id of data.decor ?? []) {
+          const d = decorById(id);
+          if (d) progress.decor.add(d);
+        }
+        for (const id of data.look ?? []) {
+          const d = decorById(id);
+          if (d && progress.ownsDecor(d)) progress.look[d.category] = d;
+        }
+        for (const key of data.wardrobe ?? []) {
+          const [part, id] = String(key).split(":");
+          if (part in OPTIONS && option(part, id)) progress.wardrobe.add(`${part}:${id}`);
+        }
+        for (const part of Object.keys(OPTIONS)) {
+          const id = data.barista?.[part];
+          if (typeof id === "string" && progress.ownsOption(part, id)) progress.barista[part] = id;
+        }
+        for (const id of data.furniture ?? []) {
+          if (furnitureById(String(id))) progress.furniture.add(String(id));
+        }
+        if (Array.isArray(data.placed)) {
+          progress.placed = [];
+          for (const raw2 of data.placed) {
+            const item2 = furnitureById(String(raw2?.id));
+            if (!item2 || !progress.ownsFurniture(item2.id) || progress.isPlaced(item2.id)) continue;
+            const placed = { item: item2, x: Number(raw2.x) || 640, y: Number(raw2.y) || 500, flip: Boolean(raw2.flip) };
+            clampPlacement(placed);
+            progress.placed.push(placed);
+          }
+        }
+        const pet = data.pet;
+        if (pet && SPECIES.some((s) => s.id === pet.species)) {
+          progress.pet = {
+            species: pet.species,
+            color: PET_COLORS.some((c) => c.id === pet.color) ? String(pet.color) : PET_COLORS[0].id,
+            name: String(pet.name || "Mochi").slice(0, 16),
+            love: Math.max(0, Math.min(100, Number(pet.love) || 0))
+          };
+        }
+        const care = data.petCare ?? {};
+        progress.petFedDay = Number(care.fed) || 0;
+        progress.petCareDay = Number(care.day) || 0;
+        progress.petPlays = Number(care.plays) || 0;
+        progress.petPats = Number(care.pats) || 0;
+        progress.petGiftDay = Number(care.gift) || 0;
+        if (data.inShift && data.shift) {
+          progress.inShift = true;
+          progress.shiftTime = Math.max(0, Number(data.shift.time) || 0);
+          progress.shiftServed = Number(data.shift.served) || 0;
+          progress.shiftPerfect = Number(data.shift.perfect) || 0;
+          progress.shiftWalkouts = Number(data.shift.walkouts) || 0;
+          progress.shiftEarned = Number(data.shift.earned) || 0;
+          progress.shiftTips = Number(data.shift.tips) || 0;
+        }
+      } catch {
+        return new _Progress();
+      }
+      return progress;
+    }
+  };
+  function defaultPlaced() {
+    const at = (id, x, y) => ({ item: furnitureById(id), x, y, flip: false });
+    return [at("bed", 1060, 486), at("bowl", 380, ROOM.bottom - 50)];
+  }
+
   // src/waitress.ts
   var WAITRESS_HOME_X = 866;
   var TOP = 174;
@@ -2812,8 +4811,8 @@
       fillEllipse(g, 18, 66, 46, 10, rgb(176, 180, 184));
       fillEllipse(g, 18, 64, 46, 9, rgb(210, 214, 218));
       let ix = 30;
-      for (const item of tray) {
-        drawDrink(g, item, ix, 69, 0.2, time);
+      for (const item2 of tray) {
+        drawDrink(g, item2, ix, 69, 0.2, time);
         ix += 20;
       }
     }
@@ -2827,52 +4826,19 @@
   var ITEM_BOTTOM = 690;
   var SPOUT_Y = 452;
   var CARRY_SECONDS = 1.4;
-  function contains(r, px, py) {
-    return px >= r.x && px < r.x + r.w && py >= r.y && py < r.y + r.h;
-  }
   var DRINK_TAB = { x: 826, y: 374, w: 208, h: 30 };
   var DESSERT_TAB = { x: 1042, y: 374, w: 208, h: 30 };
-  var INK3 = rgb(69, 61, 52);
-  var SOFT_INK2 = rgb(128, 112, 94);
-  var CREAM = rgb(255, 249, 236);
-  var PAPER = rgb(255, 252, 245);
-  var LINE2 = rgb(226, 210, 184);
-  var GREEN2 = rgb(88, 140, 98);
-  var ORANGE2 = rgb(220, 146, 70);
-  var RED = rgb(198, 90, 76);
-  var GOLD = rgb(236, 186, 76);
-  var MUTED = rgb(150, 128, 104);
-  var WOOD_DARK = rgb(86, 60, 42);
   var TITLE = font(56, true, true);
   var H1 = font(30, true, true);
-  var H2 = font(24, true, true);
-  var BOLD_18 = font(18);
-  var BOLD_15 = font(15);
-  var BOLD_13 = font(13);
-  var BOLD_11 = font(11);
-  var BODY = font(14, false);
-  var SMALL = font(12, false);
+  var H22 = font(24, true, true);
+  var BOLD_182 = font(18);
+  var BOLD_153 = font(15);
+  var BOLD_132 = font(13);
+  var BOLD_112 = font(11);
+  var BODY2 = font(14, false);
+  var SMALL2 = font(12, false);
   var TINY = font(11, false);
-  var SCRIPT = italic(17);
-  var Button = class {
-    constructor(x, y, w, h, label, color, action) {
-      this.x = x;
-      this.y = y;
-      this.w = w;
-      this.h = h;
-      this.label = label;
-      this.color = color;
-      this.action = action;
-      this.enabled = true;
-      this.visible = true;
-      /** Drawn by its screen rather than by drawButton. */
-      this.custom = false;
-      this.hover = 0;
-    }
-    hit(mx, my) {
-      return this.visible && this.enabled && contains(this, mx, my);
-    }
-  };
+  var SCRIPT2 = italic(17);
   var INGREDIENT_SOUND = {
     cup: "cup",
     plate: "plate",
@@ -2884,9 +4850,9 @@
     pastry: "plate",
     warm: "oven"
   };
-  function tileRect(item) {
-    const col = item.position % 4;
-    const row = Math.floor(item.position / 4);
+  function tileRect(item2) {
+    const col = item2.position % 4;
+    const row = Math.floor(item2.position / 4);
     return { x: 826 + col * 108, y: 412 + row * 86, w: 100, h: 80 };
   }
   function decorChip(categoryIndex, optionIndex) {
@@ -2911,10 +4877,10 @@
   function difference(made, wanted) {
     const missing = [...wanted];
     const extra = [];
-    for (const item of made) {
-      const at = missing.indexOf(item);
+    for (const item2 of made) {
+      const at = missing.indexOf(item2);
       if (at >= 0) missing.splice(at, 1);
-      else extra.push(item);
+      else extra.push(item2);
     }
     let out = "";
     if (missing.length) out += `Missing ${names(missing)}`;
@@ -2926,6 +4892,7 @@
       this.progress = Progress.load();
       this.audio = new GameAudio();
       this.customizer = new Customizer();
+      this.home = new Home(this);
       this.scene = "title";
       this.time = 0;
       this.fadeIn = 1;
@@ -2963,7 +4930,7 @@
       this.pauseNote = "";
       this.pauseNoteTime = 0;
       this.message = "";
-      this.messageColor = INK3;
+      this.messageColor = INK4;
       this.messageTime = 0;
       this.bannerTitle = "";
       this.bannerText = "";
@@ -3001,7 +4968,7 @@
     buildButtons() {
       this.continueButton = new Button(440, 548, 400, 56, "", GREEN2, () => this.continueGame());
       this.newButton = new Button(440, 616, 400, 50, "New caf\xE9", MUTED, () => this.newGame());
-      this.myBaristaButton = new Button(1078, 14, 186, 56, "My barista", WOOD_DARK, () => this.openBarista("edit"));
+      this.myBaristaButton = new Button(1078, 14, 186, 56, "My barista", WOOD_DARK2, () => this.openBarista("edit"));
       this.myBaristaButton.custom = true;
       this.titleButtons.push(this.continueButton, this.newButton, this.myBaristaButton);
       this.baristaDoneButton = new Button(470, 560, 340, 54, "", GREEN2, () => this.finishBarista());
@@ -3055,7 +5022,7 @@
       }
       this.hireButton = new Button(760, 340, 250, 48, "", GREEN2, () => this.toggleWaitress());
       this.summaryButtons.push(this.hireButton);
-      this.openDayButton = new Button(72, 668, 366, 54, "", GREEN2, () => this.goTo(() => this.startDay()));
+      this.openDayButton = new Button(72, 668, 366, 54, "Head home   [Enter]", GREEN2, () => this.goTo(() => this.showHome()));
       this.summaryButtons.push(this.openDayButton);
       this.summaryButtons.push(new Button(
         72,
@@ -3111,9 +5078,9 @@
         const over = button.hit(this.mouseX, this.mouseY) ? 1 : 0;
         button.hover += (over - button.hover) * Math.min(1, dt * 14);
       }
-      INGREDIENTS.forEach((item, i) => {
+      INGREDIENTS.forEach((item2, i) => {
         this.tilePress[i] = Math.max(0, this.tilePress[i] - dt * 6);
-        const over = this.scene === "playing" && item.station === this.stationTab && contains(tileRect(item), this.mouseX, this.mouseY) ? 1 : 0;
+        const over = this.scene === "playing" && item2.station === this.stationTab && contains(tileRect(item2), this.mouseX, this.mouseY) ? 1 : 0;
         this.tileHover[i] += (over - this.tileHover[i]) * Math.min(1, dt * 14);
       });
       this.displayCoins += (this.progress.coins - this.displayCoins) * Math.min(1, dt * 6);
@@ -3133,6 +5100,7 @@
         this.updateDay(dt);
       }
       if (this.scene === "playing" && !this.paused) this.bannerTime += dt;
+      if (this.scene === "home" && !this.transition) this.home.update(dt);
     }
     updateDay(dt) {
       this.dayTime += dt;
@@ -3239,25 +5207,25 @@
       }
       return false;
     }
-    addIngredient(item) {
-      this.tilePress[INGREDIENTS.indexOf(item)] = 1;
-      this.stationTab = item.station;
+    addIngredient(item2) {
+      this.tilePress[INGREDIENTS.indexOf(item2)] = 1;
+      this.stationTab = item2.station;
       if (this.busyCarrying()) return;
-      if (!this.progress.isUnlocked(item)) {
-        const from = unlockerOf(item);
-        this.say(`${item.label} comes with the ${from ? from.title : "next upgrade"}.`, SOFT_INK2);
+      if (!this.progress.isUnlocked(item2)) {
+        const from = unlockerOf(item2);
+        this.say(`${item2.label} comes with the ${from ? from.title : "next upgrade"}.`, SOFT_INK2);
         this.audio.play("nope");
         return;
       }
-      const dessert = item.station === "desserts";
+      const dessert = item2.station === "desserts";
       const target = dessert ? this.plate : this.drink;
-      if (isBase(item)) {
+      if (isBase(item2)) {
         if (target.hasCup) {
           this.say(dessert ? "You already have a plate out. Trash it to start over." : "You're already holding a cup. Trash it to start over.", SOFT_INK2);
           this.flash(dessert);
           return;
         }
-        target.setCup(item);
+        target.setCup(item2);
         this.lastTouched = target;
         this.audio.play(dessert ? "plate" : "cup");
         return;
@@ -3272,9 +5240,9 @@
         this.flash(dessert);
         return;
       }
-      target.add(item);
+      target.add(item2);
       this.lastTouched = target;
-      this.audio.play(INGREDIENT_SOUND[item.kind]);
+      this.audio.play(INGREDIENT_SOUND[item2.kind]);
     }
     flash(dessert) {
       this.audio.play("nope");
@@ -3349,7 +5317,7 @@
       let tip = 0;
       if (allPerfect) {
         const hurry = 0.25 + 0.75 * guest.patienceFraction();
-        const bonus = (this.progress.has(upgradeById("TIP_JAR")) ? 1.5 : 1) * (guest.seated && this.progress.waitress ? 1.2 : 1);
+        const bonus = (this.progress.has(upgradeById("TIP_JAR")) ? 1.5 : 1) * (guest.seated && this.progress.waitress ? 1.2 : 1) * (1 + this.progress.comfort() / 100);
         tip = Math.round(price * hurry * bonus);
         this.perfect++;
         this.addFloat(`Perfect!  +$${price + tip}`, guest.x, bubbleY, GREEN2, 18);
@@ -3357,7 +5325,7 @@
         this.audio.play("perfect");
         this.setBaristaMood("delighted");
       } else {
-        this.addFloat(`+$${price}`, guest.x, bubbleY, INK3, 18);
+        this.addFloat(`+$${price}`, guest.x, bubbleY, INK4, 18);
         this.say("Right order, but some steps were out of order, so no tip.", SOFT_INK2);
         this.audio.play("good");
         this.baristaHop = 1;
@@ -3382,18 +5350,18 @@
         this.plate = new Drink();
       }
       this.lastTouched = this.drink;
-      const fly = (item, from, toX, toBottom, toScale, duration, onArrive) => {
-        this.flying.push({ item, fromX: from, toX, toBottom, toScale, duration, onArrive, age: 0 });
+      const fly = (item2, from, toX, toBottom, toScale, duration, onArrive) => {
+        this.flying.push({ item: item2, fromX: from, toX, toBottom, toScale, duration, onArrive, age: 0 });
       };
       if (!guest.seated) {
         guest.serve(reaction, 0.6);
-        items.forEach((item, i) => {
+        items.forEach((item2, i) => {
           const offset = items.length > 1 ? i === 0 ? -18 : 18 : 0;
-          fly(item, fromX[i], guest.x + offset, 300, 0.45, 0.5, null);
+          fly(item2, fromX[i], guest.x + offset, 300, 0.45, 0.5, null);
         });
       } else if (this.progress.waitress) {
         guest.awaitDelivery();
-        items.forEach((item, i) => fly(item, fromX[i], WAITRESS_HOME_X + 20 * i, 300, 0.3, 0.4, null));
+        items.forEach((item2, i) => fly(item2, fromX[i], WAITRESS_HOME_X + 20 * i, 300, 0.3, 0.4, null));
         this.waitress.deliver(items, tableOf(guest.spot), () => {
           guest.tableItems.push(...items);
           guest.serve(reaction, 3.5);
@@ -3402,10 +5370,10 @@
       } else {
         guest.awaitDelivery();
         this.carrying = CARRY_SECONDS;
-        items.forEach((item, i) => {
+        items.forEach((item2, i) => {
           const last = i === items.length - 1;
-          fly(item, fromX[i], tableItemX(guest, i), 256, 0.26, CARRY_SECONDS, () => {
-            guest.tableItems.push(item);
+          fly(item2, fromX[i], tableItemX(guest, i), 256, 0.26, CARRY_SECONDS, () => {
+            guest.tableItems.push(item2);
             if (last) guest.serve(reaction, 3.5);
           });
         });
@@ -3448,8 +5416,24 @@
       this.makeTitleGuests();
       this.scene = "title";
     }
+    /** Continue resumes a saved shift; between days it goes home, where sleeping starts the next one. */
     continueGame() {
+      const p = this.progress;
+      if (p.inShift || p.day === 1) this.goTo(() => this.startDay());
+      else this.goTo(() => this.showHome());
+    }
+    showHome() {
+      this.floats = [];
+      this.home.enter();
+      this.scene = "home";
+    }
+    /** The home's bed: sleep, and the next shift starts. */
+    goToWork() {
       this.goTo(() => this.startDay());
+    }
+    quitToTitle() {
+      this.progress.save();
+      this.goTo(() => this.showTitle());
     }
     newGame() {
       if (!this.progress.isFresh() && !this.confirmNew) {
@@ -3509,7 +5493,8 @@
       if (this.newRecipes.length > 0) {
         this.bannerText = `New on the menu: ${this.newRecipes.map((r) => r.title).join(", ")}`;
       } else {
-        this.bannerText = this.progress.day === 1 ? "Your first shift. Apron on!" : "The caf\xE9 is open. Let's brew!";
+        const comfort = this.progress.comfort();
+        this.bannerText = this.progress.day === 1 ? "Your first shift. Apron on!" : comfort > 0 ? `Well rested! Tips are ${comfort}% bigger today.` : "The caf\xE9 is open. Let's brew!";
       }
       this.bannerTime = 0;
       this.tutorial = this.progress.day === 1 && this.progress.totalServed === 0;
@@ -3628,24 +5613,24 @@
       this.audio.play("buy");
       this.note(`${WAITRESS_NAME} joins the team! She'll serve your seated guests.`);
     }
-    buyOrUseDecor(item) {
+    buyOrUseDecor(item2) {
       const p = this.progress;
-      if (p.look[item.category] === item) return;
-      if (!p.ownsDecor(item)) {
-        if (p.coins < item.cost) {
-          this.note(`You need $${item.cost} for the ${item.title}.`);
+      if (p.look[item2.category] === item2) return;
+      if (!p.ownsDecor(item2)) {
+        if (p.coins < item2.cost) {
+          this.note(`You need $${item2.cost} for the ${item2.title}.`);
           this.audio.play("nope");
           return;
         }
-        p.coins -= item.cost;
-        p.decor.add(item);
-        this.note(`Bought the ${item.title}! Your caf\xE9 feels cozier.`);
+        p.coins -= item2.cost;
+        p.decor.add(item2);
+        this.note(`Bought the ${item2.title}! Your caf\xE9 feels cozier.`);
         this.audio.play("buy");
       } else {
-        this.note(`Now using: ${item.title}`);
+        this.note(`Now using: ${item2.title}`);
         this.audio.play("equip");
       }
-      p.look[item.category] = item;
+      p.look[item2.category] = item2;
       p.save();
     }
     goTo(action) {
@@ -3661,6 +5646,7 @@
       if (this.scene === "title") return this.titleButtons;
       if (this.scene === "barista") return this.baristaButtons;
       if (this.scene === "summary") return this.summaryButtons;
+      if (this.scene === "home") return [];
       return this.paused ? this.pauseButtons : this.playButtons;
     }
     /** A click or tap at stage coordinates. */
@@ -3668,6 +5654,10 @@
       this.mouseX = x;
       this.mouseY = y;
       if (this.transition) return;
+      if (this.scene === "home") {
+        this.home.press(x, y);
+        return;
+      }
       if (this.scene === "playing" && this.tutorial) {
         this.tutorial = false;
         return;
@@ -3690,8 +5680,8 @@
         return;
       }
       if (this.scene === "summary" && this.shopTab === "decor") {
-        const item = this.decorAt(x, y);
-        if (item) this.buyOrUseDecor(item);
+        const item2 = this.decorAt(x, y);
+        if (item2) this.buyOrUseDecor(item2);
         return;
       }
       if (this.scene !== "playing" || this.paused) return;
@@ -3705,9 +5695,9 @@
         this.stationTab = "desserts";
         return;
       }
-      for (const item of INGREDIENTS) {
-        if (item.station === this.stationTab && contains(tileRect(item), x, y)) {
-          this.addIngredient(item);
+      for (const item2 of INGREDIENTS) {
+        if (item2.station === this.stationTab && contains(tileRect(item2), x, y)) {
+          this.addIngredient(item2);
           return;
         }
       }
@@ -3758,9 +5748,11 @@
             return true;
           }
           return false;
+        case "home":
+          return this.home.key(key);
         case "summary":
           if (enter) {
-            this.goTo(() => this.startDay());
+            this.goTo(() => this.showHome());
             return true;
           }
           if (key === "Escape") {
@@ -3794,8 +5786,13 @@
         }
       }
     }
+    /** The pointer or finger lifted: ends a furniture drag at home. */
+    release() {
+      if (this.scene === "home") this.home.release();
+    }
     /** Whether the pointer is over something clickable, for the hand cursor. */
     wantsHand() {
+      if (this.scene === "home") return this.home.wantsHand();
       const mx = this.mouseX, my = this.mouseY;
       if (this.activeButtons().some((b) => b.hit(mx, my))) return true;
       if (this.scene === "playing" && !this.paused) {
@@ -3830,9 +5827,8 @@
       this.hireButton.label = p.waitress ? "Let her go" : `Hire for $${WAITRESS_COST}`;
       this.hireButton.color = p.waitress ? MUTED : GREEN2;
       for (const [tab, button] of this.tabButtons) {
-        button.color = tab === this.shopTab ? WOOD_DARK : rgb(200, 180, 154);
+        button.color = tab === this.shopTab ? WOOD_DARK2 : rgb(200, 180, 154);
       }
-      this.openDayButton.label = `Open Day ${p.day}   [Enter]`;
       const [music, pauseMusic, sound, pauseSound] = this.toggleButtons;
       for (const b of [music, pauseMusic]) {
         b.label = `Music ${this.audio.musicOn ? "on" : "off"}`;
@@ -3879,6 +5875,9 @@
         case "summary":
           this.drawSummary(g);
           break;
+        case "home":
+          this.home.draw(g);
+          break;
       }
       const overlay = this.transition ? easeOut(this.transitionT) : this.fadeIn;
       if (overlay > 0) fillRect(g, 0, 0, W, H, rgb(40, 28, 20, Math.floor(255 * overlay)));
@@ -3902,7 +5901,7 @@
       tables(g);
       for (const c of guests) {
         if (c.seated && c.state === "served") {
-          c.tableItems.forEach((item, i) => drawDrink(g, item, tableItemX(c, i), 256, 0.26, t));
+          c.tableItems.forEach((item2, i) => drawDrink(g, item2, tableItemX(c, i), 256, 0.26, t));
         }
       }
       if (showWaitress) this.waitress.draw(g, t);
@@ -3922,13 +5921,13 @@
       worktop(g);
       fillRect(g, 0, 366, W, H - 366, rgb(40, 28, 20, 90));
       card(g, 340, 384, 600, 390, 32, PAPER, LINE2);
-      centered(g, "Mallow & Mint", 640, 456, TITLE, INK3);
-      centered(g, "C A F \xC9", 640, 490, BOLD_15, rgb(108, 140, 98));
-      centered(g, "Put on your apron. The neighbourhood is hungry and thirsty.", 640, 524, SCRIPT, SOFT_INK2);
-      for (const button of this.titleButtons) this.drawButton(g, button);
+      centered(g, "Mallow & Mint", 640, 456, TITLE, INK4);
+      centered(g, "C A F \xC9", 640, 490, BOLD_153, rgb(108, 140, 98));
+      centered(g, "Put on your apron. The neighbourhood is hungry and thirsty.", 640, 524, SCRIPT2, SOFT_INK2);
+      for (const button of this.titleButtons) drawButton(g, button);
       this.drawMyBarista(g);
       if (this.progress.isFresh()) {
-        centered(g, "Take orders  \xB7  follow the recipes  \xB7  hire staff  \xB7  decorate your caf\xE9", 640, 650, BODY, SOFT_INK2);
+        centered(g, "Take orders  \xB7  follow the recipes  \xB7  hire staff  \xB7  decorate your caf\xE9", 640, 650, BODY2, SOFT_INK2);
       }
       centered(
         g,
@@ -3958,7 +5957,7 @@
       this.drawDessertStation(g);
       this.drawStationTabs(g);
       this.drawTiles(g);
-      for (const button of this.playButtons) this.drawButton(g, button);
+      for (const button of this.playButtons) drawButton(g, button);
       if (this.carrying > 0) this.drawCarrying(g);
       for (const f of this.flying) {
         const t = easeOut(f.age / f.duration);
@@ -3972,20 +5971,20 @@
       if (this.paused) this.drawPause(g);
     }
     drawHud(g, open) {
-      fillRect(g, 0, 0, W, 56, WOOD_DARK);
+      fillRect(g, 0, 0, W, 56, WOOD_DARK2);
       fillRect(g, 0, 52, W, 4, rgb(110, 78, 54));
       this.drawHudBarista(g);
-      text(g, `Day ${this.progress.day}`, 66, 36, H2, CREAM);
-      text(g, "Mallow & Mint Caf\xE9", 162, 35, SCRIPT, rgb(226, 204, 170));
+      text(g, `Day ${this.progress.day}`, 66, 36, H22, CREAM);
+      text(g, "Mallow & Mint Caf\xE9", 162, 35, SCRIPT2, rgb(226, 204, 170));
       const left = Math.max(0, DAY_LENGTH - this.dayTime);
       const secs = Math.floor(left);
       const label = open ? `Open  \xB7  closes in ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}` : "Closing time  \xB7  serve the last guests";
-      centered(g, label, 640, 22, BOLD_11, rgb(236, 214, 180));
+      centered(g, label, 640, 22, BOLD_112, rgb(236, 214, 180));
       fillRRect(g, 470, 30, 340, 12, 12, rgb(60, 42, 30));
       fillRRect(g, 470, 30, Math.max(12, 340 * left / DAY_LENGTH), 12, 12, open ? GOLD : rgb(200, 120, 90));
       coin(g, 960, 28, 12);
-      text(g, `$${Math.round(this.displayCoins)}`, 978, 36, BOLD_18, CREAM);
-      text(g, `Served ${this.served}`, 1074, 35, BOLD_13, rgb(226, 204, 170));
+      text(g, `$${Math.round(this.displayCoins)}`, 978, 36, BOLD_182, CREAM);
+      text(g, `Served ${this.served}`, 1074, 35, BOLD_132, rgb(226, 204, 170));
     }
     drawOrderBubble(g, c) {
       const cx = c.x + c.jitter(this.time);
@@ -3998,16 +5997,16 @@
         drawDrink(g, this.preview(c.drinkOrder), x + 19, y + h - 16, 0.27, this.time);
         drawDrink(g, this.preview(c.dessertOrder), x + 37, y + h - 10, 0.23, this.time);
         const first = c.drinkOrder.base?.title ?? c.drinkOrder.title;
-        text(g, first, textX, y + 21, fit(g, first, BOLD_13, textW), INK3);
+        text(g, first, textX, y + 21, fit(g, first, BOLD_132, textW), INK4);
         const second = `+ ${c.dessertOrder.title}`;
-        text(g, second, textX, y + 37, fit(g, second, BOLD_13, textW), INK3);
+        text(g, second, textX, y + 37, fit(g, second, BOLD_132, textW), INK4);
         text(g, `${c.name}  \xB7  $${c.price()}`, textX, y + 53, TINY, SOFT_INK2);
       } else {
         const only = c.drinkOrder ?? c.dessertOrder;
         drawDrink(g, this.preview(only), x + (only.dessert ? 28 : 25), y + h - 12, only.dessert ? 0.28 : 0.31, this.time);
         const title = only.base?.title ?? only.title;
-        text(g, title, textX, y + 26, fit(g, title, BOLD_15, textW), INK3);
-        text(g, `${c.name}  \xB7  $${c.price()}`, textX, y + 46, SMALL, SOFT_INK2);
+        text(g, title, textX, y + 26, fit(g, title, BOLD_153, textW), INK4);
+        text(g, `${c.name}  \xB7  $${c.price()}`, textX, y + 46, SMALL2, SOFT_INK2);
       }
       this.drawPatienceBar(g, c, textX, y + 62, textW - 4, 9);
       if (c.drinkOrder?.base) this.drawShotBadge(g, x + 4, y + 5);
@@ -4051,7 +6050,7 @@
     }
     drawMakingTag(g, cx, y) {
       fillRRect(g, cx - 32, y, 64, 20, 20, ORANGE2);
-      centered(g, "MAKING", cx, y + 14, BOLD_11, WHITE);
+      centered(g, "MAKING", cx, y + 14, BOLD_112, WHITE);
     }
     drawEmote(g, c) {
       if (c.emote === "none") return;
@@ -4072,13 +6071,13 @@
           break;
         case "smile":
           fillEllipse(g, cx - 10, cy - 10, 20, 20, rgb(240, 190, 80));
-          fillEllipse(g, cx - 5, cy - 4, 3, 4, INK3);
+          fillEllipse(g, cx - 5, cy - 4, 3, 4, INK4);
           fillEllipse(g, cx + 2, cy - 4, 3, 4);
-          setStroke(g, INK3, 1.6);
+          setStroke(g, INK4, 1.6);
           strokeArc(g, Math.floor(cx) - 5, Math.floor(cy) - 2, 10, 7, 0, -180);
           break;
         case "confused":
-          centered(g, "?!", cx, cy + 7, BOLD_18, alpha(RED, fade));
+          centered(g, "?!", cx, cy + 7, BOLD_182, alpha(RED, fade));
           break;
         case "storm":
           setFill(g, rgb(130, 130, 140));
@@ -4095,7 +6094,7 @@
       if (this.messageTime <= 0 || !this.message) return;
       const a = Math.min(1, this.messageTime * 3);
       const pop = easeOutBack(Math.min(1, (3.2 - this.messageTime) / 0.25));
-      const f = fit(g, this.message, BOLD_13, 860);
+      const f = fit(g, this.message, BOLD_132, 860);
       const w = textWidth(g, this.message, f) + 40;
       const y = 318 + (1 - pop) * 10;
       fillRRect(g, 640 - w / 2, y, w, 34, 34, alpha(PAPER, a * 0.96));
@@ -4107,20 +6106,20 @@
       card(g, x, y, w, h, 22, PAPER, LINE2);
       setFill(g, rgb(176, 124, 84));
       for (let i = 0; i < 9; i++) fillEllipse(g, x + 22 + i * 28, y - 5, 10, 10);
-      text(g, "ORDER TICKET", x + 22, y + 30, BOLD_11, SOFT_INK2);
+      text(g, "ORDER TICKET", x + 22, y + 30, BOLD_112, SOFT_INK2);
       const guest = this.selected;
       if (!guest) {
         const l = this.customers.length === 0 ? "Waiting for guests..." : "Click a guest to take their order";
-        centered(g, l, x + w / 2, y + h / 2, BODY, SOFT_INK2);
+        centered(g, l, x + w / 2, y + h / 2, BODY2, SOFT_INK2);
         return;
       }
       const where = guest.seated ? `Table ${Math.floor(guest.spot / 2) + 1}` : "Counter";
-      rightAligned(g, `${guest.name}  \xB7  ${where}`, x + w - 22, y + 30, SMALL, SOFT_INK2);
+      rightAligned(g, `${guest.name}  \xB7  ${where}`, x + w - 22, y + 30, SMALL2, SOFT_INK2);
       const both = guest.drinkOrder !== null && guest.dessertOrder !== null;
       const extraShot = guest.drinkOrder?.base !== void 0;
       const title = both && extraShot ? `${guest.drinkOrder.base.title} + ${guest.dessertOrder.title}` : guest.orderTitle();
-      text(g, title, x + 22, y + 64, fit(g, title, H2, w - 44), INK3);
-      text(g, `$${guest.price()} + tip if made exactly in order`, x + 22, y + 86, SMALL, SOFT_INK2);
+      text(g, title, x + 22, y + 64, fit(g, title, H22, w - 44), INK4);
+      text(g, `$${guest.price()} + tip if made exactly in order`, x + 22, y + 86, SMALL2, SOFT_INK2);
       fillRect(g, x + 22, y + 98, w - 44, 1.5, LINE2);
       const rows = guest.stepCount();
       const headers = both ? 2 * 18 : 0;
@@ -4133,8 +6132,8 @@
       parts.forEach(([recipe2, builder], p) => {
         if (!recipe2) return;
         if (both) {
-          text(g, p === 0 ? "DRINK" : "DESSERT", x + 22, rowY + 13, BOLD_11, SOFT_INK2);
-          if (p === 0 && extraShot) text(g, "+1 extra shot", x + 70, rowY + 13, BOLD_11, rgb(150, 90, 50));
+          text(g, p === 0 ? "DRINK" : "DESSERT", x + 22, rowY + 13, BOLD_112, SOFT_INK2);
+          if (p === 0 && extraShot) text(g, "+1 extra shot", x + 70, rowY + 13, BOLD_112, rgb(150, 90, 50));
           rowY += 18;
         }
         const made = builder.steps();
@@ -4177,7 +6176,7 @@
         footer = "Ready! Press Space to serve";
         footerColor = GREEN2;
       }
-      centered(g, footer ?? "", x + w / 2, y + h - 22, BOLD_13, footerColor);
+      centered(g, footer ?? "", x + w / 2, y + h - 22, BOLD_132, footerColor);
     }
     drawStepRow(g, step, index, x, w, rowY, rowH, done, wrong, current) {
       const r = Math.min(12, rowH * 0.34);
@@ -4199,10 +6198,10 @@
         line(g, cx + r * 0.4, cy - r * 0.4, cx - r * 0.4, cy + r * 0.4);
       } else {
         fillEllipse(g, cx - r, cy - r, r * 2, r * 2, current ? ORANGE2 : rgb(236, 226, 210));
-        centered(g, String(index + 1), cx, cy + 4.5, rowH < 30 ? BOLD_11 : BOLD_13, current ? WHITE : SOFT_INK2);
+        centered(g, String(index + 1), cx, cy + 4.5, rowH < 30 ? BOLD_112 : BOLD_132, current ? WHITE : SOFT_INK2);
       }
       drawIcon(g, step, x + 64, cy, Math.min(12, rowH * 0.34), true);
-      text(g, step.label, x + 84, cy + 5, rowH < 30 ? BOLD_13 : BOLD_15, done ? SOFT_INK2 : INK3);
+      text(g, step.label, x + 84, cy + 5, rowH < 30 ? BOLD_132 : BOLD_153, done ? SOFT_INK2 : INK4);
       const capH = Math.min(21, rowH - 3);
       this.drawKeyCap(g, step.key, x + w - 42, cy - capH / 2, capH);
     }
@@ -4212,7 +6211,7 @@
       fillRRect(g, x, y, 24, h, 7, WHITE);
       setStroke(g, LINE2, 1, false);
       strokeRRect(g, x, y, 24, h, 7);
-      centered(g, key, x + 12, y + h / 2 + 4, h < 18 ? font(10) : BOLD_11, SOFT_INK2);
+      centered(g, key, x + 12, y + h / 2 + 4, h < 18 ? font(10) : BOLD_112, SOFT_INK2);
     }
     // ---------------------------------------------------------------- build stations
     drawDrinkStation(g) {
@@ -4230,7 +6229,7 @@
       const needle = -2.2 + 1.4 * Math.sin(this.time * 0.8);
       setStroke(g, RED, 2);
       line(g, mx + 34, 408, mx + 34 + Math.cos(needle) * 11, 408 + Math.sin(needle) * 11);
-      centered(g, "MALLOW & MINT", mx + 136, 404, BOLD_11, rgb(110, 110, 104));
+      centered(g, "MALLOW & MINT", mx + 136, 404, BOLD_112, rgb(110, 110, 104));
       centered(g, "espresso co.", mx + 136, 420, TINY, rgb(130, 130, 124));
       fillRRect(g, CUP_X - 30, 440, 60, 10, 6, rgb(80, 80, 76));
       fillRRect(g, CUP_X - 8, 446, 16, 8, 4);
@@ -4243,11 +6242,11 @@
       const surface = drawDrink(g, this.drink, CUP_X + wobble, ITEM_BOTTOM, 1, this.time);
       const pouring = this.drink.pouring();
       if (pouring) {
-        const item = pouring.ingredient;
-        if (item.kind === "liquid" || item.kind === "foam") {
+        const item2 = pouring.ingredient;
+        if (item2.kind === "liquid" || item2.kind === "foam") {
           const fadeOut = pouring.grow > 0.8 ? (1 - pouring.grow) / 0.2 : 1;
-          const width = (item.volume < 0.5 ? 4 : 8) * fadeOut;
-          fillRRect(g, CUP_X - width / 2, SPOUT_Y, width, surface - SPOUT_Y, width, item.color);
+          const width = (item2.volume < 0.5 ? 4 : 8) * fadeOut;
+          fillRRect(g, CUP_X - width / 2, SPOUT_Y, width, surface - SPOUT_Y, width, item2.color);
           fillRect(g, CUP_X - width / 2 + 1, SPOUT_Y, Math.max(1, width / 4), surface - SPOUT_Y, alpha(WHITE, 0.35));
         }
       }
@@ -4269,7 +6268,7 @@
           }
         }
       } else {
-        centered(g, "Pastry Case", cx, 404, BOLD_11, SOFT_INK2);
+        centered(g, "Pastry Case", cx, 404, BOLD_112, SOFT_INK2);
         centered(g, "unlock to serve desserts", cx, 420, TINY, SOFT_INK2);
       }
       this.drawMat(g, PLATE_X);
@@ -4295,17 +6294,17 @@
       else strokeRRect(g, cx - 58, ITEM_BOTTOM - 130, 116, 126, 20);
       g.setLineDash([]);
       const ty = round ? ITEM_BOTTOM - 80 : ITEM_BOTTOM - 70;
-      centered(g, title, cx, ty, BOLD_15, alpha(CREAM, 0.7 + 0.3 * pulse));
-      centered(g, hint, cx, ty + 20, SMALL, alpha(CREAM, 0.7));
+      centered(g, title, cx, ty, BOLD_153, alpha(CREAM, 0.7 + 0.3 * pulse));
+      centered(g, hint, cx, ty + 20, SMALL2, alpha(CREAM, 0.7));
     }
     drawCarrying(g) {
       const t = 1 - this.carrying / CARRY_SECONDS;
       fillRRect(g, 322, 372, 482, 420, 24, rgb(60, 40, 28, 120));
       card(g, 392, 520, 342, 110, 22, PAPER, LINE2);
-      centered(g, "Carrying it to the table...", 563, 556, BOLD_15, INK3);
+      centered(g, "Carrying it to the table...", 563, 556, BOLD_153, INK4);
       fillRRect(g, 422, 572, 282, 10, 10, rgb(236, 226, 210));
       fillRRect(g, 422, 572, Math.max(10, 282 * t), 10, 10, ORANGE2);
-      centered(g, "Hire a waitress to stay at the counter", 563, 608, SMALL, SOFT_INK2);
+      centered(g, "Hire a waitress to stay at the counter", 563, 608, SMALL2, SOFT_INK2);
     }
     // ---------------------------------------------------------------- stations
     nextNeeded(recipe2, builder) {
@@ -4340,8 +6339,8 @@
     }
     drawTab(g, r, label, active, open, needed) {
       fillRRect(g, r.x, r.y, r.w, r.h, 16, active ? PAPER : rgb(150, 106, 72));
-      const color = active ? INK3 : open ? CREAM : rgb(210, 186, 160);
-      centered(g, open ? label : `${label} (locked)`, r.x + r.w / 2, r.y + 20, BOLD_13, color);
+      const color = active ? INK4 : open ? CREAM : rgb(210, 186, 160);
+      centered(g, open ? label : `${label} (locked)`, r.x + r.w / 2, r.y + 20, BOLD_132, color);
       if (needed) {
         const pulse = 0.6 + 0.4 * Math.sin(this.time * 6);
         fillEllipse(g, r.x + r.w - 22, r.y + 9, 12, 12, alpha(ORANGE2, pulse));
@@ -4354,10 +6353,10 @@
       }
       const coach = this.progress.day <= 2;
       const baseFlash = this.stationTab === "drinks" ? this.cupHintFlash : this.plateHintFlash;
-      INGREDIENTS.forEach((item, i) => {
-        if (item.station !== this.stationTab) return;
-        const r = tileRect(item);
-        const unlocked = this.progress.isUnlocked(item);
+      INGREDIENTS.forEach((item2, i) => {
+        if (item2.station !== this.stationTab) return;
+        const r = tileRect(item2);
+        const unlocked = this.progress.isUnlocked(item2);
         const lift = unlocked ? this.tileHover[i] * 3 : 0;
         const press = this.tilePress[i];
         const squash = 1 - 0.07 * Math.sin(Math.min(1, press) * Math.PI);
@@ -4369,8 +6368,8 @@
         g.translate(-r.w / 2, -r.h / 2);
         fillRRect(g, 0, 5 + lift, r.w, r.h, 18, rgb(90, 60, 40, unlocked ? 70 : 40));
         fillRRect(g, 0, 0, r.w, r.h, 18, unlocked ? mix(PAPER, WHITE, this.tileHover[i]) : rgb(222, 206, 184));
-        const glow = unlocked && (item === next && coach || isBase(item) && baseFlash > 0);
-        if (glow) {
+        const glow2 = unlocked && (item2 === next && coach || isBase(item2) && baseFlash > 0);
+        if (glow2) {
           const pulse = 0.5 + 0.5 * Math.sin(this.time * 6);
           setStroke(g, alpha(ORANGE2, 0.45 + 0.45 * pulse), 3.5, false);
           strokeRRect(g, 1.5, 1.5, r.w - 3, r.h - 3, 17);
@@ -4378,14 +6377,14 @@
           setStroke(g, unlocked ? LINE2 : rgb(206, 188, 164), 1.5, false);
           strokeRRect(g, 0.75, 0.75, r.w - 1.5, r.h - 1.5, 18);
         }
-        drawIcon(g, item, r.w / 2, 31, 19, unlocked);
+        drawIcon(g, item2, r.w / 2, 31, 19, unlocked);
         if (unlocked) {
-          centered(g, item.label, r.w / 2, 68, fit(g, item.label, BOLD_11, r.w - 10), INK3);
+          centered(g, item2.label, r.w / 2, 68, fit(g, item2.label, BOLD_112, r.w - 10), INK4);
           fillRRect(g, 6, 6, 18, 17, 6, rgb(240, 230, 214));
-          centered(g, item.key, 15, 19, BOLD_11, SOFT_INK2);
+          centered(g, item2.key, 15, 19, BOLD_112, SOFT_INK2);
         } else {
           this.drawLock(g, r.w / 2, 31);
-          const from = unlockerOf(item);
+          const from = unlockerOf(item2);
           const label = from ? from.title : "Locked";
           centered(g, label, r.w / 2, 68, fit(g, label, TINY, r.w - 10), SOFT_INK2);
         }
@@ -4397,18 +6396,6 @@
       strokeArc(g, cx - 7, cy - 14, 14, 16, 0, 180);
       fillRRect(g, cx - 10, cy - 6, 20, 16, 5, MUTED);
       fillEllipse(g, cx - 2.5, cy - 1, 5, 5, rgb(222, 206, 184));
-    }
-    drawButton(g, b) {
-      if (!b.visible || b.custom) return;
-      const lift = b.enabled ? b.hover * 2 : 0;
-      const base = b.enabled ? mix(b.color, WHITE, b.hover * 0.12) : rgb(196, 184, 168);
-      const arc = Math.min(b.h, 26);
-      fillRRect(g, b.x, b.y + 4, b.w, b.h, arc, mix(b.enabled ? b.color : base, BLACK, 0.28));
-      fillRRect(g, b.x, b.y - lift, b.w, b.h, arc, base);
-      const f = fit(g, b.label, b.h > 46 ? BOLD_18 : BOLD_15, b.w - 20);
-      g.textBaseline = "middle";
-      centered(g, b.label, b.x + b.w / 2, b.y + b.h / 2 - lift + 1, f, b.enabled ? WHITE : rgb(250, 246, 240));
-      g.textBaseline = "alphabetic";
     }
     drawFloats(g) {
       for (const f of this.floats) {
@@ -4426,16 +6413,16 @@
       const inT = easeOutBack(Math.min(1, this.bannerTime / 0.45));
       const outT = this.bannerTime > 3.5 ? easeOut((this.bannerTime - 3.5) / 0.5) : 0;
       const y = -90 + 160 * inT - 160 * outT;
-      const f = fit(g, this.bannerText, BODY, 560);
+      const f = fit(g, this.bannerText, BODY2, 560);
       const w = Math.max(320, textWidth(g, this.bannerText, f) + 70);
       card(g, 640 - w / 2, y, w, 78, 24, PAPER, ORANGE2);
-      centered(g, this.bannerTitle, 640, y + 36, H2, INK3);
+      centered(g, this.bannerTitle, 640, y + 36, H22, INK4);
       centered(g, this.bannerText, 640, y + 60, f, this.newRecipes.length === 0 ? SOFT_INK2 : GREEN2);
     }
     drawTutorial(g) {
       fillRect(g, 0, 0, W, H, rgb(40, 28, 20, 140));
       card(g, 330, 150, 620, 480, 30, PAPER, LINE2);
-      centered(g, "How to work the counter", 640, 206, H1, INK3);
+      centered(g, "How to work the counter", 640, 206, H1, INK4);
       const steps = [
         ["1", "Guests order at the counter or take a seat.", "Click or tap a guest to put their order on the ticket."],
         ["2", "Grab a cup (or plate), then add each step in order.", "Click a station or press its key."],
@@ -4444,28 +6431,28 @@
         ["5", "Between days: upgrades, staff and decorating.", "New stations bring new drinks and desserts."]
       ];
       let y = 240;
-      for (const [n, head2, sub] of steps) {
+      for (const [n, head3, sub] of steps) {
         fillEllipse(g, 380, y, 34, 34, ORANGE2);
-        centered(g, n, 397, y + 23, BOLD_15, WHITE);
-        text(g, head2, 432, y + 15, BOLD_15, INK3);
-        text(g, sub, 432, y + 35, SMALL, SOFT_INK2);
+        centered(g, n, 397, y + 23, BOLD_153, WHITE);
+        text(g, head3, 432, y + 15, BOLD_153, INK4);
+        text(g, sub, 432, y + 35, SMALL2, SOFT_INK2);
         y += 64;
       }
       const pulse = 0.6 + 0.4 * Math.sin(this.time * 4);
-      centered(g, "Click anywhere or press any key to open the doors", 640, 600, BOLD_13, alpha(GREEN2, pulse));
+      centered(g, "Click anywhere or press any key to open the doors", 640, 600, BOLD_132, alpha(GREEN2, pulse));
     }
     drawPause(g) {
       fillRect(g, 0, 0, W, H, rgb(40, 28, 20, 150));
       card(g, 440, 200, 400, 460, 28, PAPER, LINE2);
-      centered(g, "Taking a break", 640, 252, H1, INK3);
-      centered(g, "Progress also saves automatically after every guest.", 640, 278, SMALL, SOFT_INK2);
-      for (const button of this.pauseButtons) this.drawButton(g, button);
+      centered(g, "Taking a break", 640, 252, H1, INK4);
+      centered(g, "Progress also saves automatically after every guest.", 640, 278, SMALL2, SOFT_INK2);
+      for (const button of this.pauseButtons) drawButton(g, button);
       if (this.pauseNoteTime > 0) {
-        centered(g, this.pauseNote, 640, 628, BOLD_13, alpha(GREEN2, Math.min(1, this.pauseNoteTime * 2)));
+        centered(g, this.pauseNote, 640, 628, BOLD_132, alpha(GREEN2, Math.min(1, this.pauseNoteTime * 2)));
       } else if (this.confirmClose) {
-        centered(g, "Waiting guests will head home and the day ends.", 640, 628, SMALL, SOFT_INK2);
+        centered(g, "Waiting guests will head home and the day ends.", 640, 628, SMALL2, SOFT_INK2);
       } else {
-        centered(g, "M turns the music on or off any time", 640, 628, SMALL, SOFT_INK2);
+        centered(g, "M turns the music on or off any time", 640, 628, SMALL2, SOFT_INK2);
       }
     }
     // ---------------------------------------------------------------- end of day
@@ -4473,7 +6460,7 @@
       gradientRect(g, 0, 0, W, H, 0, rgb(250, 240, 222), H, rgb(232, 212, 182));
       setFill(g, rgb(236, 220, 194, 120));
       for (let x = 0; x < W; x += 48) g.fillRect(x, 0, 24, H);
-      centered(g, `Closing up \xB7 Day ${this.completedDay}`, 640, 66, H1, INK3);
+      centered(g, `Closing up \xB7 Day ${this.completedDay}`, 640, 66, H1, INK4);
       this.drawResults(g);
       card(g, 500, 100, 740, 640, 28, PAPER, LINE2);
       switch (this.shopTab) {
@@ -4490,14 +6477,14 @@
           this.drawBaristaTab(g);
           break;
       }
-      for (const button of this.summaryButtons) this.drawButton(g, button);
+      for (const button of this.summaryButtons) drawButton(g, button);
       this.drawShopNote(g, 870, 752);
     }
     drawShopNote(g, cx, y) {
       if (this.shopNoteTime <= 0 || !this.shopNote) return;
       const a = Math.min(1, this.shopNoteTime * 2);
       const pop = easeOutBack(Math.min(1, (4 - this.shopNoteTime) / 0.3));
-      const f = fit(g, this.shopNote, BOLD_15, 680);
+      const f = fit(g, this.shopNote, BOLD_153, 680);
       const w = textWidth(g, this.shopNote, f) + 48;
       const ny = y + (1 - pop) * 20;
       fillRRect(g, cx - w / 2, ny, w, 36, 36, alpha(GREEN2, a));
@@ -4510,7 +6497,7 @@
         "Your barista shows up in the corner of the caf\xE9 while you work.",
         "Basic looks are free. Fancy hair colours, hats and glasses cost coins."
       ];
-      lines.forEach((l, i) => centered(g, l, 870, 560 + i * 22, BODY, SOFT_INK2));
+      lines.forEach((l, i) => centered(g, l, 870, 560 + i * 22, BODY2, SOFT_INK2));
     }
     // ---------------------------------------------------------------- your barista
     baristaLook() {
@@ -4521,12 +6508,12 @@
       setFill(g, rgb(236, 220, 194, 120));
       for (let x = 0; x < W; x += 48) g.fillRect(x, 0, 24, H);
       const fresh = this.baristaMode === "new";
-      centered(g, fresh ? "Make your barista" : "Your barista", 640, 70, H1, INK3);
-      centered(g, fresh ? "This is you behind the counter. You can change it any time from the title or after a shift." : "Try things on. Pieces you've bought stay in your wardrobe.", 640, 100, BODY, SOFT_INK2);
+      centered(g, fresh ? "Make your barista" : "Your barista", 640, 70, H1, INK4);
+      centered(g, fresh ? "This is you behind the counter. You can change it any time from the title or after a shift." : "Try things on. Pieces you've bought stay in your wardrobe.", 640, 100, BODY2, SOFT_INK2);
       card(g, 250, 125, 780, 400, 28, PAPER, LINE2);
       const [ox, oy] = this.customizerOrigin();
       this.customizer.draw(g, ox, oy, this.progress, this.time, this.mouseX, this.mouseY);
-      for (const button of this.baristaButtons) this.drawButton(g, button);
+      for (const button of this.baristaButtons) drawButton(g, button);
       this.drawShopNote(g, 640, 700);
     }
     /** The "My barista" chip on the title screen: a little portrait you can click. */
@@ -4544,8 +6531,8 @@
         mood: b.hover > 0.5 ? "delighted" : "normal",
         ring: GREEN2
       });
-      text(g, "My barista", b.x + 58, b.y + 26 - lift, BOLD_15, INK3);
-      text(g, "Change your look", b.x + 58, b.y + 43 - lift, SMALL, SOFT_INK2);
+      text(g, "My barista", b.x + 58, b.y + 26 - lift, BOLD_153, INK4);
+      text(g, "Change your look", b.x + 58, b.y + 43 - lift, SMALL2, SOFT_INK2);
     }
     /** Your barista in the top bar: hops on a good order, sweats on a wrong one. */
     drawHudBarista(g) {
@@ -4578,7 +6565,7 @@
         ring: LINE2,
         mood: this.stars >= 4 ? "delighted" : this.stars <= 1 && this.served + this.walkouts > 0 ? "grumpy" : "normal"
       });
-      centered(g, "Today's shift", 255, 148, H2, INK3);
+      centered(g, "Today's shift", 255, 148, H22, INK4);
       for (let i = 0; i < 5; i++) star(g, 175 + i * 40, 190, 16, i < this.stars);
       const rows = [
         ["Guests served", String(this.served)],
@@ -4590,19 +6577,19 @@
       if (this.wages > 0) rows.push([`${WAITRESS_NAME}'s wage`, `-$${this.wages}`]);
       let y = 240;
       for (const [label, value] of rows) {
-        text(g, label, 80, y, BODY, SOFT_INK2);
-        rightAligned(g, value, 430, y, BOLD_15, value.startsWith("-") ? RED : INK3);
+        text(g, label, 80, y, BODY2, SOFT_INK2);
+        rightAligned(g, value, 430, y, BOLD_153, value.startsWith("-") ? RED : INK4);
         fillRect(g, 80, y + 12, 350, 1, rgb(240, 230, 214));
         y += 38;
       }
-      text(g, "Earned today", 80, y + 8, BOLD_15, INK3);
-      rightAligned(g, `$${this.earned + this.tips - this.wages}`, 430, y + 8, BOLD_18, GREEN2);
+      text(g, "Earned today", 80, y + 8, BOLD_153, INK4);
+      rightAligned(g, `$${this.earned + this.tips - this.wages}`, 430, y + 8, BOLD_182, GREEN2);
       y += 52;
       coin(g, 92, y - 6, 14);
-      text(g, "In the till", 116, y, BODY, SOFT_INK2);
-      rightAligned(g, `$${Math.round(this.displayCoins)}`, 430, y, H2, INK3);
+      text(g, "In the till", 116, y, BODY2, SOFT_INK2);
+      rightAligned(g, `$${Math.round(this.displayCoins)}`, 430, y, H22, INK4);
       const flavour = this.stars >= 5 ? "The whole neighbourhood is talking about you!" : this.stars >= 3 ? "A lovely day. Regulars are forming." : this.served === 0 ? "A quiet day. Tomorrow will be busier!" : "Practice makes perfect. Keep at it!";
-      centered(g, flavour, 255, 580, SCRIPT, SOFT_INK2);
+      centered(g, flavour, 255, 580, SCRIPT2, SOFT_INK2);
     }
     drawUpgradesTab(g) {
       const p = this.progress;
@@ -4610,8 +6597,8 @@
       for (const upgrade2 of UPGRADES) {
         if (p.has(upgrade2)) fillRRect(g, 516, rowY, 708, 42, 14, rgb(236, 244, 230));
         this.drawUpgradeIcon(g, upgrade2, 544, rowY + 21);
-        text(g, upgrade2.title, 572, rowY + 18, BOLD_13, INK3);
-        text(g, upgrade2.description, 572 + textWidth(g, upgrade2.title, BOLD_13) + 10, rowY + 18, TINY, SOFT_INK2);
+        text(g, upgrade2.title, 572, rowY + 18, BOLD_132, INK4);
+        text(g, upgrade2.description, 572 + textWidth(g, upgrade2.title, BOLD_132) + 10, rowY + 18, TINY, SOFT_INK2);
         const recipes = recipesNeeding(upgrade2);
         let unlocks;
         if (recipes.length === 0) {
@@ -4630,7 +6617,7 @@
           if (now.length > 0 && hidden > 0) unlocks += `  (+${hidden} more)`;
         }
         text(g, unlocks, 572, rowY + 35, fit(g, unlocks, TINY, 515), recipes.length === 0 ? SOFT_INK2 : GREEN2);
-        if (p.has(upgrade2)) centered(g, "Installed", 1158, rowY + 26, BOLD_13, GREEN2);
+        if (p.has(upgrade2)) centered(g, "Installed", 1158, rowY + 26, BOLD_132, GREEN2);
         rowY += 46;
       }
     }
@@ -4638,8 +6625,8 @@
       const hired = this.progress.waitress;
       fillEllipse(g, 560, 176, 170, 170, rgb(244, 232, 210));
       drawWaitress(g, 645, 186, 1.35, this.time, [this.preview(recipeById("LATTE"))]);
-      text(g, WAITRESS_NAME, 760, 204, H2, INK3);
-      text(g, hired ? "Waitress  \xB7  on your team" : "Waitress  \xB7  looking for work", 760, 226, SMALL, hired ? GREEN2 : SOFT_INK2);
+      text(g, WAITRESS_NAME, 760, 204, H22, INK4);
+      text(g, hired ? "Waitress  \xB7  on your team" : "Waitress  \xB7  looking for work", 760, 226, SMALL2, hired ? GREEN2 : SOFT_INK2);
       const lines = [
         "Carries finished orders to seated guests.",
         "You stay at the counter and keep making orders.",
@@ -4649,11 +6636,11 @@
       let y = 258;
       for (const l of lines) {
         fillEllipse(g, 762, y - 8, 7, 7, ORANGE2);
-        text(g, l, 778, y, SMALL, INK3);
+        text(g, l, 778, y, SMALL2, INK4);
         y += 20;
       }
       card(g, 530, 420, 680, 290, 22, rgb(250, 244, 232), LINE2);
-      text(g, "How seating works", 556, 456, BOLD_15, INK3);
+      text(g, "How seating works", 556, 456, BOLD_153, INK4);
       const info = [
         "Some guests sit at one of the four seats by the window instead of the counter.",
         "Click a seated guest (or their small bubble) to make their order, just like at the counter.",
@@ -4663,7 +6650,7 @@
       ];
       y = 488;
       for (const l of info) {
-        text(g, l, 556, y, fit(g, l, SMALL, 630), SOFT_INK2);
+        text(g, l, 556, y, fit(g, l, SMALL2, 630), SOFT_INK2);
         y += 28;
       }
     }
@@ -4684,33 +6671,33 @@
       strokeRRect(g, px, py, 680, ph, 18);
       if (hovered && !p.ownsDecor(hovered)) {
         fillRRect(g, px + 10, py + 10, 120, 24, 12, rgb(60, 40, 28, 170));
-        centered(g, "Previewing", px + 70, py + 27, BOLD_11, WHITE);
+        centered(g, "Previewing", px + 70, py + 27, BOLD_112, WHITE);
       }
       const coziness = p.coziness();
       heart(g, 540, 374, 18, rgb(226, 110, 110));
-      text(g, `Coziness ${coziness}  \xB7  guests wait ${coziness}% longer (max ${MAX_COZINESS}%)`, 556, 380, BOLD_13, INK3);
-      rightAligned(g, "Hover to preview \xB7 click to buy or use", 1212, 380, SMALL, SOFT_INK2);
+      text(g, `Coziness ${coziness}  \xB7  guests wait ${coziness}% longer (max ${MAX_COZINESS}%)`, 556, 380, BOLD_132, INK4);
+      rightAligned(g, "Hover to preview \xB7 click to buy or use", 1212, 380, SMALL2, SOFT_INK2);
       DECOR_CATEGORIES.forEach((category, c) => {
-        text(g, category.title, 530, 410 + c * 62, BOLD_11, SOFT_INK2);
+        text(g, category.title, 530, 410 + c * 62, BOLD_112, SOFT_INK2);
         decorOptions(category.id).forEach((option2, o) => {
           this.drawDecorChip(g, option2, decorChip(c, o), option2 === hovered);
         });
       });
     }
-    drawDecorChip(g, item, r, hover) {
+    drawDecorChip(g, item2, r, hover) {
       const p = this.progress;
-      const using = p.look[item.category] === item;
-      const owned = p.ownsDecor(item);
-      const affordable = p.coins >= item.cost;
+      const using = p.look[item2.category] === item2;
+      const owned = p.ownsDecor(item2);
+      const affordable = p.coins >= item2.cost;
       let fill = using ? GREEN2 : owned ? WHITE : affordable ? rgb(255, 244, 226) : rgb(238, 230, 218);
       if (hover && !using) fill = mix(fill, rgb(255, 226, 180), 0.5);
       fillRRect(g, r.x, r.y + 3, r.w, r.h, 14, rgb(60, 40, 25, 30));
       fillRRect(g, r.x, r.y, r.w, r.h, 14, fill);
       setStroke(g, using ? rgb(62, 98, 69) : LINE2, 1.4, false);
       strokeRRect(g, r.x, r.y, r.w, r.h, 14);
-      const color = using ? WHITE : owned || affordable ? INK3 : SOFT_INK2;
-      centered(g, item.title, r.x + r.w / 2, r.y + 15, fit(g, item.title, BOLD_11, r.w - 10), color);
-      const status = using ? "In use" : owned ? "Owned \xB7 use" : `$${item.cost}  \xB7  +${item.cozy} cozy`;
+      const color = using ? WHITE : owned || affordable ? INK4 : SOFT_INK2;
+      centered(g, item2.title, r.x + r.w / 2, r.y + 15, fit(g, item2.title, BOLD_112, r.w - 10), color);
+      const status = using ? "In use" : owned ? "Owned \xB7 use" : `$${item2.cost}  \xB7  +${item2.cozy} cozy`;
       const statusColor = using ? rgb(226, 244, 228) : owned ? GREEN2 : affordable ? ORANGE2 : SOFT_INK2;
       centered(g, status, r.x + r.w / 2, r.y + 28, TINY, statusColor);
     }
@@ -4836,12 +6823,12 @@
       g.restore();
     }
     let last = performance.now();
-    function frame(now) {
+    function frame2(now) {
       const dt = Math.min(0.05, Math.max(0, (now - last) / 1e3));
       last = now;
       game2.update(dt);
       draw();
-      requestAnimationFrame(frame);
+      requestAnimationFrame(frame2);
     }
     canvas2.addEventListener("pointerdown", (e) => {
       canvas2.focus();
@@ -4857,10 +6844,13 @@
       canvas2.style.cursor = game2.wantsHand() ? "pointer" : "default";
     });
     canvas2.addEventListener("pointerleave", () => {
+      game2.release();
       game2.mouseX = -1;
       game2.mouseY = -1;
     });
+    canvas2.addEventListener("pointercancel", () => game2.release());
     canvas2.addEventListener("pointerup", (e) => {
+      game2.release();
       if (e.pointerType !== "mouse") {
         game2.mouseX = -1;
         game2.mouseY = -1;
@@ -4878,7 +6868,7 @@
     window.addEventListener("pagehide", () => game2.saveOnExit());
     resize();
     draw();
-    requestAnimationFrame(frame);
+    requestAnimationFrame(frame2);
     return game2;
   }
   var canvas = document.getElementById("game");

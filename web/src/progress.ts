@@ -1,4 +1,6 @@
 import { Choice, DEFAULT_BARISTA, OPTIONS, Part, option } from "./character";
+import { MAX_COMFORT, Placed, ROOM, clampPlacement, furnitureById } from "./furniture";
+import { PET_COLORS, PetData, SPECIES, Species } from "./pet";
 import {
   Decor, Ingredient, Look, MAX_COZINESS, Recipe, RECIPES, Upgrade, decorById, defaultLook, isStarter, upgradeById,
 } from "./data";
@@ -25,6 +27,17 @@ export class Progress {
   barista: Choice = { ...DEFAULT_BARISTA };
   /** Paid outfit pieces the player owns, as "part:id". */
   readonly wardrobe = new Set<string>();
+
+  /** Furniture bought for the home (free pieces are always owned), and where each placed one stands. */
+  readonly furniture = new Set<string>();
+  placed: Placed[] = defaultPlaced();
+  pet: PetData | null = null;
+  /** The evening (day number) the pet was last fed, and today's play and pat counts. */
+  petFedDay = 0;
+  petCareDay = 0;
+  petPlays = 0;
+  petPats = 0;
+  petGiftDay = 0;
 
   /** A shift that was saved part-way through, so Continue can pick it back up. */
   inShift = false;
@@ -64,6 +77,29 @@ export class Progress {
     return o !== undefined && (o.cost === 0 || this.wardrobe.has(`${part}:${id}`));
   }
 
+  ownsFurniture(id: string): boolean {
+    const f = furnitureById(id);
+    return f !== undefined && (f.cost === 0 || this.furniture.has(id));
+  }
+
+  isPlaced(id: string): boolean {
+    return this.placed.some((p) => p.item.id === id);
+  }
+
+  /** Comfort from the furniture in the home: tips are this many percent bigger at work. */
+  comfort(): number {
+    return Math.min(MAX_COMFORT, this.placed.reduce((sum, p) => sum + p.item.comfort, 0));
+  }
+
+  /** Resets the pet's daily care counts when a new evening starts. */
+  careToday(): void {
+    if (this.petCareDay !== this.day) {
+      this.petCareDay = this.day;
+      this.petPlays = 0;
+      this.petPats = 0;
+    }
+  }
+
   ownsDecor(d: Decor): boolean {
     return d.cost === 0 || this.decor.has(d);
   }
@@ -76,7 +112,8 @@ export class Progress {
 
   isFresh(): boolean {
     return this.day <= 1 && this.totalServed === 0 && this.coins === 0 && this.owned.size === 0
-      && !this.inShift && !this.waitress && this.decor.size === 0 && this.wardrobe.size === 0;
+      && !this.inShift && !this.waitress && this.decor.size === 0 && this.wardrobe.size === 0
+      && this.furniture.size === 0 && this.pet === null;
   }
 
   save(): void {
@@ -91,6 +128,10 @@ export class Progress {
       look: Object.values(this.look).map((d) => d.id),
       barista: this.barista,
       wardrobe: [...this.wardrobe],
+      furniture: [...this.furniture],
+      placed: this.placed.map((p) => ({ id: p.item.id, x: Math.round(p.x), y: Math.round(p.y), flip: p.flip })),
+      pet: this.pet,
+      petCare: { fed: this.petFedDay, day: this.petCareDay, plays: this.petPlays, pats: this.petPats, gift: this.petGiftDay },
       inShift: this.inShift,
       shift: this.inShift ? {
         time: this.shiftTime,
@@ -150,6 +191,34 @@ export class Progress {
         const id = data.barista?.[part];
         if (typeof id === "string" && progress.ownsOption(part, id)) progress.barista[part] = id;
       }
+      for (const id of data.furniture ?? []) {
+        if (furnitureById(String(id))) progress.furniture.add(String(id));
+      }
+      if (Array.isArray(data.placed)) {
+        progress.placed = [];
+        for (const raw of data.placed) {
+          const item = furnitureById(String(raw?.id));
+          if (!item || !progress.ownsFurniture(item.id) || progress.isPlaced(item.id)) continue;
+          const placed: Placed = { item, x: Number(raw.x) || 640, y: Number(raw.y) || 500, flip: Boolean(raw.flip) };
+          clampPlacement(placed);
+          progress.placed.push(placed);
+        }
+      }
+      const pet = data.pet;
+      if (pet && SPECIES.some((s) => s.id === pet.species)) {
+        progress.pet = {
+          species: pet.species as Species,
+          color: PET_COLORS.some((c) => c.id === pet.color) ? String(pet.color) : PET_COLORS[0].id,
+          name: String(pet.name || "Mochi").slice(0, 16),
+          love: Math.max(0, Math.min(100, Number(pet.love) || 0)),
+        };
+      }
+      const care = data.petCare ?? {};
+      progress.petFedDay = Number(care.fed) || 0;
+      progress.petCareDay = Number(care.day) || 0;
+      progress.petPlays = Number(care.plays) || 0;
+      progress.petPats = Number(care.pats) || 0;
+      progress.petGiftDay = Number(care.gift) || 0;
       if (data.inShift && data.shift) {
         progress.inShift = true;
         progress.shiftTime = Math.max(0, Number(data.shift.time) || 0);
@@ -164,4 +233,10 @@ export class Progress {
     }
     return progress;
   }
+}
+
+/** A new home: the starter bed and the food bowl. */
+function defaultPlaced(): Placed[] {
+  const at = (id: string, x: number, y: number): Placed => ({ item: furnitureById(id)!, x, y, flip: false });
+  return [at("bed", 1060, 486), at("bowl", 380, ROOM.bottom - 50)];
 }

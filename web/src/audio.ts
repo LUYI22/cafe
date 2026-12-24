@@ -8,7 +8,8 @@
 
 export type SoundName =
   | "click" | "cup" | "plate" | "pour" | "ice" | "sprinkle" | "oven" | "trash" | "nope"
-  | "perfect" | "good" | "wrong" | "door" | "walkout" | "buy" | "equip" | "close";
+  | "perfect" | "good" | "wrong" | "door" | "walkout" | "buy" | "equip" | "close"
+  | "pat" | "munch" | "place" | "pop" | "toss" | "squeak" | "adopt" | "sleep" | "gift";
 
 const SETTINGS_KEY = "mallow-mint-cafe-settings";
 
@@ -227,6 +228,39 @@ export class GameAudio {
         break;
       case "close":
         this.chime([79, 76, 72, 67], t, 0.22, 0.16, bus);
+        break;
+      case "pat":
+        // a soft rising trill
+        this.tone(660, t, 0.18, "sine", 0.12, bus, 880);
+        this.tone(880, t + 0.12, 0.22, "sine", 0.1, bus, 1050);
+        this.hiss(t, 0.5, "lowpass", 220, 0.12, bus);
+        break;
+      case "munch":
+        for (let i = 0; i < 3; i++) this.hiss(t + i * 0.09, 0.05, "bandpass", 1600 + Math.random() * 800, 0.25, bus, undefined, 2);
+        break;
+      case "place":
+        this.tone(140, t, 0.14, "sine", 0.4, bus, 90);
+        this.hiss(t, 0.06, "lowpass", 900, 0.18, bus);
+        break;
+      case "pop":
+        this.tone(500, t, 0.08, "sine", 0.2, bus, 900);
+        break;
+      case "toss":
+        this.hiss(t, 0.3, "bandpass", 600, 0.18, bus, 2400, 2);
+        break;
+      case "squeak":
+        this.tone(1300, t, 0.09, "square", 0.04, bus, 1800);
+        this.tone(1700, t + 0.1, 0.08, "square", 0.035, bus, 1200);
+        break;
+      case "adopt":
+        this.chime([72, 76, 79, 84, 88], t, 0.09, 0.18, bus);
+        break;
+      case "sleep":
+        this.chime([84, 79, 76, 72, 67], t, 0.28, 0.12, bus);
+        break;
+      case "gift":
+        this.chime([88, 91, 96], t, 0.07, 0.16, bus);
+        this.coin(t + 0.25);
         break;
     }
   }

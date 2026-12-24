@@ -68,10 +68,13 @@ function start(canvas: HTMLCanvasElement): Game {
   });
   // Also fires when a finger lifts off a touch screen, so taps don't leave a hover highlight behind.
   canvas.addEventListener("pointerleave", () => {
+    game.release();
     game.mouseX = -1;
     game.mouseY = -1;
   });
+  canvas.addEventListener("pointercancel", () => game.release());
   canvas.addEventListener("pointerup", (e) => {
+    game.release();
     if (e.pointerType !== "mouse") {
       game.mouseX = -1;
       game.mouseY = -1;
