@@ -107,6 +107,8 @@ export interface Recipe {
   readonly steps: readonly Ingredient[];
   /** Anything served on a plate is a dessert. */
   readonly dessert: boolean;
+  /** For an "extra shot" order: the menu recipe it was made from. */
+  readonly base?: Recipe;
 }
 
 function recipe(id: string, title: string, price: number, ...steps: string[]): Recipe {
@@ -116,8 +118,10 @@ function recipe(id: string, title: string, price: number, ...steps: string[]): R
 /** A recipe is on the menu as soon as every one of its ingredients is unlocked. */
 export const RECIPES: readonly Recipe[] = [
   recipe("ESPRESSO", "Espresso", 3, "MUG", "ESPRESSO"),
+  recipe("DOPPIO", "Doppio", 4, "MUG", "ESPRESSO", "ESPRESSO"),
   recipe("AMERICANO", "Americano", 4, "MUG", "ESPRESSO", "WATER"),
   recipe("LATTE", "Latte", 5, "MUG", "ESPRESSO", "STEAMED_MILK"),
+  recipe("FLAT_WHITE", "Flat White", 6, "MUG", "ESPRESSO", "ESPRESSO", "STEAMED_MILK"),
   recipe("MACCHIATO", "Macchiato", 5, "MUG", "ESPRESSO", "FOAM"),
   recipe("CAPPUCCINO", "Cappuccino", 6, "MUG", "ESPRESSO", "STEAMED_MILK", "FOAM"),
   recipe("VANILLA_LATTE", "Vanilla Latte", 6, "MUG", "VANILLA", "ESPRESSO", "STEAMED_MILK"),
@@ -143,7 +147,31 @@ export const RECIPES: readonly Recipe[] = [
   recipe("BERRY_WAFFLE", "Berry Waffle", 7, "PLATE", "WAFFLE", "OVEN", "CREAM", "STRAWBERRY"),
 ];
 
+const extraShots = new Map<Recipe, Recipe>();
+
+/** Whether a guest could ask for one more espresso shot in this drink. */
+export function canAddShot(r: Recipe): boolean {
+  return !r.dessert && !r.base && r.steps.includes(ing("ESPRESSO"));
+}
+
+/**
+ * The same drink with one more espresso shot, pulled right after the recipe's last shot, for $1
+ * more. The same object is returned each time, so it can be compared and cached.
+ */
+export function withExtraShot(r: Recipe): Recipe {
+  let extra = extraShots.get(r);
+  if (!extra) {
+    const steps = [...r.steps];
+    steps.splice(steps.lastIndexOf(ing("ESPRESSO")) + 1, 0, ing("ESPRESSO"));
+    extra = { id: `${r.id}+SHOT`, title: `${r.title} + extra shot`, price: r.price + 1, steps, dessert: false, base: r };
+    extraShots.set(r, extra);
+  }
+  return extra;
+}
+
+/** A menu recipe by id; "LATTE+SHOT" gives the latte with an extra shot. */
 export function recipeById(id: string): Recipe {
+  if (id.endsWith("+SHOT")) return withExtraShot(recipeById(id.slice(0, -5)));
   const found = RECIPES.find((r) => r.id === id);
   if (!found) {
     throw new Error(`Unknown recipe ${id}`);

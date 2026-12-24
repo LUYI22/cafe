@@ -85,6 +85,19 @@ export class Drink {
   }
 
   /**
+   * Finishes every pour and stir at once. Called when the order is served: from then on the cup
+   * is drawn flying, on a tray or on a table and no longer animates, so it must be fully mixed.
+   */
+  settle(): void {
+    this.cupGrow = 1;
+    for (const layer of this.layers) {
+      layer.grow = 1;
+      layer.mix = 1;
+    }
+    this.blend = this.targetColor();
+  }
+
+  /**
    * What the liquid looks like once stirred: a pigment-weighted average of the ingredients,
    * lightened by however much of it is water. Plain water stays blue.
    */

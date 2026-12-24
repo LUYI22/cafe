@@ -26,7 +26,7 @@ java -cp bin cafe
 ## How to play
 
 1. **Take an order.** Guests either walk up to the counter or sit at one of the four seats by the window. Each one shows their order (a drink, a dessert, or both) in a speech bubble. The guest you're serving is marked **MAKING**, and their recipe appears on the order ticket at the left. Click another guest to switch.
-2. **Make it.** Drinks go in a cup and desserts go on a plate, and each has its own spot on the counter. Grab the cup or plate first, then add each step in order. Click a station or press the key shown on it. **Tab** switches between the Drinks and Desserts station panels, and pressing any station's key switches for you. The ticket ticks off each correct step, and the next one is highlighted. Liquids swirl together as you pour, so milk and espresso blend into a latte colour. Foam and toppings stay on top.
+2. **Make it.** Drinks go in a cup and desserts go on a plate, and each has its own spot on the counter. Grab the cup or plate first, then add each step in order. Click a station or press the key shown on it. **Tab** switches between the Drinks and Desserts station panels, and pressing any station's key switches for you. The ticket ticks off each correct step, and the next one is highlighted. Liquids swirl together as you pour, so milk and espresso blend into a latte colour. Foam and toppings stay on top. Serving finishes the stirring, so even a quick serve arrives fully mixed.
 3. **Serve it** with the Serve button or **Space**.
    - **Perfect:** exactly right, in order. Full price plus a tip, and a faster drink means a bigger tip.
    - **Right drink, wrong order:** full price, no tip.
@@ -60,7 +60,9 @@ Z Chai      X Whipped Cream C Drizzle   V Cinnamon
 
 ## Upgrades and recipes
 
-You start with Espresso, Americano and Latte. A recipe joins the menu as soon as you own every station it needs.
+You start with Espresso, Doppio (a double shot), Americano, Latte and Flat White (two shots with steamed milk). A recipe joins the menu as soon as you own every station it needs.
+
+From day 2, some guests ask for an **extra shot** in any espresso drink. Their bubble shows a **+1 shot** tag, and the ticket lists one more Espresso right after the recipe's last shot. It costs $1 more, and leaving the extra shot out counts as a wrong order.
 
 | Upgrade | Cost | Adds |
 | --- | --- | --- |

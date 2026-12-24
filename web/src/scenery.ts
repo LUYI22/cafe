@@ -187,8 +187,10 @@ function board(g: G, x: number, w: number, title: string, items: Recipe[], fresh
     }
     return;
   }
-  const perColumn = 10;
-  const twoColumns = items.length > perColumn;
+  // up to 10 rows a column; a fully stocked drinks board squeezes in an 11th
+  const perColumn = items.length > 20 ? 11 : 10;
+  const rowStep = perColumn > 10 ? 14.8 : 16;
+  const twoColumns = items.length > 10;
   const columnWidth = twoColumns ? (w - 24) / 2 : w - 32;
   for (let i = 0; i < items.length && i < perColumn * 2; i++) {
     const recipe = items[i];
@@ -196,7 +198,7 @@ function board(g: G, x: number, w: number, title: string, items: Recipe[], fresh
     const row = i % perColumn;
     const left = twoColumns ? x + 16 + column * (columnWidth + 4) : x + 16;
     const right = left + columnWidth - (twoColumns ? 6 : 0);
-    const y = 118 + row * 16;
+    const y = 118 + row * rowStep;
     const isNew = fresh.includes(recipe);
     const color = isNew ? rgb(255, 214, 120) : rgb(238, 232, 214);
     const f = font(twoColumns ? 10 : 11, false);

@@ -95,8 +95,10 @@
   }
   var RECIPES = [
     recipe("ESPRESSO", "Espresso", 3, "MUG", "ESPRESSO"),
+    recipe("DOPPIO", "Doppio", 4, "MUG", "ESPRESSO", "ESPRESSO"),
     recipe("AMERICANO", "Americano", 4, "MUG", "ESPRESSO", "WATER"),
     recipe("LATTE", "Latte", 5, "MUG", "ESPRESSO", "STEAMED_MILK"),
+    recipe("FLAT_WHITE", "Flat White", 6, "MUG", "ESPRESSO", "ESPRESSO", "STEAMED_MILK"),
     recipe("MACCHIATO", "Macchiato", 5, "MUG", "ESPRESSO", "FOAM"),
     recipe("CAPPUCCINO", "Cappuccino", 6, "MUG", "ESPRESSO", "STEAMED_MILK", "FOAM"),
     recipe("VANILLA_LATTE", "Vanilla Latte", 6, "MUG", "VANILLA", "ESPRESSO", "STEAMED_MILK"),
@@ -121,7 +123,22 @@
     recipe("SUGAR_WAFFLE", "Sugar Waffle", 5, "PLATE", "WAFFLE", "OVEN", "SUGAR"),
     recipe("BERRY_WAFFLE", "Berry Waffle", 7, "PLATE", "WAFFLE", "OVEN", "CREAM", "STRAWBERRY")
   ];
+  var extraShots = /* @__PURE__ */ new Map();
+  function canAddShot(r) {
+    return !r.dessert && !r.base && r.steps.includes(ing("ESPRESSO"));
+  }
+  function withExtraShot(r) {
+    let extra = extraShots.get(r);
+    if (!extra) {
+      const steps = [...r.steps];
+      steps.splice(steps.lastIndexOf(ing("ESPRESSO")) + 1, 0, ing("ESPRESSO"));
+      extra = { id: `${r.id}+SHOT`, title: `${r.title} + extra shot`, price: r.price + 1, steps, dessert: false, base: r };
+      extraShots.set(r, extra);
+    }
+    return extra;
+  }
   function recipeById(id) {
+    if (id.endsWith("+SHOT")) return withExtraShot(recipeById(id.slice(0, -5)));
     const found = RECIPES.find((r) => r.id === id);
     if (!found) {
       throw new Error(`Unknown recipe ${id}`);
@@ -1197,6 +1214,18 @@
       }
     }
     /**
+     * Finishes every pour and stir at once. Called when the order is served: from then on the cup
+     * is drawn flying, on a tray or on a table and no longer animates, so it must be fully mixed.
+     */
+    settle() {
+      this.cupGrow = 1;
+      for (const layer of this.layers) {
+        layer.grow = 1;
+        layer.mix = 1;
+      }
+      this.blend = this.targetColor();
+    }
+    /**
      * What the liquid looks like once stirred: a pigment-weighted average of the ingredients,
      * lightened by however much of it is water. Plain water stays blue.
      */
@@ -1556,8 +1585,9 @@
       }
       return;
     }
-    const perColumn = 10;
-    const twoColumns = items.length > perColumn;
+    const perColumn = items.length > 20 ? 11 : 10;
+    const rowStep = perColumn > 10 ? 14.8 : 16;
+    const twoColumns = items.length > 10;
     const columnWidth = twoColumns ? (w - 24) / 2 : w - 32;
     for (let i = 0; i < items.length && i < perColumn * 2; i++) {
       const recipe2 = items[i];
@@ -1565,7 +1595,7 @@
       const row = i % perColumn;
       const left = twoColumns ? x + 16 + column * (columnWidth + 4) : x + 16;
       const right = left + columnWidth - (twoColumns ? 6 : 0);
-      const y = 118 + row * 16;
+      const y = 118 + row * rowStep;
       const isNew = fresh.includes(recipe2);
       const color = isNew ? rgb(255, 214, 120) : rgb(238, 232, 214);
       const f = font(twoColumns ? 10 : 11, false);
@@ -2159,6 +2189,9 @@
         drinkOrder = this.pick(drinks);
         dessertOrder = this.pick(desserts);
       }
+      if (drinkOrder && this.progress.day >= 2 && canAddShot(drinkOrder) && Math.random() < 0.22) {
+        drinkOrder = withExtraShot(drinkOrder);
+      }
       const steps = (drinkOrder?.steps.length ?? 0) + (dessertOrder?.steps.length ?? 0);
       const patience = (30 + steps * 5.5) * (this.progress.has(upgradeById("COMFY_CHAIRS")) ? 1.3 : 1) * (1 + this.progress.coziness() / 100) * (sit ? 1.25 : 1) * Math.max(0.72, 1 - (this.progress.day - 1) * 0.025);
       const spot = sit ? seat : slot;
@@ -2296,6 +2329,8 @@
       this.earned += price;
       this.tips += tip;
       this.progress.coins += price + tip;
+      this.drink.settle();
+      this.plate.settle();
       const items = [];
       const fromX = [];
       if (wantsDrink) {
@@ -2840,17 +2875,20 @@
       if (c.drinkOrder && c.dessertOrder) {
         drawDrink(g, this.preview(c.drinkOrder), x + 19, y + h - 16, 0.27, this.time);
         drawDrink(g, this.preview(c.dessertOrder), x + 37, y + h - 10, 0.23, this.time);
-        text(g, c.drinkOrder.title, textX, y + 21, fit(g, c.drinkOrder.title, BOLD_13, textW), INK);
+        const first = c.drinkOrder.base?.title ?? c.drinkOrder.title;
+        text(g, first, textX, y + 21, fit(g, first, BOLD_13, textW), INK);
         const second = `+ ${c.dessertOrder.title}`;
         text(g, second, textX, y + 37, fit(g, second, BOLD_13, textW), INK);
         text(g, `${c.name}  \xB7  $${c.price()}`, textX, y + 53, TINY, SOFT_INK);
       } else {
         const only = c.drinkOrder ?? c.dessertOrder;
         drawDrink(g, this.preview(only), x + 28, y + h - 12, only.dessert ? 0.28 : 0.33, this.time);
-        text(g, only.title, textX, y + 26, fit(g, only.title, BOLD_15, textW), INK);
+        const title = only.base?.title ?? only.title;
+        text(g, title, textX, y + 26, fit(g, title, BOLD_15, textW), INK);
         text(g, `${c.name}  \xB7  $${c.price()}`, textX, y + 46, SMALL, SOFT_INK);
       }
       this.drawPatienceBar(g, c, textX, y + 62, textW - 4, 9);
+      if (c.drinkOrder?.base) this.drawShotBadge(g, x + 4, y + 5);
       if (isSelected) this.drawMakingTag(g, cx, y - 12);
     }
     drawSeatBubble(g, c) {
@@ -2867,6 +2905,7 @@
         drawDrink(g, this.preview(only), cx, y + 38, only.dessert ? 0.2 : 0.22, this.time);
       }
       this.drawPatienceBar(g, c, x + 7, y + 42, w - 14, 6);
+      if (c.drinkOrder?.base) this.drawShotBadge(g, x + w - 30, y - 8);
       if (isSelected) this.drawMakingTag(g, cx, y - 13);
     }
     drawBubbleShape(g, x, y, w, h, cx, selected) {
@@ -2882,6 +2921,11 @@
       const bar = frac > 0.5 ? GREEN : frac > 0.25 ? ORANGE : RED;
       fillRRect(g, x, y, w, h, h, rgb(236, 226, 210));
       fillRRect(g, x, y, Math.max(h, w * frac), h, h, bar);
+    }
+    /** A little "+1 shot" tag on an order bubble for a guest who wants an extra espresso shot. */
+    drawShotBadge(g, x, y) {
+      fillRRect(g, x, y, 42, 16, 16, rgb(96, 56, 34));
+      centered(g, "+1 shot", x + 21, y + 12, font(10), WHITE);
     }
     drawMakingTag(g, cx, y) {
       fillRRect(g, cx - 32, y, 64, 20, 20, ORANGE);
@@ -2950,11 +2994,12 @@
       }
       const where = guest.seated ? `Table ${Math.floor(guest.spot / 2) + 1}` : "Counter";
       rightAligned(g, `${guest.name}  \xB7  ${where}`, x + w - 22, y + 30, SMALL, SOFT_INK);
-      const title = guest.orderTitle();
+      const both = guest.drinkOrder !== null && guest.dessertOrder !== null;
+      const extraShot = guest.drinkOrder?.base !== void 0;
+      const title = both && extraShot ? `${guest.drinkOrder.base.title} + ${guest.dessertOrder.title}` : guest.orderTitle();
       text(g, title, x + 22, y + 64, fit(g, title, H2, w - 44), INK);
       text(g, `$${guest.price()} + tip if made exactly in order`, x + 22, y + 86, SMALL, SOFT_INK);
       fillRect(g, x + 22, y + 98, w - 44, 1.5, LINE);
-      const both = guest.drinkOrder !== null && guest.dessertOrder !== null;
       const rows = guest.stepCount();
       const headers = both ? 2 * 18 : 0;
       const rowH = Math.min(40, (h - 108 - 44 - headers) / rows);
@@ -2967,6 +3012,7 @@
         if (!recipe2) return;
         if (both) {
           text(g, p === 0 ? "DRINK" : "DESSERT", x + 22, rowY + 13, BOLD_11, SOFT_INK);
+          if (p === 0 && extraShot) text(g, "+1 extra shot", x + 70, rowY + 13, BOLD_11, rgb(150, 90, 50));
           rowY += 18;
         }
         const made = builder.steps();
@@ -3035,14 +3081,16 @@
       }
       drawIcon(g, step, x + 64, cy, Math.min(12, rowH * 0.34), true);
       text(g, step.label, x + 84, cy + 5, rowH < 30 ? BOLD_13 : BOLD_15, done ? SOFT_INK : INK);
-      this.drawKeyCap(g, step.key, x + w - 42, cy - 11);
+      const capH = Math.min(21, rowH - 3);
+      this.drawKeyCap(g, step.key, x + w - 42, cy - capH / 2, capH);
     }
-    drawKeyCap(g, key, x, y) {
-      fillRRect(g, x, y + 2, 24, 22, 7, rgb(236, 226, 210));
-      fillRRect(g, x, y, 24, 21, 7, WHITE);
+    /** A keyboard key showing a station's shortcut; `h` shrinks it to fit tight ticket rows. */
+    drawKeyCap(g, key, x, y, h = 21) {
+      fillRRect(g, x, y + 2, 24, h + 1, 7, rgb(236, 226, 210));
+      fillRRect(g, x, y, 24, h, 7, WHITE);
       setStroke(g, LINE, 1, false);
-      strokeRRect(g, x, y, 24, 21, 7);
-      centered(g, key, x + 12, y + 15, BOLD_11, SOFT_INK);
+      strokeRRect(g, x, y, 24, h, 7);
+      centered(g, key, x + 12, y + h / 2 + 4, h < 18 ? font(10) : BOLD_11, SOFT_INK);
     }
     // ---------------------------------------------------------------- build stations
     drawDrinkStation(g) {
