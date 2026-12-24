@@ -3,14 +3,14 @@ import { BLACK, Color, WHITE, alpha, css, mix, rgb } from "./color";
 import { Look, Recipe } from "./data";
 import {
   G, centered, fillEllipse, fillRRect, fillRect, fit, font, gradientRect, line, polyPath, rightAligned, setFill,
-  setStroke, strokeEllipse, text,
+  setStroke, strokeEllipse, text, textWidth,
 } from "./gfx";
 
 /** The fixed stage everything is drawn on; it is scaled to fit the window. */
 export const W = 1280;
 export const H = 800;
 
-export const SLOT_X = [482, 646, 810];
+export const SLOT_X = [492, 650, 808];
 export const SEAT_X = [922, 1008, 1070, 1156];
 export const TABLE_X = [965, 1113];
 const LIGHT_X = [482, 646, 810, 965, 1113];
@@ -170,8 +170,8 @@ export function art(g: G, look: Look): void {
 
 /** The drinks board and, right beside it, a separate dessert board. */
 export function menuBoards(g: G, menu: readonly Recipe[], fresh: readonly Recipe[], dessertsUnlocked: boolean): void {
-  board(g, 14, 226, "~ DRINKS ~", menu.filter((r) => !r.dessert), fresh, null);
-  board(g, 246, 150, "~ DESSERTS ~", menu.filter((r) => r.dessert), fresh,
+  board(g, 8, 254, "~ DRINKS ~", menu.filter((r) => !r.dessert), fresh, null);
+  board(g, 268, 142, "~ DESSERTS ~", menu.filter((r) => r.dessert), fresh,
     dessertsUnlocked ? null : ["Coming soon!", "Unlock the", "Pastry Case"]);
 }
 
@@ -191,13 +191,16 @@ function board(g: G, x: number, w: number, title: string, items: Recipe[], fresh
   const perColumn = items.length > 20 ? 11 : 10;
   const rowStep = perColumn > 10 ? 14.8 : 16;
   const twoColumns = items.length > 10;
-  const columnWidth = twoColumns ? (w - 24) / 2 : w - 32;
+  // text sits 13-14px in from the board's edges (inside the frame), with an 8px gap between columns
+  const pad = twoColumns ? 14 : 13;
+  const gap = 8;
+  const columnWidth = twoColumns ? (w - pad * 2 - gap) / 2 : w - pad * 2;
   for (let i = 0; i < items.length && i < perColumn * 2; i++) {
     const recipe = items[i];
     const column = Math.floor(i / perColumn);
     const row = i % perColumn;
-    const left = twoColumns ? x + 16 + column * (columnWidth + 4) : x + 16;
-    const right = left + columnWidth - (twoColumns ? 6 : 0);
+    const left = x + pad + column * (columnWidth + gap);
+    const right = left + columnWidth;
     const y = 118 + row * rowStep;
     const isNew = fresh.includes(recipe);
     const color = isNew ? rgb(255, 214, 120) : rgb(238, 232, 214);
@@ -208,8 +211,10 @@ function board(g: G, x: number, w: number, title: string, items: Recipe[], fresh
       emojiStar(g, left + 5, y - 4, 10);
       textLeft += 13;
     }
-    text(g, recipe.title, textLeft, y, fit(g, recipe.title, f, right - textLeft - 18), color);
-    rightAligned(g, `$${recipe.price}`, right, y, f, rgb(214, 206, 180));
+    const price = `$${recipe.price}`;
+    const nameRoom = right - textLeft - textWidth(g, price, f) - 5;
+    text(g, recipe.title, textLeft, y, fit(g, recipe.title, f, nameRoom), color);
+    rightAligned(g, price, right, y, f, rgb(214, 206, 180));
   }
 }
 
@@ -279,7 +284,8 @@ export function counter(g: G, look: Look): void {
 export function plant(g: G, look: Look, time: number): void {
   const kind = look.plant.id;
   if (kind === "PLANT_NONE") return;
-  const x = 412, base = 290;
+  // on the counter between the first two counter guests
+  const x = 571, base = 290;
   const sway = Math.sin(time * 1.1) * 1.5;
   let pot = rgb(196, 116, 80);
   switch (kind) {

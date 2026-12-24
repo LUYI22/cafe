@@ -1392,7 +1392,7 @@
   // src/scenery.ts
   var W = 1280;
   var H = 800;
-  var SLOT_X = [482, 646, 810];
+  var SLOT_X = [492, 650, 808];
   var SEAT_X = [922, 1008, 1070, 1156];
   var TABLE_X = [965, 1113];
   var LIGHT_X = [482, 646, 810, 965, 1113];
@@ -1562,11 +1562,11 @@
     }
   }
   function menuBoards(g, menu, fresh, dessertsUnlocked) {
-    board(g, 14, 226, "~ DRINKS ~", menu.filter((r) => !r.dessert), fresh, null);
+    board(g, 8, 254, "~ DRINKS ~", menu.filter((r) => !r.dessert), fresh, null);
     board(
       g,
-      246,
-      150,
+      268,
+      142,
       "~ DESSERTS ~",
       menu.filter((r) => r.dessert),
       fresh,
@@ -1588,13 +1588,15 @@
     const perColumn = items.length > 20 ? 11 : 10;
     const rowStep = perColumn > 10 ? 14.8 : 16;
     const twoColumns = items.length > 10;
-    const columnWidth = twoColumns ? (w - 24) / 2 : w - 32;
+    const pad = twoColumns ? 14 : 13;
+    const gap = 8;
+    const columnWidth = twoColumns ? (w - pad * 2 - gap) / 2 : w - pad * 2;
     for (let i = 0; i < items.length && i < perColumn * 2; i++) {
       const recipe2 = items[i];
       const column = Math.floor(i / perColumn);
       const row = i % perColumn;
-      const left = twoColumns ? x + 16 + column * (columnWidth + 4) : x + 16;
-      const right = left + columnWidth - (twoColumns ? 6 : 0);
+      const left = x + pad + column * (columnWidth + gap);
+      const right = left + columnWidth;
       const y = 118 + row * rowStep;
       const isNew = fresh.includes(recipe2);
       const color = isNew ? rgb(255, 214, 120) : rgb(238, 232, 214);
@@ -1604,8 +1606,10 @@
         emojiStar(g, left + 5, y - 4, 10);
         textLeft += 13;
       }
-      text(g, recipe2.title, textLeft, y, fit(g, recipe2.title, f, right - textLeft - 18), color);
-      rightAligned(g, `$${recipe2.price}`, right, y, f, rgb(214, 206, 180));
+      const price = `$${recipe2.price}`;
+      const nameRoom = right - textLeft - textWidth(g, price, f) - 5;
+      text(g, recipe2.title, textLeft, y, fit(g, recipe2.title, f, nameRoom), color);
+      rightAligned(g, price, right, y, f, rgb(214, 206, 180));
     }
   }
   function door(g, open) {
@@ -1690,7 +1694,7 @@
   function plant(g, look, time) {
     const kind = look.plant.id;
     if (kind === "PLANT_NONE") return;
-    const x = 412, base = 290;
+    const x = 571, base = 290;
     const sway = Math.sin(time * 1.1) * 1.5;
     let pot = rgb(196, 116, 80);
     switch (kind) {
@@ -2868,7 +2872,7 @@
     drawOrderBubble(g, c) {
       const cx = c.x + c.jitter(this.time);
       const isSelected = c === this.selected;
-      const w = 160, h = 82;
+      const w = 156, h = 82;
       const x = cx - w / 2, y = 64;
       const textX = x + 54, textW = w - 62;
       this.drawBubbleShape(g, x, y, w, h, cx, isSelected);
@@ -2882,7 +2886,7 @@
         text(g, `${c.name}  \xB7  $${c.price()}`, textX, y + 53, TINY, SOFT_INK);
       } else {
         const only = c.drinkOrder ?? c.dessertOrder;
-        drawDrink(g, this.preview(only), x + 28, y + h - 12, only.dessert ? 0.28 : 0.33, this.time);
+        drawDrink(g, this.preview(only), x + (only.dessert ? 28 : 25), y + h - 12, only.dessert ? 0.28 : 0.31, this.time);
         const title = only.base?.title ?? only.title;
         text(g, title, textX, y + 26, fit(g, title, BOLD_15, textW), INK);
         text(g, `${c.name}  \xB7  $${c.price()}`, textX, y + 46, SMALL, SOFT_INK);

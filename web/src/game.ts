@@ -1160,7 +1160,7 @@ export class Game {
   private drawOrderBubble(g: G, c: Customer): void {
     const cx = c.x + c.jitter(this.time);
     const isSelected = c === this.selected;
-    const w = 160, h = 82;
+    const w = 156, h = 82;
     const x = cx - w / 2, y = 64;
     const textX = x + 54, textW = w - 62;
     this.drawBubbleShape(g, x, y, w, h, cx, isSelected);
@@ -1175,7 +1175,7 @@ export class Game {
       text(g, `${c.name}  ·  $${c.price()}`, textX, y + 53, TINY, SOFT_INK);
     } else {
       const only = (c.drinkOrder ?? c.dessertOrder)!;
-      drawDrink(g, this.preview(only), x + 28, y + h - 12, only.dessert ? 0.28 : 0.33, this.time);
+      drawDrink(g, this.preview(only), x + (only.dessert ? 28 : 25), y + h - 12, only.dessert ? 0.28 : 0.31, this.time);
       const title = only.base?.title ?? only.title;
       text(g, title, textX, y + 26, fit(g, title, BOLD_15, textW), INK);
       text(g, `${c.name}  ·  $${c.price()}`, textX, y + 46, SMALL, SOFT_INK);
