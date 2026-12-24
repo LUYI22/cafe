@@ -3,6 +3,8 @@ import { MAX_COMFORT, Placed, STARTER_FURNITURE, clampPlacement, furnitureById }
 import {
   LEVEL_COMFORT, MAX_FLOORS, ROOM_COMFORT, ROOM_TYPES, RoomType, SLOTS_PER_FLOOR, STYLES, StyleId, roomBounds,
 } from "./house";
+import { GOALS_PER_DAY, Goal, GoalKind } from "./goals";
+import { REGULARS, heartsFor } from "./regulars";
 import { PET_COLORS, PetData, SPECIES, Species } from "./pet";
 import {
   Decor, Ingredient, Look, MAX_COZINESS, Recipe, RECIPES, Upgrade, decorById, defaultLook, isStarter, upgradeById,
@@ -42,6 +44,22 @@ export class Progress {
   petPlays = 0;
   petPats = 0;
   petGiftDay = 0;
+
+  /** Friendship points with each regular you've met, and how many hearts have been rewarded. */
+  readonly friends = new Map<string, number>();
+  readonly friendGifts = new Map<string, number>();
+  /** Regulars who already came in today, so each visits at most once a day. */
+  regularsDay = 0;
+  regularsToday: string[] = [];
+  /** Today's goals, and how many days in a row every goal was finished. */
+  goals: Goal[] = [];
+  goalsDay = 0;
+  streak = 0;
+  bestStreak = 0;
+
+  hearts(id: string): number {
+    return heartsFor(this.friends.get(id) ?? 0);
+  }
 
   /** A shift that was saved part-way through, so Continue can pick it back up. */
   inShift = false;
@@ -164,6 +182,10 @@ export class Progress {
       },
       pet: this.pet,
       petCare: { fed: this.petFedDay, day: this.petCareDay, plays: this.petPlays, pats: this.petPats, gift: this.petGiftDay },
+      friends: Object.fromEntries(this.friends),
+      friendGifts: Object.fromEntries(this.friendGifts),
+      regulars: { day: this.regularsDay, today: this.regularsToday },
+      goals: { day: this.goalsDay, list: this.goals, streak: this.streak, best: this.bestStreak },
       inShift: this.inShift,
       shift: this.inShift ? {
         time: this.shiftTime,
@@ -229,6 +251,7 @@ export class Progress {
         progress.barista.topColor = oldOutfit;
       }
       loadHouse(progress, data);
+      loadFriends(progress, data);
       const pet = data.pet;
       if (pet && SPECIES.some((s) => s.id === pet.species)) {
         progress.pet = {
@@ -345,5 +368,40 @@ function loadHouse(progress: Progress, data: any): void {
   } else if (Array.isArray(data.placed)) {
     // the home before it had rooms was one wide room: keep it as a spacious bedroom
     progress.house = { style: null, floors: 1, rooms: [{ type: "bedroom", level: 3, placed: loadPlaced(data.placed, 3, counts) }, null] };
+  }
+}
+
+const GOAL_KINDS: readonly GoalKind[] = ["serve", "perfect", "tips", "drink", "dessert", "regular", "run", "calm"];
+
+function loadFriends(progress: Progress, data: any): void {
+  const known = (id: string) => REGULARS.some((r) => r.id === id);
+  for (const [id, points] of Object.entries(data.friends ?? {})) {
+    if (known(id)) progress.friends.set(id, Math.max(0, Math.min(99, Number(points) || 0)));
+  }
+  for (const [id, hearts] of Object.entries(data.friendGifts ?? {})) {
+    if (known(id)) progress.friendGifts.set(id, Math.max(0, Math.min(5, Number(hearts) || 0)));
+  }
+  progress.regularsDay = Number(data.regulars?.day) || 0;
+  progress.regularsToday = Array.isArray(data.regulars?.today) ? data.regulars.today.filter((id: unknown) => known(String(id))) : [];
+  const goals = data.goals;
+  if (goals) {
+    progress.goalsDay = Number(goals.day) || 0;
+    progress.streak = Math.max(0, Number(goals.streak) || 0);
+    progress.bestStreak = Math.max(progress.streak, Number(goals.best) || 0);
+    if (Array.isArray(goals.list)) {
+      progress.goals = goals.list
+        .filter((g: any) => g && GOAL_KINDS.includes(g.kind))
+        .slice(0, GOALS_PER_DAY)
+        .map((g: any): Goal => ({
+          kind: g.kind,
+          target: Math.max(1, Number(g.target) || 1),
+          count: Math.max(0, Number(g.count) || 0),
+          reward: Math.max(0, Number(g.reward) || 0),
+          recipe: typeof g.recipe === "string" ? g.recipe : undefined,
+          recipeTitle: typeof g.recipeTitle === "string" ? g.recipeTitle : undefined,
+          done: Boolean(g.done),
+          failed: Boolean(g.failed),
+        }));
+    }
   }
 }

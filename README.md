@@ -29,7 +29,7 @@ When you start a new café, you first **make your barista**. Pick a boy or girl 
    - **Wrong order:** the guest hands back whatever was wrong and loses some patience. Use **Trash** (**Backspace**) to start over. It throws away whichever of the cup or plate you touched last.
 4. **Seated guests** need their order carried to the table. Without a waitress you carry it yourself, and the counter pauses for a moment. Seated guests wait 25% longer and stay a little while to enjoy their order.
 5. **Watch the patience bars.** Guests who wait too long walk out.
-6. **Close up.** Each day lasts about 100 seconds. Then you get a summary with a star rating, and the end-of-day screen with four tabs: **Upgrades**, **Staff**, **Decorate** and **Barista**.
+6. **Close up.** Each day lasts about 100 seconds. Then you get a summary with a star rating, and the end-of-day screen with five tabs: **Upgrades**, **Staff**, **Regulars**, **Decorate** and **Barista**.
 7. **Head home.** Spend the evening at home with your pet, then **Sleep** to start the next day.
 
 ### Saving and closing early
@@ -82,6 +82,32 @@ Some combinations unlock more recipes, such as Iced Caramel Latte (Syrup Shelf +
 ## Staff
 
 **Marigold the waitress** costs $120 to hire and $12 in wages at the end of each day. When she's on the team, finished orders for seated guests go onto her tray. She walks them to the table while you keep working, and those guests tip 20% more. You can let her go and rehire her from the Staff tab at any time.
+
+## Regulars
+
+Six neighbours become regulars. Each has a name, their own outfit and favourite orders. The first comes on day 1 and another joins each day up to day 6. A regular drops in at most once a day and has a ♥ next to their name in the order bubble. The ticket shows how many hearts you have with them.
+
+| Regular | From | Favourites |
+| --- | --- | --- |
+| Juniper | Day 1 | Latte, Vanilla Latte, Matcha Latte |
+| Bramble | Day 2 | Americano, Doppio, Dirty Chai |
+| Poppy | Day 3 | Hot Chocolate, Mocha, Mocha Supreme |
+| Milo | Day 4 | Cappuccino, Iced Latte, Iced Caramel Latte |
+| Hazel | Day 5 | Macchiato, Caramel Macchiato, Chai Latte |
+| Fig | Day 6 | Espresso, Flat White, Mocha Supreme |
+
+- A regular usually orders the fanciest favourite your café can make, so their order changes as you buy upgrades.
+- **Friendship.** A correct order earns 1 point and a perfect one 2. Every 3 points is a heart, up to 5. A walkout costs a point, but hearts you've earned keep their rewards.
+- **Rewards.** Each new heart brings a thank-you message and coins ($15 per heart level). Friends tip 10% more for each heart. At five hearts they bring a present for your home: a monstera, a globe, fairy lights, a beanbag, a record player or an aquarium.
+- The **Regulars** tab at the end of the day shows everyone you've met, their hearts and what they love.
+
+## Daily goals
+
+Each shift comes with three goals, shown on the front of the counter. For example: serve 8 guests, make 5 perfect orders, earn $40 in tips, serve 2 Lattes, serve desserts, make a regular happy, get perfect orders in a row, or serve guests with no walkouts. Goals get a little harder each day.
+
+- Each finished goal pays coins straight away.
+- Finish **all three** and your **streak** grows. The streak shows with a flame in the top bar, and the closing bonus is $15 per day of streak, up to $150.
+- Miss one and the streak starts again from zero. The end-of-day card shows how each goal went.
 
 ## Decorating
 
@@ -152,7 +178,7 @@ The game's source lives in `web/src`:
 | `game.ts` | The game itself: screens (title, barista creator, shift, end of day; the home lives in `home.ts`), orders, serving, the shop and all the screen drawing |
 | `data.ts` | Game data: stations, recipes, upgrades and decorations |
 | `drink.ts` | The cup or plate being built, layer by layer, and how liquids blend |
-| `character.ts` | The character parts (ears, fur, eyes, hair, hats, glasses, aprons) and how to draw a character or a round portrait |
+| `character.ts` | The character parts (body, ears, fur, eyes, hair, hats, glasses, tops, dresses, bottoms, shoes) and how to draw a character or a round portrait |
 | `customizer.ts` | The barista creator screen and wardrobe purchases |
 | `audio.ts` | Sound effects and the background music, made with the Web Audio API |
 | `home.ts` | The home screen: rooms, decorating, the house map, choosing a style, the pet's day and adopting a pet |
@@ -161,9 +187,11 @@ The game's source lives in `web/src`:
 | `pet.ts` | Pets: species, colours, names, drawing (with legs) and walking around |
 | `ui.ts` | The shared colours and rounded buttons |
 | `customer.ts` | Guests: walking, sitting, patience and reactions |
+| `regulars.ts` | The six regulars: looks, favourite orders, friendship hearts and gifts |
+| `goals.ts` | Daily goals, their rewards and the streak bonus |
 | `waitress.ts` | The waitress and her deliveries |
 | `scenery.ts` | The room: wall, decorations, menu boards, tables and counter |
-| `progress.ts` | Coins, day, upgrades, staff, decorations, your barista, your home and pet, and the save |
+| `progress.ts` | Coins, day, upgrades, staff, decorations, your barista, your home and pet, friendships, goals and streaks, and the save |
 | `art.ts` | Drawing for cups, plates, desserts, station icons, coins and stars |
 | `gfx.ts`, `color.ts` | Small canvas and colour helpers |
 

@@ -1,6 +1,7 @@
 import { Look, drawCharacter, randomGuest } from "./character";
 import { Recipe } from "./data";
 import { Drink } from "./drink";
+import { Regular } from "./regulars";
 import { G } from "./gfx";
 
 export type CustomerState = "entering" | "waiting" | "awaitingDelivery" | "served" | "leaving";
@@ -30,12 +31,12 @@ function pick<T>(items: readonly T[]): T {
  * stand at the counter; seated guests take a table and stay a little while after being served.
  */
 export class Customer {
-  readonly name = pick(NAMES);
+  readonly name: string;
   readonly maxPatience: number;
   /** What was delivered to a seated guest, drawn on their table while they enjoy it. */
   readonly tableItems: Drink[] = [];
   /** Ears, fur, hair, hat and so on, picked at random so every guest looks different. */
-  readonly look: Look = randomGuest();
+  readonly look: Look;
 
   x = OFFSTAGE_X + randInt(60);
   state: CustomerState = "entering";
@@ -55,7 +56,11 @@ export class Customer {
     readonly drinkOrder: Recipe | null,
     readonly dessertOrder: Recipe | null,
     patience: number,
+    /** Set when this guest is one of the café's regulars. */
+    readonly regular: Regular | null = null,
   ) {
+    this.name = regular?.name ?? pick(NAMES);
+    this.look = regular?.look ?? randomGuest();
     this.maxPatience = patience;
     this.patience = patience;
   }

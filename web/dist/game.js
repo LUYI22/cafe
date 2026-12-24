@@ -376,7 +376,7 @@
     g.beginPath();
     g.arc(cx, cy, r, 0, Math.PI * 2);
   }
-  function drawCharacter(g, cx, top, scale, look, o = {}) {
+  function drawCharacter(g, cx, top, scale, look2, o = {}) {
     const mood = o.mood ?? "normal";
     const time = o.time ?? 0;
     g.save();
@@ -384,20 +384,20 @@
     g.scale(scale, scale);
     g.lineCap = "round";
     g.lineJoin = "round";
-    backEars(g, look);
-    if (look.hair === "long") longHairBack(g, look.hairColor);
-    legs(g, look, o.walk);
-    body(g, look, o.apron ?? false);
-    head(g, look);
+    backEars(g, look2);
+    if (look2.hair === "long") longHairBack(g, look2.hairColor);
+    legs(g, look2, o.walk);
+    body(g, look2, o.apron ?? false);
+    head(g, look2);
     const blink = Math.floor(time * 10 + (o.seed ?? 0)) % 37 === 0;
-    face(g, look, mood, blink);
-    hairFront(g, look);
-    if (look.ears === "pup") pupEars(g, look.fur);
-    glasses(g, look.glasses);
-    hat(g, look.hat);
+    face(g, look2, mood, blink);
+    hairFront(g, look2);
+    if (look2.ears === "pup") pupEars(g, look2.fur);
+    glasses(g, look2.glasses);
+    hat(g, look2.hat);
     g.restore();
   }
-  function drawPortrait(g, cx, cy, r, look, o = {}) {
+  function drawPortrait(g, cx, cy, r, look2, o = {}) {
     setFill(g, o.bg ?? rgb(244, 232, 210));
     circle(g, cx, cy, r);
     g.fill();
@@ -405,7 +405,7 @@
     circle(g, cx, cy, r);
     g.clip();
     const s = r / 40;
-    drawCharacter(g, cx, cy - 40 * s, s, look, o);
+    drawCharacter(g, cx, cy - 40 * s, s, look2, o);
     g.restore();
     if (o.ring !== null) {
       setStroke(g, o.ring ?? rgb(226, 210, 184), Math.max(1.5, r * 0.07));
@@ -419,12 +419,12 @@
   function outline(fur) {
     return alpha(mix(fur, BLACK, 0.38), 0.55);
   }
-  function backEars(g, look) {
-    const fur = look.fur;
+  function backEars(g, look2) {
+    const fur = look2.fur;
     const inner = innerEar(fur);
     setStroke(g, outline(fur), 1.2);
     for (const s of [-1, 1]) {
-      switch (look.ears) {
+      switch (look2.ears) {
         case "bear":
           setFill(g, fur);
           circle(g, s * 20, 21, 11);
@@ -481,21 +481,21 @@
   var FEET_Y = 130;
   var LEG_TOP = 98;
   var ANKLE = 124;
-  function legs(g, look, walk) {
+  function legs(g, look2, walk) {
     const swing = walk === void 0 ? 0 : Math.sin(walk);
-    const dress = isDress(look.top);
-    const pants = !dress && (look.bottom === "trousers" || look.bottom === "overalls");
-    const shorts = !dress && look.bottom === "shorts";
-    const cloth = look.bottomColor;
+    const dress = isDress(look2.top);
+    const pants = !dress && (look2.bottom === "trousers" || look2.bottom === "overalls");
+    const shorts = !dress && look2.bottom === "shorts";
+    const cloth = look2.bottomColor;
     for (const s of [-1, 1]) {
       const lift = walk === void 0 ? 0 : Math.max(0, s * swing) * 5;
       const x = s * 11 + (walk === void 0 ? 0 : s * swing * 2);
-      const w = look.body === "girl" ? 12 : 13;
+      const w = look2.body === "girl" ? 12 : 13;
       g.beginPath();
       g.roundRect(x - w / 2, LEG_TOP, w, ANKLE + 2 - LEG_TOP - lift, 6);
-      setFill(g, mix(look.fur, BLACK, 0.06));
+      setFill(g, mix(look2.fur, BLACK, 0.06));
       g.fill();
-      setStroke(g, alpha(mix(look.fur, BLACK, 0.4), 0.6), 1.3, false);
+      setStroke(g, alpha(mix(look2.fur, BLACK, 0.4), 0.6), 1.3, false);
       g.stroke();
       if (pants) {
         g.beginPath();
@@ -515,14 +515,14 @@
         setStroke(g, alpha(mix(cloth, BLACK, 0.35), 0.7), 1.1, false);
         g.stroke();
       }
-      shoe(g, look, x, s, lift);
+      shoe(g, look2, x, s, lift);
     }
   }
-  function shoe(g, look, x, s, lift) {
-    const c = look.shoeColor;
+  function shoe(g, look2, x, s, lift) {
+    const c = look2.shoeColor;
     const y = ANKLE + 1 - lift;
     const dark = mix(c, BLACK, 0.35);
-    switch (look.shoes) {
+    switch (look2.shoes) {
       case "boots":
         g.beginPath();
         g.roundRect(x - 7.5, y - 14, 15, 16, 4);
@@ -533,7 +533,7 @@
         fillEllipse(g, x + s * 2 - 10, y + 3, 20, 3.4, dark);
         break;
       case "sandals":
-        fillEllipse(g, x + s * 2 - 9, y - 4, 18, 9, mix(look.fur, BLACK, 0.06));
+        fillEllipse(g, x + s * 2 - 9, y - 4, 18, 9, mix(look2.fur, BLACK, 0.06));
         fillEllipse(g, x + s * 2 - 10, y + 2.5, 20, 3.6, dark);
         setStroke(g, c, 2.4);
         line(g, x + s * 2 - 7, y - 1, x + s * 2 + 7, y - 1);
@@ -610,10 +610,10 @@
     g.fillStyle = grad;
     g.fill();
   }
-  function body(g, look, apron) {
-    const top = look.top;
-    const girl = look.body === "girl";
-    const tc = look.topColor;
+  function body(g, look2, apron) {
+    const top = look2.top;
+    const girl = look2.body === "girl";
+    const tc = look2.topColor;
     const sleeveless = top === "sundress";
     const short = top === "tee" || top === "stripes" || top === "pinafore" || top === "party";
     const shirt = top === "pinafore" ? rgb(250, 248, 242) : tc;
@@ -625,7 +625,7 @@
       g.save();
       g.translate(s * 23, 81);
       g.rotate(s * -0.28);
-      fillEllipse(g, -7, -13, 14, 27, mix(look.fur, BLACK, 0.05));
+      fillEllipse(g, -7, -13, 14, 27, mix(look2.fur, BLACK, 0.05));
       if (!sleeveless) {
         const sc = mix(shirt, BLACK, 0.12);
         if (top === "party") {
@@ -701,7 +701,7 @@
         fillRect(g, -30, 101, 60, 5, mix(tc, BLACK, 0.1));
         break;
       case "sundress":
-        fillEllipse(g, -16, 52, 32, 22, mix(look.fur, BLACK, 0.04));
+        fillEllipse(g, -16, 52, 32, 22, mix(look2.fur, BLACK, 0.04));
         setStroke(g, tc, 3);
         line(g, -12, 70, -15, 60);
         line(g, 12, 70, 15, 60);
@@ -751,19 +751,19 @@
         setStroke(g, alpha(mix(tc, BLACK, 0.3), 0.5), 1.1, false);
         for (const x of [-16, -6, 6, 16]) line(g, x * 0.8, 98, x, hem - 2);
       }
-    } else if (look.bottom === "skirt" || look.bottom === "pleated" || look.bottom === "long") {
-      const bc = look.bottomColor;
-      const hem = look.bottom === "long" ? 124 : 116;
-      const hw = look.bottom === "pleated" ? 33 : look.bottom === "long" ? 29 : 31;
+    } else if (look2.bottom === "skirt" || look2.bottom === "pleated" || look2.bottom === "long") {
+      const bc = look2.bottomColor;
+      const hem = look2.bottom === "long" ? 124 : 116;
+      const hw = look2.bottom === "pleated" ? 33 : look2.bottom === "long" ? 29 : 31;
       skirtPath(g, 99, hem, hw, girl ? 22 : 25);
       fillCloth(g, bc, 99, hem);
       fillRect(g, girl ? -22 : -25, 99, girl ? 44 : 50, 3.5, mix(bc, BLACK, 0.14));
-      if (look.bottom === "pleated") {
+      if (look2.bottom === "pleated") {
         setStroke(g, alpha(mix(bc, BLACK, 0.35), 0.6), 1.1, false);
         for (const x of [-24, -12, 0, 12, 24]) line(g, x * 0.8, 103, x, hem - 1);
       }
-    } else if (look.bottom === "overalls") {
-      const bc = look.bottomColor;
+    } else if (look2.bottom === "overalls") {
+      const bc = look2.bottomColor;
       fillRRect(g, -13, 76, 26, 32, 5, bc);
       setStroke(g, bc, 3.2);
       line(g, -10, 78, -15, 61);
@@ -799,17 +799,17 @@
       g.stroke();
     }
     for (const s of [-1, 1]) {
-      setFill(g, look.fur);
+      setFill(g, look2.fur);
       circle(g, s * 24, 93, 6.2);
       g.fill();
-      setStroke(g, outline(look.fur), 1);
+      setStroke(g, outline(look2.fur), 1);
       g.stroke();
-      fillEllipse(g, s * 24 - 2.6, 93, 5.2, 3.2, mix(look.fur, WHITE, 0.35));
+      fillEllipse(g, s * 24 - 2.6, 93, 5.2, 3.2, mix(look2.fur, WHITE, 0.35));
     }
   }
   var GOLD_BUTTON = rgb(232, 196, 104);
-  function head(g, look) {
-    const fur = look.fur;
+  function head(g, look2) {
+    const fur = look2.fur;
     const grad = g.createRadialGradient(-9, 30, 3, 0, HEAD_Y, 38);
     grad.addColorStop(0, css(mix(fur, WHITE, 0.24)));
     grad.addColorStop(1, css(fur));
@@ -820,7 +820,7 @@
     g.stroke();
     fillEllipse(g, -22, 35, 44, 32, mix(fur, rgb(255, 242, 228), 0.72));
   }
-  function face(g, look, mood, blink) {
+  function face(g, look2, mood, blink) {
     for (const s of [-1, 1]) {
       const b = g.createRadialGradient(s * 19, 55, 0, s * 19, 55, 7.5);
       b.addColorStop(0, `rgba(240,136,140,${mood === "grumpy" ? 0.25 : 0.55})`);
@@ -828,9 +828,9 @@
       g.fillStyle = b;
       g.fillRect(s * 19 - 8, 47, 16, 16);
     }
-    const closedHappy = mood === "delighted" || look.eyes === "happy";
-    for (const s of [-1, 1]) eye(g, s * 11, 46, s, look.eyes, closedHappy, blink && !closedHappy);
-    if (look.body === "girl" && !closedHappy && !blink && look.eyes !== "lashes") {
+    const closedHappy = mood === "delighted" || look2.eyes === "happy";
+    for (const s of [-1, 1]) eye(g, s * 11, 46, s, look2.eyes, closedHappy, blink && !closedHappy);
+    if (look2.body === "girl" && !closedHappy && !blink && look2.eyes !== "lashes") {
       setStroke(g, INK, 1.4);
       for (const s of [-1, 1]) line(g, s * 15.6, 42, s * 18.6, 39.4);
     }
@@ -966,9 +966,9 @@
     setStroke(g, alpha(mix(hc, BLACK, 0.35), 0.5), 1);
     g.stroke();
   }
-  function hairFront(g, look) {
-    const hc = look.hairColor;
-    switch (look.hair) {
+  function hairFront(g, look2) {
+    const hc = look2.hairColor;
+    switch (look2.hair) {
       case "tuft":
         setFill(g, hc);
         for (const a of [-0.5, 0, 0.5]) {
@@ -2636,17 +2636,15 @@
     return items[randInt(items.length)];
   }
   var Customer = class {
-    constructor(seated, spot, spotX, drinkOrder, dessertOrder, patience) {
+    constructor(seated, spot, spotX, drinkOrder, dessertOrder, patience, regular = null) {
       this.seated = seated;
       this.spot = spot;
       this.spotX = spotX;
       this.drinkOrder = drinkOrder;
       this.dessertOrder = dessertOrder;
-      this.name = pick(NAMES);
+      this.regular = regular;
       /** What was delivered to a seated guest, drawn on their table while they enjoy it. */
       this.tableItems = [];
-      /** Ears, fur, hair, hat and so on, picked at random so every guest looks different. */
-      this.look = randomGuest();
       this.x = OFFSTAGE_X + randInt(60);
       this.state = "entering";
       this.shake = 0;
@@ -2655,6 +2653,8 @@
       this.gone = false;
       this.walkPhase = 0;
       this.leaveDelay = 0;
+      this.name = regular?.name ?? pick(NAMES);
+      this.look = regular?.look ?? randomGuest();
       this.maxPatience = patience;
       this.patience = patience;
     }
@@ -2919,11 +2919,11 @@
         fillRRect(g, r.x, r.y - lift, r.w, r.h, 18, hover ? rgb(255, 246, 230) : WHITE);
         const choice = { ...p.barista, [this.part]: o.id };
         if (this.part === "bottom" && isDress(choice.top)) choice.top = "tee";
-        const look = resolve(choice);
+        const look2 = resolve(choice);
         g.save();
         if (!owned2 && p.coins < o.cost) g.globalAlpha *= 0.6;
-        if (focus) this.zoomed(g, r, lift, look, focus, time, j);
-        else drawPortrait(g, r.x + r.w / 2, r.y + r.h / 2 - lift, 34, look, { time, seed: j * 7, ring: null });
+        if (focus) this.zoomed(g, r, lift, look2, focus, time, j);
+        else drawPortrait(g, r.x + r.w / 2, r.y + r.h / 2 - lift, 34, look2, { time, seed: j * 7, ring: null });
         g.restore();
         if (o.color) this.swatch(g, r.x + 12, r.y + 12, o.color);
         if (focus) centered(g, o.label, r.x + r.w / 2, r.y + r.h - 5 - lift, fit(g, o.label, font(10), r.w - 8), SOFT_INK);
@@ -2963,13 +2963,13 @@
       text(g, coins, ox + 270, oy + 337, fit(g, coins, font(12, false), 450), SOFT_INK);
     }
     /** A chip that zooms in on part of the barista, like just the shoes. */
-    zoomed(g, r, lift, look, focus, time, j) {
+    zoomed(g, r, lift, look2, focus, time, j) {
       const [y0, y1, scale] = focus;
       g.save();
       rrectPath(g, r.x + 2, r.y + 2 - lift, r.w - 4, r.h - 4, 16);
       g.clip();
       const midY = r.y + (r.h - 18) / 2 + 2 - lift;
-      drawCharacter(g, r.x + r.w / 2, midY - (y0 + y1) / 2 * scale, scale, look, { time, seed: j * 7 });
+      drawCharacter(g, r.x + r.w / 2, midY - (y0 + y1) / 2 * scale, scale, look2, { time, seed: j * 7 });
       g.fillStyle = "rgba(255,250,242,0.94)";
       g.fillRect(r.x, r.y + r.h - 20 - lift, r.w, 20);
       g.restore();
@@ -3110,6 +3110,289 @@
       return last && last.grow < 1 ? last : null;
     }
   };
+
+  // src/goals.ts
+  var GOALS_PER_DAY = 3;
+  function goalLabel(goal) {
+    switch (goal.kind) {
+      case "serve":
+        return goal.target === 1 ? "Serve a guest" : `Serve ${goal.target} guests`;
+      case "perfect":
+        return goal.target === 1 ? "Make a perfect order" : `Make ${goal.target} perfect orders`;
+      case "tips":
+        return `Earn $${goal.target} in tips`;
+      case "drink":
+        return `Serve ${goal.target} \xD7 ${goal.recipeTitle}`;
+      case "dessert":
+        return goal.target === 1 ? "Serve a dessert" : `Serve ${goal.target} desserts`;
+      case "regular":
+        return goal.target === 1 ? "Make a regular happy" : `Make ${goal.target} regulars happy`;
+      case "run":
+        return `${goal.target} perfect orders in a row`;
+      case "calm":
+        return `Serve ${goal.target} with no walkouts`;
+    }
+  }
+  function streakBonus(streak) {
+    return Math.min(150, 15 * streak);
+  }
+  function pick2(items) {
+    return items[Math.floor(Math.random() * items.length)];
+  }
+  function shuffle(items) {
+    for (let i = items.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [items[i], items[j]] = [items[j], items[i]];
+    }
+    return items;
+  }
+  function makeGoals(day, menu, newRecipes, regularsAround) {
+    const d = Math.max(1, day);
+    const drinks = menu.filter((r) => !r.dessert);
+    const desserts = menu.filter((r) => r.dessert);
+    const reward = (base) => Math.min(80, base + d * 2);
+    const kinds = ["serve", "perfect", "tips", "drink", "run"];
+    if (desserts.length > 0) kinds.push("dessert");
+    if (regularsAround) kinds.push("regular", "regular");
+    if (d >= 2) kinds.push("calm");
+    if (d === 1) {
+      kinds.splice(kinds.indexOf("run"), 1);
+    }
+    const chosen = [];
+    for (const k of shuffle(kinds)) {
+      if (!chosen.includes(k)) chosen.push(k);
+      if (chosen.length === GOALS_PER_DAY) break;
+    }
+    return chosen.map((kind) => {
+      const g = (target, base) => ({ kind, target, count: 0, reward: reward(base), done: false });
+      switch (kind) {
+        case "serve":
+          return g(Math.min(14, 4 + Math.floor(d * 0.7)), 15);
+        case "perfect":
+          return g(Math.min(10, 2 + Math.floor(d * 0.5)), 20);
+        case "tips":
+          return g(Math.min(150, 10 + d * 6), 20);
+        case "dessert":
+          return g(Math.min(6, 2 + Math.floor(d / 4)), 20);
+        case "regular":
+          return g(d >= 5 ? 2 : 1, 20);
+        case "run":
+          return g(Math.min(6, 3 + Math.floor(d / 6)), 25);
+        case "calm":
+          return g(Math.min(12, 4 + Math.floor(d * 0.5)), 25);
+        case "drink": {
+          const fresh = newRecipes.filter((r2) => !r2.dessert);
+          const r = pick2(fresh.length > 0 ? fresh : drinks);
+          return { ...g(d >= 4 ? 3 : 2, 15), recipe: r.id, recipeTitle: r.title };
+        }
+      }
+    });
+  }
+
+  // src/regulars.ts
+  var look = (c) => resolve(c);
+  var REGULARS = [
+    {
+      id: "juniper",
+      name: "Juniper",
+      from: 1,
+      gift: "monstera",
+      giftTitle: "a monstera",
+      look: look({
+        body: "girl",
+        ears: "bunny",
+        fur: "snow",
+        eyes: "lashes",
+        hair: "long",
+        hairColor: "blonde",
+        hat: "none",
+        glasses: "none",
+        top: "cardigan",
+        topColor: "mint",
+        bottom: "long",
+        bottomColor: "white",
+        shoes: "maryjanes",
+        shoeColor: "brown"
+      }),
+      favourites: ["LATTE", "VANILLA_LATTE", "MATCHA_LATTE"],
+      blurb: "Reads poetry by the window every morning.",
+      lines: [
+        '"Same time tomorrow?"',
+        '"Your lattes make my poems better."',
+        `"I saved you the best seat. Oh wait, it's your caf\xE9."`,
+        `"I wrote a poem about this place. It's mostly about foam."`,
+        '"Best friends! This plant reminded me of you."'
+      ]
+    },
+    {
+      id: "bramble",
+      name: "Bramble",
+      from: 2,
+      gift: "globe",
+      giftTitle: "a globe",
+      look: look({
+        body: "boy",
+        ears: "bear",
+        fur: "cocoa",
+        eyes: "round",
+        hair: "swoop",
+        hairColor: "black",
+        hat: "none",
+        glasses: "round",
+        top: "sweater",
+        topColor: "mustard",
+        bottom: "trousers",
+        bottomColor: "brown",
+        shoes: "boots",
+        shoeColor: "brown"
+      }),
+      favourites: ["AMERICANO", "DOPPIO", "DIRTY_CHAI"],
+      blurb: "Writing a novel. Chapter one, for three years now.",
+      lines: [
+        '"Strong and simple. Perfect."',
+        '"I finished a whole page today!"',
+        `"You're in my novel now. As the hero."`,
+        '"Chapter two! It only took one more coffee."',
+        '"For your study. Every hero needs a map."'
+      ]
+    },
+    {
+      id: "poppy",
+      name: "Poppy",
+      from: 3,
+      gift: "fairy",
+      giftTitle: "fairy lights",
+      look: look({
+        body: "girl",
+        ears: "cat",
+        fur: "ginger",
+        eyes: "sparkly",
+        hair: "bun",
+        hairColor: "auburn",
+        hat: "bow",
+        glasses: "none",
+        top: "party",
+        topColor: "rose",
+        bottom: "skirt",
+        bottomColor: "rose",
+        shoes: "maryjanes",
+        shoeColor: "red"
+      }),
+      favourites: ["HOT_CHOCOLATE", "MOCHA", "MOCHA_SUPREME"],
+      blurb: "Dances on the way in. Has a sweet tooth.",
+      lines: [
+        '"Chocolate makes everything sparkly!"',
+        '"I did a twirl on my way here!"',
+        `"You're my favourite person who isn't a cake."`,
+        '"I told everyone at dance class about you."',
+        '"Fairy lights! So your home twinkles like you."'
+      ]
+    },
+    {
+      id: "milo",
+      name: "Milo",
+      from: 4,
+      gift: "beanbag",
+      giftTitle: "a beanbag",
+      look: look({
+        body: "boy",
+        ears: "pup",
+        fur: "honey",
+        eyes: "sparkly",
+        hair: "tuft",
+        hairColor: "chestnut",
+        hat: "beanie",
+        glasses: "none",
+        top: "hoodie",
+        topColor: "teal",
+        bottom: "shorts",
+        bottomColor: "navy",
+        shoes: "sneakers",
+        shoeColor: "red"
+      }),
+      favourites: ["CAPPUCCINO", "ICED_LATTE", "ICED_CARAMEL_LATTE"],
+      blurb: "Skates over after school. Always in a hurry.",
+      lines: [
+        '"Fast and foamy. Nice!"',
+        '"I landed a new trick today!"',
+        '"Can I have my birthday party here? Kidding. Unless..."',
+        `"You're way cooler than my homework."`,
+        '"A beanbag! For flopping after work."'
+      ]
+    },
+    {
+      id: "hazel",
+      name: "Hazel",
+      from: 5,
+      gift: "record",
+      giftTitle: "a record player",
+      look: look({
+        body: "girl",
+        ears: "mouse",
+        fur: "grey",
+        eyes: "round",
+        hair: "curls",
+        hairColor: "auburn",
+        hat: "beret",
+        glasses: "none",
+        top: "pinafore",
+        topColor: "lilac",
+        bottom: "skirt",
+        bottomColor: "lilac",
+        shoes: "boots",
+        shoeColor: "charcoal"
+      }),
+      favourites: ["MACCHIATO", "CARAMEL_MACCHIATO", "CHAI_LATTE"],
+      blurb: "Paints the street outside, one corner at a time.",
+      lines: [
+        '"A little dot of foam. Like paint!"',
+        '"I painted your window today."',
+        '"Your caf\xE9 is in my gallery now."',
+        `"I mixed a colour called 'Caramel Macchiato'."`,
+        '"Music to paint by. And to relax by!"'
+      ]
+    },
+    {
+      id: "fig",
+      name: "Fig",
+      from: 6,
+      gift: "aquarium",
+      giftTitle: "an aquarium",
+      look: look({
+        body: "boy",
+        ears: "cat",
+        fur: "charcoal",
+        eyes: "sleepy",
+        hair: "swoop",
+        hairColor: "silver",
+        hat: "none",
+        glasses: "square",
+        top: "turtleneck",
+        topColor: "navy",
+        bottom: "trousers",
+        bottomColor: "charcoal",
+        shoes: "boots",
+        shoeColor: "charcoal"
+      }),
+      favourites: ["ESPRESSO", "FLAT_WHITE", "MOCHA_SUPREME"],
+      blurb: "A night-owl musician. Speaks mostly in nods.",
+      lines: [
+        "*a small, approving nod*",
+        '"...good."',
+        `"I wrote a song. It's called 'Espresso'."`,
+        '"Come to my show sometime. Bring coffee."',
+        '"Fish are calm. Like a good espresso."'
+      ]
+    }
+  ];
+  var POINTS_PER_HEART = 3;
+  var MAX_HEARTS = 5;
+  function heartsFor(points) {
+    return Math.min(MAX_HEARTS, Math.floor(points / POINTS_PER_HEART));
+  }
+  function heartGift(hearts) {
+    return hearts * 15;
+  }
 
   // src/furniture.ts
   var SHELVES = [
@@ -4614,8 +4897,8 @@
     g.fillStyle = grad;
     g.fillRect(cx - r, cy - r, r * 2, r * 2);
   }
-  function wall(g, look) {
-    const paper = look.wallpaper.id;
+  function wall(g, look2) {
+    const paper = look2.wallpaper.id;
     let top, bottom, pattern;
     switch (paper) {
       case "WALL_MINT":
@@ -4668,8 +4951,8 @@
         for (let x = 0; x < W; x += 48) g.fillRect(x, 0, 24, 300);
     }
   }
-  function lights(g, look, time) {
-    const kind = look.lights.id;
+  function lights(g, look2, time) {
+    const kind = look2.lights.id;
     if (kind === "LIGHT_STRING" || kind === "LIGHT_STARS") {
       const stars = kind === "LIGHT_STARS";
       const bulbs = [rgb(255, 206, 96), rgb(240, 140, 150), rgb(140, 206, 170), rgb(140, 186, 236)];
@@ -4724,8 +5007,8 @@
       }
     }
   }
-  function art(g, look) {
-    const kind = look.art.id;
+  function art(g, look2) {
+    const kind = look2.art.id;
     if (kind === "ART_NONE") return;
     const x = 984, y = 60, w = 110, h = 44;
     fillRect(g, x + 2, y + 3, w, h, rgb(60, 40, 25, 40));
@@ -4846,8 +5129,8 @@
       strokeEllipse(g, x - 54, 245, 108, 16);
     }
   }
-  function counter(g, look) {
-    const finish = look.counter.id;
+  function counter(g, look2) {
+    const finish = look2.counter.id;
     let frontTop, frontBottom, top, seam;
     switch (finish) {
       case "COUNTER_WALNUT":
@@ -4897,8 +5180,8 @@
     fillRect(g, 0, 286, W, 3, mix(top, WHITE, 0.25));
     fillRect(g, 0, 304, W, 3, mix(frontBottom, BLACK, 0.15));
   }
-  function plant(g, look, time) {
-    const kind = look.plant.id;
+  function plant(g, look2, time) {
+    const kind = look2.plant.id;
     if (kind === "PLANT_NONE") return;
     const x = 571, base = 290;
     const sway = Math.sin(time * 1.1) * 1.5;
@@ -5533,16 +5816,16 @@
           break;
         case "map": {
           const x = 830, w = 270;
-          const pick2 = this.mapPick;
-          if (pick2.kind === "floor") {
+          const pick3 = this.mapPick;
+          if (pick3.kind === "floor") {
             const cost = FLOOR_COSTS[p.house.floors];
             add(x, 300, w, 50, `Build it  \xB7  $${cost}`, ORANGE2, () => this.buildFloor(), p.coins >= cost);
           } else {
-            const room = p.house.rooms[pick2.slot];
+            const room = p.house.rooms[pick3.slot];
             if (room) {
-              const here = pick2.slot === this.slot;
+              const here = pick3.slot === this.slot;
               add(x, 280, w, 50, here ? "You're here  \xB7  close map" : "Go to this room   [Enter]", GREEN2, () => {
-                this.goToRoom(pick2.slot);
+                this.goToRoom(pick3.slot);
                 this.overlay = "none";
               });
               if (room.level < 3) {
@@ -5551,7 +5834,7 @@
               }
             } else {
               ROOM_TYPES.filter((t) => !p.hasRoom(t.id)).forEach((t, i) => {
-                add(x, 250 + i * 50, w, 42, `${t.title}  \xB7  $${t.cost}`, ORANGE2, () => this.buildRoom(pick2.slot, t.id), p.coins >= t.cost);
+                add(x, 250 + i * 50, w, 42, `${t.title}  \xB7  $${t.cost}`, ORANGE2, () => this.buildRoom(pick3.slot, t.id), p.coins >= t.cost);
               });
             }
           }
@@ -5728,9 +6011,9 @@
             this.overlay = "none";
             return true;
           }
-          const pick2 = this.mapPick;
-          if (enter && pick2.kind === "slot" && this.p.house.rooms[pick2.slot]) {
-            this.goToRoom(pick2.slot);
+          const pick3 = this.mapPick;
+          if (enter && pick3.kind === "slot" && this.p.house.rooms[pick3.slot]) {
+            this.goToRoom(pick3.slot);
             this.overlay = "none";
             return true;
           }
@@ -5936,13 +6219,13 @@
         if (pl.item.spot !== "floor") this.drawPiece(g, pl, t);
       }
       const things = order.filter((pl) => pl.item.spot === "floor").map((pl) => ({ y: pl.y, draw: () => this.drawPiece(g, pl, t) }));
-      const look = resolve(this.p.barista);
+      const look2 = resolve(this.p.barista);
       const bob = this.barista.walking ? Math.abs(Math.sin(this.barista.phase * 9)) * 3 : 0;
       things.push({
         y: this.barista.y,
         draw: () => {
           fillEllipse(g, this.barista.x - 34, this.barista.y - 6, 68, 12, rgb(60, 40, 28, 50));
-          drawCharacter(g, this.barista.x, this.barista.y - FEET_Y * BARISTA_SCALE - bob, BARISTA_SCALE, look, {
+          drawCharacter(g, this.barista.x, this.barista.y - FEET_Y * BARISTA_SCALE - bob, BARISTA_SCALE, look2, {
             time: t,
             seed: 5,
             walk: this.barista.walking ? this.barista.phase * 9 : void 0,
@@ -6331,13 +6614,13 @@
         );
       }
       const x = 830;
-      const pick2 = this.mapPick;
-      if (pick2.kind === "floor") {
+      const pick3 = this.mapPick;
+      if (pick3.kind === "floor") {
         text(g, `The ${FLOOR_NAMES[house.floors].toLowerCase()}`, x, 200, H2, INK4);
         wrap(g, "Space for two more rooms. Build it, then add a kitchen, a bathroom or anything you like.", BODY, 270).forEach((l, i) => text(g, l, x, 228 + i * 20, BODY, SOFT_INK2));
       } else {
-        const room = house.rooms[pick2.slot];
-        const floorName = FLOOR_NAMES[Math.floor(pick2.slot / SLOTS_PER_FLOOR)];
+        const room = house.rooms[pick3.slot];
+        const floorName = FLOOR_NAMES[Math.floor(pick3.slot / SLOTS_PER_FLOOR)];
         if (room) {
           text(g, roomTitle(room.type), x, 196, H2, INK4);
           text(g, `${floorName}  \xB7  ${LEVEL_NAMES[room.level - 1]}`, x, 220, BODY, SOFT_INK2);
@@ -6394,6 +6677,17 @@
       this.petPlays = 0;
       this.petPats = 0;
       this.petGiftDay = 0;
+      /** Friendship points with each regular you've met, and how many hearts have been rewarded. */
+      this.friends = /* @__PURE__ */ new Map();
+      this.friendGifts = /* @__PURE__ */ new Map();
+      /** Regulars who already came in today, so each visits at most once a day. */
+      this.regularsDay = 0;
+      this.regularsToday = [];
+      /** Today's goals, and how many days in a row every goal was finished. */
+      this.goals = [];
+      this.goalsDay = 0;
+      this.streak = 0;
+      this.bestStreak = 0;
       /** A shift that was saved part-way through, so Continue can pick it back up. */
       this.inShift = false;
       this.shiftTime = 0;
@@ -6402,6 +6696,9 @@
       this.shiftWalkouts = 0;
       this.shiftEarned = 0;
       this.shiftTips = 0;
+    }
+    hearts(id) {
+      return heartsFor(this.friends.get(id) ?? 0);
     }
     has(u) {
       return this.owned.has(u);
@@ -6498,6 +6795,10 @@
         },
         pet: this.pet,
         petCare: { fed: this.petFedDay, day: this.petCareDay, plays: this.petPlays, pats: this.petPats, gift: this.petGiftDay },
+        friends: Object.fromEntries(this.friends),
+        friendGifts: Object.fromEntries(this.friendGifts),
+        regulars: { day: this.regularsDay, today: this.regularsToday },
+        goals: { day: this.goalsDay, list: this.goals, streak: this.streak, best: this.bestStreak },
         inShift: this.inShift,
         shift: this.inShift ? {
           time: this.shiftTime,
@@ -6559,6 +6860,7 @@
           progress.barista.topColor = oldOutfit;
         }
         loadHouse(progress, data);
+        loadFriends(progress, data);
         const pet = data.pet;
         if (pet && SPECIES.some((s) => s.id === pet.species)) {
           progress.pet = {
@@ -6651,6 +6953,36 @@
       progress.house = { style, floors, rooms };
     } else if (Array.isArray(data.placed)) {
       progress.house = { style: null, floors: 1, rooms: [{ type: "bedroom", level: 3, placed: loadPlaced(data.placed, 3, counts) }, null] };
+    }
+  }
+  var GOAL_KINDS = ["serve", "perfect", "tips", "drink", "dessert", "regular", "run", "calm"];
+  function loadFriends(progress, data) {
+    const known = (id) => REGULARS.some((r) => r.id === id);
+    for (const [id, points] of Object.entries(data.friends ?? {})) {
+      if (known(id)) progress.friends.set(id, Math.max(0, Math.min(99, Number(points) || 0)));
+    }
+    for (const [id, hearts] of Object.entries(data.friendGifts ?? {})) {
+      if (known(id)) progress.friendGifts.set(id, Math.max(0, Math.min(5, Number(hearts) || 0)));
+    }
+    progress.regularsDay = Number(data.regulars?.day) || 0;
+    progress.regularsToday = Array.isArray(data.regulars?.today) ? data.regulars.today.filter((id) => known(String(id))) : [];
+    const goals = data.goals;
+    if (goals) {
+      progress.goalsDay = Number(goals.day) || 0;
+      progress.streak = Math.max(0, Number(goals.streak) || 0);
+      progress.bestStreak = Math.max(progress.streak, Number(goals.best) || 0);
+      if (Array.isArray(goals.list)) {
+        progress.goals = goals.list.filter((g) => g && GOAL_KINDS.includes(g.kind)).slice(0, GOALS_PER_DAY).map((g) => ({
+          kind: g.kind,
+          target: Math.max(1, Number(g.target) || 1),
+          count: Math.max(0, Number(g.count) || 0),
+          reward: Math.max(0, Number(g.reward) || 0),
+          recipe: typeof g.recipe === "string" ? g.recipe : void 0,
+          recipeTitle: typeof g.recipeTitle === "string" ? g.recipeTitle : void 0,
+          done: Boolean(g.done),
+          failed: Boolean(g.failed)
+        }));
+      }
     }
   }
 
@@ -6844,6 +7176,12 @@
       this.tips = 0;
       this.wages = 0;
       this.completedDay = 0;
+      /** Perfect orders in a row, for the "in a row" goal. */
+      this.perfectRun = 0;
+      /** The day that just ended: its goals, and the streak bonus paid for them. */
+      this.dayGoals = [];
+      this.streakPaid = 0;
+      this.streakBroken = 0;
       this.stars = 0;
       this.paused = false;
       this.tutorial = false;
@@ -6925,15 +7263,21 @@
       const pauseSound = new Button(645, 556, 145, 40, "", MUTED, () => this.audio.toggleSound());
       this.pauseButtons.push(pauseMusic, pauseSound);
       this.toggleButtons.push(music, pauseMusic, sound, pauseSound);
-      let tabX = 530;
-      const tabs = [["upgrades", "Upgrades"], ["staff", "Staff"], ["decor", "Decorate"], ["barista", "Barista"]];
+      let tabX = 526;
+      const tabs = [
+        ["upgrades", "Upgrades"],
+        ["staff", "Staff"],
+        ["regulars", "Regulars"],
+        ["decor", "Decorate"],
+        ["barista", "Barista"]
+      ];
       for (const [tab, label] of tabs) {
-        const button = new Button(tabX, 114, 160, 36, label, MUTED, () => {
+        const button = new Button(tabX, 114, 132, 36, label, MUTED, () => {
           this.shopTab = tab;
         });
         this.tabButtons.set(tab, button);
         this.summaryButtons.push(button);
-        tabX += 170;
+        tabX += 138;
       }
       let rowY = 164;
       for (const upgrade2 of UPGRADES) {
@@ -7083,11 +7427,26 @@
       }
       return weighted[randInt(weighted.length)];
     }
+    /** A regular who hasn't been in today, now and then. */
+    pickRegular() {
+      const p = this.progress;
+      if (this.tutorial || Math.random() > 0.25) return null;
+      const around = REGULARS.filter((r) => r.from <= p.day && !p.regularsToday.includes(r.id) && !this.customers.some((c) => c.regular === r));
+      return around.length === 0 ? null : around[randInt(around.length)];
+    }
+    /** A regular orders one of their favourites: usually the fanciest one the café can make. */
+    favouriteOf(regular) {
+      const can = regular.favourites.map((id) => RECIPES.find((r) => r.id === id)).filter((r) => r !== void 0 && this.progress.canMake(r));
+      if (can.length === 0) return null;
+      return Math.random() < 0.6 ? can[can.length - 1] : can[randInt(can.length)];
+    }
     spawnCustomer() {
       const slot = this.freeSpot(false);
       const seat = this.freeSpot(true);
       const sit = seat >= 0 && (slot < 0 || Math.random() < 0.45);
       const menu = this.progress.menu();
+      const regular = this.pickRegular();
+      const favourite = regular ? this.favouriteOf(regular) : null;
       const drinks = menu.filter((r) => !r.dessert);
       const desserts = menu.filter((r) => r.dessert);
       let drinkOrder = null;
@@ -7104,11 +7463,16 @@
       if (drinkOrder && this.progress.day >= 2 && canAddShot(drinkOrder) && Math.random() < 0.22) {
         drinkOrder = withExtraShot(drinkOrder);
       }
+      if (favourite) {
+        drinkOrder = favourite.dessert ? null : favourite;
+        dessertOrder = favourite.dessert ? favourite : null;
+      }
+      if (regular) this.progress.regularsToday.push(regular.id);
       const steps = (drinkOrder?.steps.length ?? 0) + (dessertOrder?.steps.length ?? 0);
-      const patience = (30 + steps * 5.5) * (this.progress.has(upgradeById("COMFY_CHAIRS")) ? 1.3 : 1) * (1 + this.progress.coziness() / 100) * (sit ? 1.25 : 1) * Math.max(0.72, 1 - (this.progress.day - 1) * 0.025);
+      const patience = (30 + steps * 5.5) * (this.progress.has(upgradeById("COMFY_CHAIRS")) ? 1.3 : 1) * (1 + this.progress.coziness() / 100) * (sit ? 1.25 : 1) * (regular ? 1.15 : 1) * Math.max(0.72, 1 - (this.progress.day - 1) * 0.025);
       const spot = sit ? seat : slot;
       const spotX = sit ? SEAT_X[seat] : SLOT_X[slot];
-      this.customers.push(new Customer(sit, spot, spotX, drinkOrder, dessertOrder, patience));
+      this.customers.push(new Customer(sit, spot, spotX, drinkOrder, dessertOrder, patience, regular));
       this.audio.play("door");
     }
     autoSelect() {
@@ -7229,6 +7593,7 @@
           this.plate = new Drink();
         }
         this.say(`"That's not what I ordered!"  ${problems.join(" / ")}`, RED);
+        this.perfectRun = 0;
         this.addFloat("Wrong order", guest.x, bubbleY, RED, 18);
         this.audio.play("wrong");
         this.baristaSweat = 1.6;
@@ -7239,7 +7604,7 @@
       let tip = 0;
       if (allPerfect) {
         const hurry = 0.25 + 0.75 * guest.patienceFraction();
-        const bonus = (this.progress.has(upgradeById("TIP_JAR")) ? 1.5 : 1) * (guest.seated && this.progress.waitress ? 1.2 : 1) * (1 + this.progress.comfort() / 100);
+        const bonus = (this.progress.has(upgradeById("TIP_JAR")) ? 1.5 : 1) * (guest.seated && this.progress.waitress ? 1.2 : 1) * (1 + this.progress.comfort() / 100) * (guest.regular ? 1 + 0.1 * this.progress.hearts(guest.regular.id) : 1);
         tip = Math.round(price * hurry * bonus);
         this.perfect++;
         this.addFloat(`Perfect!  +$${price + tip}`, guest.x, bubbleY, GREEN2, 18);
@@ -7257,6 +7622,9 @@
       this.earned += price;
       this.tips += tip;
       this.progress.coins += price + tip;
+      this.perfectRun = allPerfect ? this.perfectRun + 1 : 0;
+      if (guest.regular) this.befriend(guest, allPerfect ? 2 : 1);
+      this.trackGoals(guest, allPerfect);
       this.drink.settle();
       this.plate.settle();
       const items = [];
@@ -7309,10 +7677,88 @@
       this.walkouts++;
       this.addFloat("Left unhappy", c.x, c.seated ? 104 : 110, RED, 15);
       this.say(`${c.name} got tired of waiting.`, RED);
+      this.perfectRun = 0;
+      if (c.regular) this.befriend(c, -1);
+      for (const goal of this.progress.goals) {
+        if (goal.done) continue;
+        if (goal.kind === "calm") goal.failed = true;
+        if (goal.kind === "run") goal.count = 0;
+      }
       this.audio.play("walkout");
       this.setBaristaMood("grumpy");
       if (this.selected === c) this.selected = null;
       this.saveShift();
+    }
+    /** Friendship with a regular goes up (or down after a walkout). A new heart brings a thank-you. */
+    befriend(guest, points) {
+      const p = this.progress;
+      const r = guest.regular;
+      const before = p.friends.get(r.id) ?? 0;
+      const after = Math.max(0, Math.min(MAX_HEARTS * POINTS_PER_HEART, before + points));
+      p.friends.set(r.id, after);
+      if (points < 0) return;
+      const hearts = heartsFor(after);
+      const rewarded = p.friendGifts.get(r.id) ?? 0;
+      if (hearts <= rewarded) {
+        if (after > before && hearts < MAX_HEARTS) this.addFloat("+\u2665", guest.x + 40, guest.seated ? 150 : 130, rgb(226, 96, 120), 20);
+        return;
+      }
+      p.friendGifts.set(r.id, hearts);
+      const gift = heartGift(hearts);
+      p.coins += gift;
+      this.tips += gift;
+      this.bannerTitle = `${r.name}  ${"\u2665".repeat(hearts)}${"\u2661".repeat(MAX_HEARTS - hearts)}`;
+      this.bannerText = `${r.lines[hearts - 1]}  +$${gift}`;
+      if (hearts === MAX_HEARTS) {
+        p.furniture.set(r.gift, p.ownedCount(r.gift) + 1);
+        this.bannerText = `${r.lines[hearts - 1]}  You got ${r.giftTitle} for your home!`;
+      }
+      this.bannerTime = 0;
+      this.addFloat(`\u2665 ${hearts}`, guest.x + 40, guest.seated ? 150 : 130, rgb(226, 96, 120), 24);
+      this.audio.play("gift");
+    }
+    /** Moves today's goals along after a serve, and pays out any that are finished. */
+    trackGoals(guest, perfect) {
+      const p = this.progress;
+      for (const goal of p.goals) {
+        if (goal.done || goal.failed) continue;
+        switch (goal.kind) {
+          case "serve":
+            goal.count++;
+            break;
+          case "perfect":
+            if (perfect) goal.count++;
+            break;
+          case "tips":
+            goal.count = this.tips;
+            break;
+          case "drink": {
+            const ordered = guest.drinkOrder?.base ?? guest.drinkOrder;
+            if (ordered?.id === goal.recipe) goal.count++;
+            break;
+          }
+          case "dessert":
+            if (guest.dessertOrder) goal.count++;
+            break;
+          case "regular":
+            if (guest.regular) goal.count++;
+            break;
+          case "run":
+            goal.count = this.perfectRun;
+            break;
+          case "calm":
+            goal.count++;
+            break;
+        }
+        if (goal.count >= goal.target) {
+          goal.count = goal.target;
+          goal.done = true;
+          p.coins += goal.reward;
+          this.addFloat(`Goal done!  +$${goal.reward}`, 1136, 300, GREEN2, 17);
+          this.say(`Goal complete: ${goalLabel(goal)}. +$${goal.reward}`, GREEN2);
+          this.audio.play("gift");
+        }
+      }
     }
     setBaristaMood(mood) {
       this.baristaMood = mood;
@@ -7411,6 +7857,16 @@
         }
       }
       this.progress.fresh.clear();
+      const p = this.progress;
+      if (p.regularsDay !== p.day) {
+        p.regularsDay = p.day;
+        p.regularsToday = [];
+      }
+      if (p.goalsDay !== p.day) {
+        p.goalsDay = p.day;
+        p.goals = makeGoals(p.day, p.menu(), this.newRecipes, REGULARS.some((r) => r.from <= p.day));
+      }
+      this.perfectRun = 0;
       this.bannerTitle = `Day ${this.progress.day}`;
       if (this.newRecipes.length > 0) {
         this.bannerText = `New on the menu: ${this.newRecipes.map((r) => r.title).join(", ")}`;
@@ -7484,6 +7940,19 @@
       this.stars = guests === 0 ? 0 : Math.max(1, Math.round(score * 5));
       this.wages = p.waitress ? Math.min(p.coins, WAITRESS_WAGE) : 0;
       p.coins -= this.wages;
+      this.dayGoals = p.goals.map((g) => ({ ...g }));
+      this.streakPaid = 0;
+      this.streakBroken = 0;
+      if (p.goals.length > 0 && p.goals.every((g) => g.done)) {
+        p.streak++;
+        p.bestStreak = Math.max(p.bestStreak, p.streak);
+        this.streakPaid = streakBonus(p.streak);
+        p.coins += this.streakPaid;
+        this.audio.play("gift");
+      } else {
+        this.streakBroken = p.streak;
+        p.streak = 0;
+      }
       p.day++;
       p.totalServed += this.served;
       p.inShift = false;
@@ -7806,11 +8275,11 @@
     }
     // ---------------------------------------------------------------- the room
     /** Wall, decorations, guests, tables, waitress and counter, in back-to-front order. */
-    drawRoom(g, look, open, guests, showWaitress) {
+    drawRoom(g, look2, open, guests, showWaitress) {
       const t = this.time;
-      wall(g, look);
-      lights(g, look, t);
-      art(g, look);
+      wall(g, look2);
+      lights(g, look2, t);
+      art(g, look2);
       menuBoards(
         g,
         this.progress.menu(),
@@ -7828,8 +8297,8 @@
       }
       if (showWaitress) this.waitress.draw(g, t);
       for (const c of guests) if (!c.seated) c.draw(g, t);
-      counter(g, look);
-      plant(g, look, t);
+      counter(g, look2);
+      plant(g, look2, t);
     }
     // ---------------------------------------------------------------- title
     drawTitle(g) {
@@ -7874,6 +8343,7 @@
       }
       this.drawMessage(g);
       worktop(g);
+      this.drawGoalsPanel(g);
       this.drawTicket(g);
       this.drawDrinkStation(g);
       this.drawDessertStation(g);
@@ -7904,9 +8374,44 @@
       centered(g, label, 640, 22, BOLD_112, rgb(236, 214, 180));
       fillRRect(g, 470, 30, 340, 12, 12, rgb(60, 42, 30));
       fillRRect(g, 470, 30, Math.max(12, 340 * left / DAY_LENGTH), 12, 12, open ? GOLD : rgb(200, 120, 90));
+      if (this.progress.streak > 0) {
+        flame(g, 842, 28, 1);
+        text(g, `${this.progress.streak}-day streak`, 856, 34, BOLD_132, rgb(255, 196, 120));
+      }
       coin(g, 960, 28, 12);
       text(g, `$${Math.round(this.displayCoins)}`, 978, 36, BOLD_183, CREAM);
       text(g, `Served ${this.served}`, 1074, 35, BOLD_132, rgb(226, 204, 170));
+    }
+    /** Today's three goals, on the front of the counter. */
+    drawGoalsPanel(g) {
+      const goals = this.progress.goals;
+      if (goals.length === 0) return;
+      const x = 1e3, y = 306, w = 268, rowH = 18;
+      fillRRect(g, x, y, w, 12 + goals.length * rowH, 14, rgb(255, 250, 240, 225));
+      setStroke(g, LINE2, 1.2, false);
+      strokeRRect(g, x, y, w, 12 + goals.length * rowH, 14);
+      goals.forEach((goal, i) => {
+        const cy = y + 15 + i * rowH;
+        if (goal.done) {
+          fillEllipse(g, x + 8, cy - 6, 12, 12, GREEN2);
+          setStroke(g, WHITE, 1.8);
+          g.beginPath();
+          g.moveTo(x + 11, cy);
+          g.lineTo(x + 13.5, cy + 2.5);
+          g.lineTo(x + 17, cy - 2.5);
+          g.stroke();
+        } else {
+          setStroke(g, goal.failed ? RED : rgb(196, 176, 150), 1.6, false);
+          g.beginPath();
+          g.arc(x + 14, cy, 5.5, 0, Math.PI * 2);
+          g.stroke();
+        }
+        const label = goalLabel(goal);
+        const progress = goal.failed ? "missed" : goal.done ? `+$${goal.reward}` : goal.kind === "tips" ? `$${goal.count}/$${goal.target}` : `${goal.count}/${goal.target}`;
+        const color = goal.done ? GREEN2 : goal.failed ? RED : INK4;
+        text(g, label, x + 26, cy + 4, fit(g, label, goal.done ? TINY : BOLD_112, w - 90), goal.done ? SOFT_INK2 : INK4);
+        rightAligned(g, progress, x + w - 10, cy + 4, BOLD_112, color);
+      });
     }
     drawOrderBubble(g, c) {
       const cx = c.x + c.jitter(this.time);
@@ -7922,13 +8427,13 @@
         text(g, first, textX, y + 21, fit(g, first, BOLD_132, textW), INK4);
         const second = `+ ${c.dessertOrder.title}`;
         text(g, second, textX, y + 37, fit(g, second, BOLD_132, textW), INK4);
-        text(g, `${c.name}  \xB7  $${c.price()}`, textX, y + 53, TINY, SOFT_INK2);
+        text(g, `${c.regular ? "\u2665 " : ""}${c.name}  \xB7  $${c.price()}`, textX, y + 53, TINY, c.regular ? rgb(206, 86, 110) : SOFT_INK2);
       } else {
         const only = c.drinkOrder ?? c.dessertOrder;
         drawDrink(g, this.preview(only), x + (only.dessert ? 28 : 25), y + h - 12, only.dessert ? 0.28 : 0.31, this.time);
         const title = only.base?.title ?? only.title;
         text(g, title, textX, y + 26, fit(g, title, BOLD_153, textW), INK4);
-        text(g, `${c.name}  \xB7  $${c.price()}`, textX, y + 46, SMALL2, SOFT_INK2);
+        text(g, `${c.regular ? "\u2665 " : ""}${c.name}  \xB7  $${c.price()}`, textX, y + 46, SMALL2, c.regular ? rgb(206, 86, 110) : SOFT_INK2);
       }
       this.drawPatienceBar(g, c, textX, y + 62, textW - 4, 9);
       if (c.drinkOrder?.base) this.drawShotBadge(g, x + 4, y + 5);
@@ -8041,7 +8546,14 @@
       const extraShot = guest.drinkOrder?.base !== void 0;
       const title = both && extraShot ? `${guest.drinkOrder.base.title} + ${guest.dessertOrder.title}` : guest.orderTitle();
       text(g, title, x + 22, y + 64, fit(g, title, H22, w - 44), INK4);
-      text(g, `$${guest.price()} + tip if made exactly in order`, x + 22, y + 86, SMALL2, SOFT_INK2);
+      if (guest.regular) {
+        const hearts = this.progress.hearts(guest.regular.id);
+        for (let i = 0; i < MAX_HEARTS; i++) heart(g, x + 30 + i * 16, y + 82, 12, i < hearts ? rgb(232, 104, 126) : rgb(226, 214, 204));
+        const note = `Regular  \xB7  $${guest.price()} + tip`;
+        text(g, note, x + 112, y + 86, fit(g, note, SMALL2, w - 134), rgb(206, 86, 110));
+      } else {
+        text(g, `$${guest.price()} + tip if made exactly in order`, x + 22, y + 86, SMALL2, SOFT_INK2);
+      }
       fillRect(g, x + 22, y + 98, w - 44, 1.5, LINE2);
       const rows = guest.stepCount();
       const headers = both ? 2 * 18 : 0;
@@ -8392,6 +8904,9 @@
         case "staff":
           this.drawStaffTab(g);
           break;
+        case "regulars":
+          this.drawRegularsTab(g);
+          break;
         case "decor":
           this.drawDecorTab(g);
           break;
@@ -8497,21 +9012,82 @@
         ["Tips", `$${this.tips}`]
       ];
       if (this.wages > 0) rows.push([`${WAITRESS_NAME}'s wage`, `-$${this.wages}`]);
-      let y = 240;
+      const goalCoins = this.dayGoals.filter((g2) => g2.done).reduce((sum, g2) => sum + g2.reward, 0) + this.streakPaid;
+      if (goalCoins > 0) rows.push(["Goals & streak", `$${goalCoins}`]);
+      let y = 230;
       for (const [label, value] of rows) {
         text(g, label, 80, y, BODY2, SOFT_INK2);
         rightAligned(g, value, 430, y, BOLD_153, value.startsWith("-") ? RED : INK4);
-        fillRect(g, 80, y + 12, 350, 1, rgb(240, 230, 214));
-        y += 38;
+        fillRect(g, 80, y + 10, 350, 1, rgb(240, 230, 214));
+        y += 27;
       }
-      text(g, "Earned today", 80, y + 8, BOLD_153, INK4);
-      rightAligned(g, `$${this.earned + this.tips - this.wages}`, 430, y + 8, BOLD_183, GREEN2);
-      y += 52;
+      text(g, "Earned today", 80, y + 6, BOLD_153, INK4);
+      rightAligned(g, `$${this.earned + this.tips - this.wages + goalCoins}`, 430, y + 6, BOLD_183, GREEN2);
+      y += 40;
       coin(g, 92, y - 6, 14);
       text(g, "In the till", 116, y, BODY2, SOFT_INK2);
       rightAligned(g, `$${Math.round(this.displayCoins)}`, 430, y, H22, INK4);
-      const flavour = this.stars >= 5 ? "The whole neighbourhood is talking about you!" : this.stars >= 3 ? "A lovely day. Regulars are forming." : this.served === 0 ? "A quiet day. Tomorrow will be busier!" : "Practice makes perfect. Keep at it!";
-      centered(g, flavour, 255, 580, SCRIPT, SOFT_INK2);
+      this.drawDayGoals(g, y + 30);
+    }
+    /** The day's goals on the results card, and what happened to the streak. */
+    drawDayGoals(g, top) {
+      fillRect(g, 80, top - 14, 350, 1.5, LINE2);
+      text(g, "Daily goals", 80, top + 6, BOLD_153, INK4);
+      this.dayGoals.forEach((goal, i) => {
+        const y2 = top + 30 + i * 21;
+        const label = goalLabel(goal);
+        text(g, `${goal.done ? "\u2713" : "\u2717"}  ${label}`, 84, y2, fit(g, `${goal.done ? "\u2713" : "\u2717"}  ${label}`, SMALL2, 270), goal.done ? INK4 : SOFT_INK2);
+        rightAligned(
+          g,
+          goal.done ? `+$${goal.reward}` : goal.kind === "tips" ? `$${goal.count}/$${goal.target}` : `${goal.count}/${goal.target}`,
+          430,
+          y2,
+          BOLD_132,
+          goal.done ? GREEN2 : SOFT_INK2
+        );
+      });
+      const y = top + 30 + this.dayGoals.length * 21 + 6;
+      const p = this.progress;
+      if (this.streakPaid > 0) {
+        flame(g, 90, y - 5, 1);
+        text(g, `All done! ${p.streak}-day streak`, 104, y, BOLD_132, ORANGE2);
+        rightAligned(g, `+$${this.streakPaid}`, 430, y, BOLD_132, GREEN2);
+      } else if (this.dayGoals.length > 0) {
+        const l = this.streakBroken > 0 ? `Your ${this.streakBroken}-day streak ended. Finish all three tomorrow!` : "Finish all three to start a streak.";
+        text(g, l, 84, y, fit(g, l, SMALL2, 346), SOFT_INK2);
+      }
+    }
+    drawRegularsTab(g) {
+      const p = this.progress;
+      text(g, "Your regulars", 540, 190, H22, INK4);
+      text(g, "Serve them well for hearts. Each heart brings a thank-you, friends tip 10% more per heart,", 540, 214, SMALL2, SOFT_INK2);
+      text(g, "and at five hearts they bring a present for your home.", 540, 232, SMALL2, SOFT_INK2);
+      REGULARS.forEach((r, i) => {
+        const x = 530 + i % 3 * 228, y = 250 + Math.floor(i / 3) * 236;
+        const met = p.friends.has(r.id);
+        const arrived = r.from <= this.progress.day;
+        card(g, x, y, 216, 224, 20, met ? rgb(255, 252, 246) : rgb(244, 236, 222), LINE2);
+        if (met) {
+          drawPortrait(g, x + 52, y + 54, 38, r.look, { time: this.time, seed: i * 9, ring: LINE2, bg: rgb(250, 240, 222) });
+          text(g, r.name, x + 100, y + 44, BOLD_183, INK4);
+          const hearts = p.hearts(r.id);
+          for (let k = 0; k < MAX_HEARTS; k++) heart(g, x + 108 + k * 19, y + 66, 15, k < hearts ? rgb(232, 104, 126) : rgb(226, 214, 204));
+          const fav = r.favourites.map((id) => RECIPES.find((rc) => rc.id === id)).filter((rc) => p.canMake(rc));
+          const loves = fav.length > 0 ? `Loves: ${fav.map((rc) => rc.title).join(", ")}` : "Loves something you can't make yet";
+          const lines = wrap(g, r.blurb, SMALL2, 186);
+          lines.forEach((l, k) => text(g, l, x + 16, y + 122 + k * 17, SMALL2, SOFT_INK2));
+          const lovesLines = wrap(g, loves, BOLD_112, 186);
+          lovesLines.slice(0, 2).forEach((l, k) => text(g, l, x + 16, y + 166 + k * 15, BOLD_112, INK4));
+          const points = p.friends.get(r.id) ?? 0;
+          const next = hearts >= MAX_HEARTS ? `Best friends! Gave you ${r.giftTitle}.` : `Next heart: ${points - hearts * POINTS_PER_HEART}/${POINTS_PER_HEART}  (perfect orders count double)`;
+          text(g, next, x + 16, y + 210, fit(g, next, TINY, 186), hearts >= MAX_HEARTS ? GREEN2 : SOFT_INK2);
+        } else {
+          fillEllipse(g, x + 70, y + 30, 76, 76, rgb(232, 220, 200));
+          centered(g, "?", x + 108, y + 82, H1, rgb(200, 184, 160));
+          centered(g, arrived ? "Not met yet" : `Visits from Day ${r.from}`, x + 108, y + 140, BOLD_153, SOFT_INK2);
+          centered(g, arrived ? "Keep the caf\xE9 open!" : "Someone new is coming...", x + 108, y + 162, SMALL2, SOFT_INK2);
+        }
+      });
     }
     drawUpgradesTab(g) {
       const p = this.progress;
@@ -8579,15 +9155,15 @@
     drawDecorTab(g) {
       const p = this.progress;
       const hovered = this.decorAt(this.mouseX, this.mouseY);
-      const look = { ...p.look };
-      if (hovered) look[hovered.category] = hovered;
+      const look2 = { ...p.look };
+      if (hovered) look2[hovered.category] = hovered;
       const px = 530, py = 160, scale = 680 / W, ph = 366 * scale;
       g.save();
       rrectPath(g, px, py, 680, ph, 18);
       g.clip();
       g.translate(px, py);
       g.scale(scale, scale);
-      this.drawRoom(g, look, true, this.titleGuests, p.waitress);
+      this.drawRoom(g, look2, true, this.titleGuests, p.waitress);
       g.restore();
       setStroke(g, LINE2, 2, false);
       strokeRRect(g, px, py, 680, ph, 18);
@@ -8649,7 +9225,7 @@
       this.startDay();
       this.fadeIn = 0;
     }
-    debugGuest(seated, spot, drinkId, dessertId) {
+    debugGuest(seated, spot, drinkId, dessertId, regularId) {
       const spotX = seated ? SEAT_X[spot] : SLOT_X[spot];
       const c = new Customer(
         seated,
@@ -8657,7 +9233,8 @@
         spotX,
         drinkId ? recipeById(drinkId) : null,
         dessertId ? recipeById(dessertId) : null,
-        60
+        60,
+        REGULARS.find((r) => r.id === regularId) ?? null
       );
       c.x = spotX;
       c.state = "waiting";
@@ -8706,6 +9283,26 @@
       };
     }
   };
+  function flame(g, cx, cy, s) {
+    g.save();
+    g.translate(cx, cy);
+    g.scale(s, s);
+    g.beginPath();
+    g.moveTo(0, -10);
+    g.bezierCurveTo(6, -4, 8, 2, 6, 6);
+    g.bezierCurveTo(4, 10, -4, 10, -6, 6);
+    g.bezierCurveTo(-8, 1, -4, -2, 0, -10);
+    setFill(g, rgb(240, 120, 60));
+    g.fill();
+    g.beginPath();
+    g.moveTo(0, -2);
+    g.bezierCurveTo(3, 1, 4, 4, 2.5, 6.5);
+    g.bezierCurveTo(1, 8, -2.5, 8, -3, 6);
+    g.bezierCurveTo(-4, 3, -1, 1, 0, -2);
+    setFill(g, rgb(255, 210, 110));
+    g.fill();
+    g.restore();
+  }
 
   // src/main.ts
   var BACKDROP = "rgb(52,38,30)";

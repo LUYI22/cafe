@@ -9,10 +9,12 @@ import {
 } from "./data";
 import { Customizer } from "./customizer";
 import { Drink } from "./drink";
+import { Goal, goalLabel, makeGoals, streakBonus } from "./goals";
+import { MAX_HEARTS, POINTS_PER_HEART, REGULARS, Regular, heartGift, heartsFor } from "./regulars";
 import { Home, HomeHost } from "./home";
 import {
   G, centered, fillEllipse, fillRRect, fillRect, fit, font, gradientRect, italic, line, polyPath, rightAligned,
-  rrectPath, setFill, setStroke, strokeArc, strokeEllipse, strokeRRect, text, textWidth,
+  rrectPath, setFill, setStroke, strokeArc, strokeEllipse, strokeRRect, text, textWidth, wrap,
 } from "./gfx";
 import { Progress, WAITRESS_COST, WAITRESS_NAME, WAITRESS_WAGE } from "./progress";
 import * as Scenery from "./scenery";
@@ -47,7 +49,7 @@ const TINY = font(11, false);
 const SCRIPT = italic(17);
 
 export type Scene = "title" | "barista" | "playing" | "summary" | "home";
-export type ShopTab = "upgrades" | "staff" | "decor" | "barista";
+export type ShopTab = "upgrades" | "staff" | "regulars" | "decor" | "barista";
 type Verdict = "perfect" | "good" | "wrong";
 
 
@@ -160,6 +162,12 @@ export class Game implements HomeHost {
   private tips = 0;
   private wages = 0;
   private completedDay = 0;
+  /** Perfect orders in a row, for the "in a row" goal. */
+  private perfectRun = 0;
+  /** The day that just ended: its goals, and the streak bonus paid for them. */
+  private dayGoals: Goal[] = [];
+  private streakPaid = 0;
+  private streakBroken = 0;
   private stars = 0;
   paused = false;
   tutorial = false;
@@ -256,13 +264,15 @@ export class Game implements HomeHost {
     this.pauseButtons.push(pauseMusic, pauseSound);
     this.toggleButtons.push(music, pauseMusic, sound, pauseSound);
 
-    let tabX = 530;
-    const tabs: [ShopTab, string][] = [["upgrades", "Upgrades"], ["staff", "Staff"], ["decor", "Decorate"], ["barista", "Barista"]];
+    let tabX = 526;
+    const tabs: [ShopTab, string][] = [
+      ["upgrades", "Upgrades"], ["staff", "Staff"], ["regulars", "Regulars"], ["decor", "Decorate"], ["barista", "Barista"],
+    ];
     for (const [tab, label] of tabs) {
-      const button = new Button(tabX, 114, 160, 36, label, MUTED, () => { this.shopTab = tab; });
+      const button = new Button(tabX, 114, 132, 36, label, MUTED, () => { this.shopTab = tab; });
       this.tabButtons.set(tab, button);
       this.summaryButtons.push(button);
-      tabX += 170;
+      tabX += 138;
     }
     let rowY = 164;
     for (const upgrade of UPGRADES) {
@@ -420,11 +430,31 @@ export class Game implements HomeHost {
     return weighted[randInt(weighted.length)];
   }
 
+  /** A regular who hasn't been in today, now and then. */
+  private pickRegular(): Regular | null {
+    const p = this.progress;
+    if (this.tutorial || Math.random() > 0.25) return null;
+    const around = REGULARS.filter((r) => r.from <= p.day && !p.regularsToday.includes(r.id)
+      && !this.customers.some((c) => c.regular === r));
+    return around.length === 0 ? null : around[randInt(around.length)];
+  }
+
+  /** A regular orders one of their favourites: usually the fanciest one the café can make. */
+  private favouriteOf(regular: Regular): Recipe | null {
+    const can = regular.favourites
+      .map((id) => RECIPES.find((r) => r.id === id))
+      .filter((r): r is Recipe => r !== undefined && this.progress.canMake(r));
+    if (can.length === 0) return null;
+    return Math.random() < 0.6 ? can[can.length - 1] : can[randInt(can.length)];
+  }
+
   private spawnCustomer(): void {
     const slot = this.freeSpot(false);
     const seat = this.freeSpot(true);
     const sit = seat >= 0 && (slot < 0 || Math.random() < 0.45);
     const menu = this.progress.menu();
+    const regular = this.pickRegular();
+    const favourite = regular ? this.favouriteOf(regular) : null;
     const drinks = menu.filter((r) => !r.dessert);
     const desserts = menu.filter((r) => r.dessert);
     let drinkOrder: Recipe | null = null;
@@ -442,15 +472,21 @@ export class Game implements HomeHost {
     if (drinkOrder && this.progress.day >= 2 && canAddShot(drinkOrder) && Math.random() < 0.22) {
       drinkOrder = withExtraShot(drinkOrder);
     }
+    if (favourite) {
+      drinkOrder = favourite.dessert ? null : favourite;
+      dessertOrder = favourite.dessert ? favourite : null;
+    }
+    if (regular) this.progress.regularsToday.push(regular.id);
     const steps = (drinkOrder?.steps.length ?? 0) + (dessertOrder?.steps.length ?? 0);
     const patience = (30 + steps * 5.5)
       * (this.progress.has(upgradeById("COMFY_CHAIRS")!) ? 1.3 : 1)
       * (1 + this.progress.coziness() / 100)
       * (sit ? 1.25 : 1)
+      * (regular ? 1.15 : 1)
       * Math.max(0.72, 1 - (this.progress.day - 1) * 0.025);
     const spot = sit ? seat : slot;
     const spotX = sit ? SEAT_X[seat] : SLOT_X[slot];
-    this.customers.push(new Customer(sit, spot, spotX, drinkOrder, dessertOrder, patience));
+    this.customers.push(new Customer(sit, spot, spotX, drinkOrder, dessertOrder, patience, regular));
     this.audio.play("door");
   }
 
@@ -582,6 +618,7 @@ export class Game implements HomeHost {
         this.plate = new Drink();
       }
       this.say(`"That's not what I ordered!"  ${problems.join(" / ")}`, RED);
+      this.perfectRun = 0;
       this.addFloat("Wrong order", guest.x, bubbleY, RED, 18);
       this.audio.play("wrong");
       this.baristaSweat = 1.6;
@@ -595,7 +632,8 @@ export class Game implements HomeHost {
       const hurry = 0.25 + 0.75 * guest.patienceFraction();
       const bonus = (this.progress.has(upgradeById("TIP_JAR")!) ? 1.5 : 1)
         * (guest.seated && this.progress.waitress ? 1.2 : 1)
-        * (1 + this.progress.comfort() / 100);
+        * (1 + this.progress.comfort() / 100)
+        * (guest.regular ? 1 + 0.1 * this.progress.hearts(guest.regular.id) : 1);
       tip = Math.round(price * hurry * bonus);
       this.perfect++;
       this.addFloat(`Perfect!  +$${price + tip}`, guest.x, bubbleY, GREEN, 18);
@@ -613,6 +651,9 @@ export class Game implements HomeHost {
     this.earned += price;
     this.tips += tip;
     this.progress.coins += price + tip;
+    this.perfectRun = allPerfect ? this.perfectRun + 1 : 0;
+    if (guest.regular) this.befriend(guest, allPerfect ? 2 : 1);
+    this.trackGoals(guest, allPerfect);
 
     // Whatever is still pouring or stirring finishes now, so a fast serve isn't half-mixed.
     this.drink.settle();
@@ -670,10 +711,76 @@ export class Game implements HomeHost {
     this.walkouts++;
     this.addFloat("Left unhappy", c.x, c.seated ? 104 : 110, RED, 15);
     this.say(`${c.name} got tired of waiting.`, RED);
+    this.perfectRun = 0;
+    if (c.regular) this.befriend(c, -1);
+    for (const goal of this.progress.goals) {
+      if (goal.done) continue;
+      if (goal.kind === "calm") goal.failed = true;
+      if (goal.kind === "run") goal.count = 0;
+    }
     this.audio.play("walkout");
     this.setBaristaMood("grumpy");
     if (this.selected === c) this.selected = null;
     this.saveShift();
+  }
+
+  /** Friendship with a regular goes up (or down after a walkout). A new heart brings a thank-you. */
+  private befriend(guest: Customer, points: number): void {
+    const p = this.progress;
+    const r = guest.regular!;
+    const before = p.friends.get(r.id) ?? 0;
+    const after = Math.max(0, Math.min(MAX_HEARTS * POINTS_PER_HEART, before + points));
+    p.friends.set(r.id, after);
+    if (points < 0) return;
+    const hearts = heartsFor(after);
+    const rewarded = p.friendGifts.get(r.id) ?? 0;
+    if (hearts <= rewarded) {
+      if (after > before && hearts < MAX_HEARTS) this.addFloat("+♥", guest.x + 40, guest.seated ? 150 : 130, rgb(226, 96, 120), 20);
+      return;
+    }
+    p.friendGifts.set(r.id, hearts);
+    const gift = heartGift(hearts);
+    p.coins += gift;
+    this.tips += gift;
+    this.bannerTitle = `${r.name}  ${"♥".repeat(hearts)}${"♡".repeat(MAX_HEARTS - hearts)}`;
+    this.bannerText = `${r.lines[hearts - 1]}  +$${gift}`;
+    if (hearts === MAX_HEARTS) {
+      p.furniture.set(r.gift, p.ownedCount(r.gift) + 1);
+      this.bannerText = `${r.lines[hearts - 1]}  You got ${r.giftTitle} for your home!`;
+    }
+    this.bannerTime = 0;
+    this.addFloat(`♥ ${hearts}`, guest.x + 40, guest.seated ? 150 : 130, rgb(226, 96, 120), 24);
+    this.audio.play("gift");
+  }
+
+  /** Moves today's goals along after a serve, and pays out any that are finished. */
+  private trackGoals(guest: Customer, perfect: boolean): void {
+    const p = this.progress;
+    for (const goal of p.goals) {
+      if (goal.done || goal.failed) continue;
+      switch (goal.kind) {
+        case "serve": goal.count++; break;
+        case "perfect": if (perfect) goal.count++; break;
+        case "tips": goal.count = this.tips; break;
+        case "drink": {
+          const ordered = guest.drinkOrder?.base ?? guest.drinkOrder;
+          if (ordered?.id === goal.recipe) goal.count++;
+          break;
+        }
+        case "dessert": if (guest.dessertOrder) goal.count++; break;
+        case "regular": if (guest.regular) goal.count++; break;
+        case "run": goal.count = this.perfectRun; break;
+        case "calm": goal.count++; break;
+      }
+      if (goal.count >= goal.target) {
+        goal.count = goal.target;
+        goal.done = true;
+        p.coins += goal.reward;
+        this.addFloat(`Goal done!  +$${goal.reward}`, 1136, 300, GREEN, 17);
+        this.say(`Goal complete: ${goalLabel(goal)}. +$${goal.reward}`, GREEN);
+        this.audio.play("gift");
+      }
+    }
   }
 
   private setBaristaMood(mood: Mood): void {
@@ -784,6 +891,16 @@ export class Game implements HomeHost {
       }
     }
     this.progress.fresh.clear();
+    const p = this.progress;
+    if (p.regularsDay !== p.day) {
+      p.regularsDay = p.day;
+      p.regularsToday = [];
+    }
+    if (p.goalsDay !== p.day) {
+      p.goalsDay = p.day;
+      p.goals = makeGoals(p.day, p.menu(), this.newRecipes, REGULARS.some((r) => r.from <= p.day));
+    }
+    this.perfectRun = 0;
     this.bannerTitle = `Day ${this.progress.day}`;
     if (this.newRecipes.length > 0) {
       this.bannerText = `New on the menu: ${this.newRecipes.map((r) => r.title).join(", ")}`;
@@ -866,6 +983,19 @@ export class Game implements HomeHost {
     this.stars = guests === 0 ? 0 : Math.max(1, Math.round(score * 5));
     this.wages = p.waitress ? Math.min(p.coins, WAITRESS_WAGE) : 0;
     p.coins -= this.wages;
+    this.dayGoals = p.goals.map((g) => ({ ...g }));
+    this.streakPaid = 0;
+    this.streakBroken = 0;
+    if (p.goals.length > 0 && p.goals.every((g) => g.done)) {
+      p.streak++;
+      p.bestStreak = Math.max(p.bestStreak, p.streak);
+      this.streakPaid = streakBonus(p.streak);
+      p.coins += this.streakPaid;
+      this.audio.play("gift");
+    } else {
+      this.streakBroken = p.streak;
+      p.streak = 0;
+    }
     p.day++;
     p.totalServed += this.served;
     p.inShift = false;
@@ -1266,6 +1396,7 @@ export class Game implements HomeHost {
     }
     this.drawMessage(g);
     Scenery.worktop(g);
+    this.drawGoalsPanel(g);
     this.drawTicket(g);
     this.drawDrinkStation(g);
     this.drawDessertStation(g);
@@ -1301,9 +1432,46 @@ export class Game implements HomeHost {
     fillRRect(g, 470, 30, 340, 12, 12, rgb(60, 42, 30));
     fillRRect(g, 470, 30, Math.max(12, (340 * left) / DAY_LENGTH), 12, 12, open ? GOLD : rgb(200, 120, 90));
 
+    if (this.progress.streak > 0) {
+      flame(g, 842, 28, 1);
+      text(g, `${this.progress.streak}-day streak`, 856, 34, BOLD_13, rgb(255, 196, 120));
+    }
     coin(g, 960, 28, 12);
     text(g, `$${Math.round(this.displayCoins)}`, 978, 36, BOLD_18, CREAM);
     text(g, `Served ${this.served}`, 1074, 35, BOLD_13, rgb(226, 204, 170));
+  }
+
+  /** Today's three goals, on the front of the counter. */
+  private drawGoalsPanel(g: G): void {
+    const goals = this.progress.goals;
+    if (goals.length === 0) return;
+    const x = 1000, y = 306, w = 268, rowH = 18;
+    fillRRect(g, x, y, w, 12 + goals.length * rowH, 14, rgb(255, 250, 240, 225));
+    setStroke(g, LINE, 1.2, false);
+    strokeRRect(g, x, y, w, 12 + goals.length * rowH, 14);
+    goals.forEach((goal, i) => {
+      const cy = y + 15 + i * rowH;
+      if (goal.done) {
+        fillEllipse(g, x + 8, cy - 6, 12, 12, GREEN);
+        setStroke(g, WHITE, 1.8);
+        g.beginPath();
+        g.moveTo(x + 11, cy);
+        g.lineTo(x + 13.5, cy + 2.5);
+        g.lineTo(x + 17, cy - 2.5);
+        g.stroke();
+      } else {
+        setStroke(g, goal.failed ? RED : rgb(196, 176, 150), 1.6, false);
+        g.beginPath();
+        g.arc(x + 14, cy, 5.5, 0, Math.PI * 2);
+        g.stroke();
+      }
+      const label = goalLabel(goal);
+      const progress = goal.failed ? "missed" : goal.done ? `+$${goal.reward}`
+        : goal.kind === "tips" ? `$${goal.count}/$${goal.target}` : `${goal.count}/${goal.target}`;
+      const color = goal.done ? GREEN : goal.failed ? RED : INK;
+      text(g, label, x + 26, cy + 4, fit(g, label, goal.done ? TINY : BOLD_11, w - 90), goal.done ? SOFT_INK : INK);
+      rightAligned(g, progress, x + w - 10, cy + 4, BOLD_11, color);
+    });
   }
 
   private drawOrderBubble(g: G, c: Customer): void {
@@ -1321,13 +1489,13 @@ export class Game implements HomeHost {
       text(g, first, textX, y + 21, fit(g, first, BOLD_13, textW), INK);
       const second = `+ ${c.dessertOrder.title}`;
       text(g, second, textX, y + 37, fit(g, second, BOLD_13, textW), INK);
-      text(g, `${c.name}  ·  $${c.price()}`, textX, y + 53, TINY, SOFT_INK);
+      text(g, `${c.regular ? "♥ " : ""}${c.name}  ·  $${c.price()}`, textX, y + 53, TINY, c.regular ? rgb(206, 86, 110) : SOFT_INK);
     } else {
       const only = (c.drinkOrder ?? c.dessertOrder)!;
       drawDrink(g, this.preview(only), x + (only.dessert ? 28 : 25), y + h - 12, only.dessert ? 0.28 : 0.31, this.time);
       const title = only.base?.title ?? only.title;
       text(g, title, textX, y + 26, fit(g, title, BOLD_15, textW), INK);
-      text(g, `${c.name}  ·  $${c.price()}`, textX, y + 46, SMALL, SOFT_INK);
+      text(g, `${c.regular ? "♥ " : ""}${c.name}  ·  $${c.price()}`, textX, y + 46, SMALL, c.regular ? rgb(206, 86, 110) : SOFT_INK);
     }
     this.drawPatienceBar(g, c, textX, y + 62, textW - 4, 9);
     if (c.drinkOrder?.base) this.drawShotBadge(g, x + 4, y + 5);
@@ -1452,7 +1620,14 @@ export class Game implements HomeHost {
     // with a dessert too, the extra shot is noted on the DRINK header so the title stays readable
     const title = both && extraShot ? `${guest.drinkOrder!.base!.title} + ${guest.dessertOrder!.title}` : guest.orderTitle();
     text(g, title, x + 22, y + 64, fit(g, title, H2, w - 44), INK);
-    text(g, `$${guest.price()} + tip if made exactly in order`, x + 22, y + 86, SMALL, SOFT_INK);
+    if (guest.regular) {
+      const hearts = this.progress.hearts(guest.regular.id);
+      for (let i = 0; i < MAX_HEARTS; i++) heart(g, x + 30 + i * 16, y + 82, 12, i < hearts ? rgb(232, 104, 126) : rgb(226, 214, 204));
+      const note = `Regular  ·  $${guest.price()} + tip`;
+      text(g, note, x + 112, y + 86, fit(g, note, SMALL, w - 134), rgb(206, 86, 110));
+    } else {
+      text(g, `$${guest.price()} + tip if made exactly in order`, x + 22, y + 86, SMALL, SOFT_INK);
+    }
     fillRect(g, x + 22, y + 98, w - 44, 1.5, LINE);
 
     const rows = guest.stepCount();
@@ -1812,6 +1987,7 @@ export class Game implements HomeHost {
     switch (this.shopTab) {
       case "upgrades": this.drawUpgradesTab(g); break;
       case "staff": this.drawStaffTab(g); break;
+      case "regulars": this.drawRegularsTab(g); break;
       case "decor": this.drawDecorTab(g); break;
       case "barista": this.drawBaristaTab(g); break;
     }
@@ -1910,23 +2086,80 @@ export class Game implements HomeHost {
       ["Tips", `$${this.tips}`],
     ];
     if (this.wages > 0) rows.push([`${WAITRESS_NAME}'s wage`, `-$${this.wages}`]);
-    let y = 240;
+    const goalCoins = this.dayGoals.filter((g) => g.done).reduce((sum, g) => sum + g.reward, 0) + this.streakPaid;
+    if (goalCoins > 0) rows.push(["Goals & streak", `$${goalCoins}`]);
+    let y = 230;
     for (const [label, value] of rows) {
       text(g, label, 80, y, BODY, SOFT_INK);
       rightAligned(g, value, 430, y, BOLD_15, value.startsWith("-") ? RED : INK);
-      fillRect(g, 80, y + 12, 350, 1, rgb(240, 230, 214));
-      y += 38;
+      fillRect(g, 80, y + 10, 350, 1, rgb(240, 230, 214));
+      y += 27;
     }
-    text(g, "Earned today", 80, y + 8, BOLD_15, INK);
-    rightAligned(g, `$${this.earned + this.tips - this.wages}`, 430, y + 8, BOLD_18, GREEN);
-    y += 52;
+    text(g, "Earned today", 80, y + 6, BOLD_15, INK);
+    rightAligned(g, `$${this.earned + this.tips - this.wages + goalCoins}`, 430, y + 6, BOLD_18, GREEN);
+    y += 40;
     coin(g, 92, y - 6, 14);
     text(g, "In the till", 116, y, BODY, SOFT_INK);
     rightAligned(g, `$${Math.round(this.displayCoins)}`, 430, y, H2, INK);
-    const flavour = this.stars >= 5 ? "The whole neighbourhood is talking about you!"
-      : this.stars >= 3 ? "A lovely day. Regulars are forming."
-        : this.served === 0 ? "A quiet day. Tomorrow will be busier!" : "Practice makes perfect. Keep at it!";
-    centered(g, flavour, 255, 580, SCRIPT, SOFT_INK);
+    this.drawDayGoals(g, y + 30);
+  }
+
+  /** The day's goals on the results card, and what happened to the streak. */
+  private drawDayGoals(g: G, top: number): void {
+    fillRect(g, 80, top - 14, 350, 1.5, LINE);
+    text(g, "Daily goals", 80, top + 6, BOLD_15, INK);
+    this.dayGoals.forEach((goal, i) => {
+      const y = top + 30 + i * 21;
+      const label = goalLabel(goal);
+      text(g, `${goal.done ? "✓" : "✗"}  ${label}`, 84, y, fit(g, `${goal.done ? "✓" : "✗"}  ${label}`, SMALL, 270), goal.done ? INK : SOFT_INK);
+      rightAligned(g, goal.done ? `+$${goal.reward}` : goal.kind === "tips" ? `$${goal.count}/$${goal.target}` : `${goal.count}/${goal.target}`,
+        430, y, BOLD_13, goal.done ? GREEN : SOFT_INK);
+    });
+    const y = top + 30 + this.dayGoals.length * 21 + 6;
+    const p = this.progress;
+    if (this.streakPaid > 0) {
+      flame(g, 90, y - 5, 1);
+      text(g, `All done! ${p.streak}-day streak`, 104, y, BOLD_13, ORANGE);
+      rightAligned(g, `+$${this.streakPaid}`, 430, y, BOLD_13, GREEN);
+    } else if (this.dayGoals.length > 0) {
+      const l = this.streakBroken > 0 ? `Your ${this.streakBroken}-day streak ended. Finish all three tomorrow!`
+        : "Finish all three to start a streak.";
+      text(g, l, 84, y, fit(g, l, SMALL, 346), SOFT_INK);
+    }
+  }
+
+  private drawRegularsTab(g: G): void {
+    const p = this.progress;
+    text(g, "Your regulars", 540, 190, H2, INK);
+    text(g, "Serve them well for hearts. Each heart brings a thank-you, friends tip 10% more per heart,", 540, 214, SMALL, SOFT_INK);
+    text(g, "and at five hearts they bring a present for your home.", 540, 232, SMALL, SOFT_INK);
+    REGULARS.forEach((r, i) => {
+      const x = 530 + (i % 3) * 228, y = 250 + Math.floor(i / 3) * 236;
+      const met = p.friends.has(r.id);
+      const arrived = r.from <= this.progress.day;
+      card(g, x, y, 216, 224, 20, met ? rgb(255, 252, 246) : rgb(244, 236, 222), LINE);
+      if (met) {
+        drawPortrait(g, x + 52, y + 54, 38, r.look, { time: this.time, seed: i * 9, ring: LINE, bg: rgb(250, 240, 222) });
+        text(g, r.name, x + 100, y + 44, BOLD_18, INK);
+        const hearts = p.hearts(r.id);
+        for (let k = 0; k < MAX_HEARTS; k++) heart(g, x + 108 + k * 19, y + 66, 15, k < hearts ? rgb(232, 104, 126) : rgb(226, 214, 204));
+        const fav = r.favourites.map((id) => RECIPES.find((rc) => rc.id === id)!).filter((rc) => p.canMake(rc));
+        const loves = fav.length > 0 ? `Loves: ${fav.map((rc) => rc.title).join(", ")}` : "Loves something you can't make yet";
+        const lines = wrap(g, r.blurb, SMALL, 186);
+        lines.forEach((l, k) => text(g, l, x + 16, y + 122 + k * 17, SMALL, SOFT_INK));
+        const lovesLines = wrap(g, loves, BOLD_11, 186);
+        lovesLines.slice(0, 2).forEach((l, k) => text(g, l, x + 16, y + 166 + k * 15, BOLD_11, INK));
+        const points = p.friends.get(r.id) ?? 0;
+        const next = hearts >= MAX_HEARTS ? `Best friends! Gave you ${r.giftTitle}.`
+          : `Next heart: ${points - hearts * POINTS_PER_HEART}/${POINTS_PER_HEART}  (perfect orders count double)`;
+        text(g, next, x + 16, y + 210, fit(g, next, TINY, 186), hearts >= MAX_HEARTS ? GREEN : SOFT_INK);
+      } else {
+        fillEllipse(g, x + 70, y + 30, 76, 76, rgb(232, 220, 200));
+        centered(g, "?", x + 108, y + 82, H1, rgb(200, 184, 160));
+        centered(g, arrived ? "Not met yet" : `Visits from Day ${r.from}`, x + 108, y + 140, BOLD_15, SOFT_INK);
+        centered(g, arrived ? "Keep the café open!" : "Someone new is coming...", x + 108, y + 162, SMALL, SOFT_INK);
+      }
+    });
   }
 
   private drawUpgradesTab(g: G): void {
@@ -2077,10 +2310,10 @@ export class Game implements HomeHost {
     this.fadeIn = 0;
   }
 
-  debugGuest(seated: boolean, spot: number, drinkId: string | null, dessertId: string | null): Customer {
+  debugGuest(seated: boolean, spot: number, drinkId: string | null, dessertId: string | null, regularId?: string): Customer {
     const spotX = seated ? SEAT_X[spot] : SLOT_X[spot];
     const c = new Customer(seated, spot, spotX, drinkId ? recipeById(drinkId) : null,
-      dessertId ? recipeById(dessertId) : null, 60);
+      dessertId ? recipeById(dessertId) : null, 60, REGULARS.find((r) => r.id === regularId) ?? null);
     c.x = spotX;
     c.state = "waiting";
     this.customers.push(c);
@@ -2127,4 +2360,26 @@ export class Game implements HomeHost {
       carrying: this.carrying, flying: this.flying.length, stars: this.stars,
     };
   }
+}
+
+/** A little flame, for streaks. */
+function flame(g: G, cx: number, cy: number, s: number): void {
+  g.save();
+  g.translate(cx, cy);
+  g.scale(s, s);
+  g.beginPath();
+  g.moveTo(0, -10);
+  g.bezierCurveTo(6, -4, 8, 2, 6, 6);
+  g.bezierCurveTo(4, 10, -4, 10, -6, 6);
+  g.bezierCurveTo(-8, 1, -4, -2, 0, -10);
+  setFill(g, rgb(240, 120, 60));
+  g.fill();
+  g.beginPath();
+  g.moveTo(0, -2);
+  g.bezierCurveTo(3, 1, 4, 4, 2.5, 6.5);
+  g.bezierCurveTo(1, 8, -2.5, 8, -3, 6);
+  g.bezierCurveTo(-4, 3, -1, 1, 0, -2);
+  setFill(g, rgb(255, 210, 110));
+  g.fill();
+  g.restore();
 }
