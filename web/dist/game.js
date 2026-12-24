@@ -9,12 +9,15 @@
   // src/character.ts
   var character_exports = {};
   __export(character_exports, {
+    COLOR_OF: () => COLOR_OF,
     DEFAULT_BARISTA: () => DEFAULT_BARISTA,
+    DRESSES: () => DRESSES,
     FEET_Y: () => FEET_Y,
     OPTIONS: () => OPTIONS,
     PARTS: () => PARTS,
     drawCharacter: () => drawCharacter,
     drawPortrait: () => drawPortrait,
+    isDress: () => isDress,
     option: () => option,
     randomGuest: () => randomGuest,
     resolve: () => resolve
@@ -184,17 +187,40 @@
 
   // src/character.ts
   var PARTS = [
-    { id: "ears", title: "Ears" },
+    { id: "body", title: "Body" },
     { id: "fur", title: "Fur" },
+    { id: "ears", title: "Ears" },
     { id: "eyes", title: "Eyes" },
     { id: "hair", title: "Hair" },
     { id: "hairColor", title: "Hair colour" },
+    { id: "top", title: "Top" },
+    { id: "topColor", title: "Top colour" },
+    { id: "bottom", title: "Bottom" },
+    { id: "bottomColor", title: "Bottom colour" },
+    { id: "shoes", title: "Shoes" },
+    { id: "shoeColor", title: "Shoe colour" },
     { id: "hat", title: "Hat" },
-    { id: "glasses", title: "Glasses" },
-    { id: "outfit", title: "Apron" }
+    { id: "glasses", title: "Glasses" }
   ];
   var opt = (id, label, cost = 0, color) => ({ id, label, cost, color });
+  var CLOTH = [
+    opt("white", "White", 0, rgb(246, 242, 234)),
+    opt("mint", "Mint", 0, rgb(112, 168, 140)),
+    opt("rose", "Rose", 0, rgb(214, 132, 140)),
+    opt("coral", "Coral", 0, rgb(234, 128, 100)),
+    opt("red", "Cherry", 0, rgb(196, 70, 72)),
+    opt("mustard", "Mustard", 0, rgb(214, 168, 76)),
+    opt("teal", "Teal", 0, rgb(80, 150, 150)),
+    opt("denim", "Denim", 0, rgb(96, 128, 172)),
+    opt("navy", "Navy", 0, rgb(72, 88, 124)),
+    opt("lilac", "Lilac", 0, rgb(150, 128, 176)),
+    opt("brown", "Brown", 0, rgb(132, 94, 66)),
+    opt("charcoal", "Charcoal", 0, rgb(84, 80, 84)),
+    opt("gold", "Gold", 30, rgb(226, 186, 82))
+  ];
+  var DRESSES = ["sundress", "pinafore", "party"];
   var OPTIONS = {
+    body: [opt("boy", "Boy"), opt("girl", "Girl")],
     ears: [opt("bear", "Bear"), opt("cat", "Cat"), opt("bunny", "Bunny"), opt("pup", "Pup"), opt("mouse", "Mouse")],
     fur: [
       opt("honey", "Honey", 0, rgb(214, 170, 122)),
@@ -237,18 +263,46 @@
       opt("crown", "Golden crown", 150)
     ],
     glasses: [opt("none", "None"), opt("round", "Round"), opt("square", "Square"), opt("heart", "Heart shades", 40), opt("star", "Star shades", 40)],
-    outfit: [
-      opt("mint", "Mint", 0, rgb(112, 168, 140)),
-      opt("rose", "Rose", 0, rgb(214, 132, 140)),
-      opt("navy", "Navy", 0, rgb(72, 98, 132)),
-      opt("mustard", "Mustard", 0, rgb(214, 168, 76)),
-      opt("lilac", "Lilac", 0, rgb(150, 128, 176)),
-      opt("teal", "Teal", 0, rgb(80, 150, 150)),
-      opt("coral", "Coral", 0, rgb(234, 128, 100)),
-      opt("charcoal", "Charcoal", 0, rgb(84, 80, 84))
-    ]
+    top: [
+      opt("tee", "T-shirt"),
+      opt("stripes", "Stripy tee"),
+      opt("shirt", "Collared shirt"),
+      opt("sweater", "Sweater"),
+      opt("hoodie", "Hoodie"),
+      opt("turtleneck", "Turtleneck", 35),
+      opt("cardigan", "Cardigan", 45),
+      opt("sundress", "Sundress"),
+      opt("pinafore", "Pinafore dress", 40),
+      opt("party", "Party dress", 90)
+    ],
+    topColor: CLOTH,
+    bottom: [
+      opt("trousers", "Trousers"),
+      opt("shorts", "Shorts"),
+      opt("skirt", "Skirt"),
+      opt("pleated", "Pleated skirt"),
+      opt("long", "Long skirt", 35),
+      opt("overalls", "Overalls", 50)
+    ],
+    bottomColor: CLOTH,
+    shoes: [
+      opt("sneakers", "Sneakers"),
+      opt("maryjanes", "Mary Janes"),
+      opt("boots", "Boots"),
+      opt("sandals", "Sandals"),
+      opt("slippers", "Bunny slippers", 45)
+    ],
+    shoeColor: CLOTH
+  };
+  var COLOR_OF = {
+    body: "fur",
+    hair: "hairColor",
+    top: "topColor",
+    bottom: "bottomColor",
+    shoes: "shoeColor"
   };
   var DEFAULT_BARISTA = {
+    body: "boy",
     ears: "bear",
     fur: "honey",
     eyes: "sparkly",
@@ -256,22 +310,37 @@
     hairColor: "chestnut",
     hat: "cap",
     glasses: "none",
-    outfit: "mint"
+    top: "tee",
+    topColor: "mint",
+    bottom: "trousers",
+    bottomColor: "denim",
+    shoes: "sneakers",
+    shoeColor: "white"
   };
   function option(part, id) {
     return OPTIONS[part].find((o) => o.id === id);
   }
+  function isDress(top) {
+    return DRESSES.includes(top);
+  }
   function resolve(choice) {
-    const color = (part) => (option(part, choice[part]) ?? OPTIONS[part][0]).color;
+    const id = (part) => (option(part, choice[part] ?? "") ?? option(part, DEFAULT_BARISTA[part]) ?? OPTIONS[part][0]).id;
+    const color = (part) => option(part, id(part)).color;
     return {
-      ears: choice.ears,
+      body: id("body"),
+      ears: id("ears"),
       fur: color("fur"),
-      eyes: choice.eyes,
-      hair: choice.hair,
+      eyes: id("eyes"),
+      hair: id("hair"),
       hairColor: color("hairColor"),
-      hat: choice.hat,
-      glasses: choice.glasses,
-      outfit: color("outfit")
+      hat: id("hat"),
+      glasses: id("glasses"),
+      top: id("top"),
+      topColor: color("topColor"),
+      bottom: id("bottom"),
+      bottomColor: color("bottomColor"),
+      shoes: id("shoes"),
+      shoeColor: color("shoeColor")
     };
   }
   function pickFrom(items) {
@@ -279,15 +348,25 @@
   }
   function randomGuest() {
     const ids = (part) => OPTIONS[part].map((o) => o.id);
+    const girl = Math.random() < 0.5;
+    const colors = ids("topColor").filter((c) => c !== "gold");
+    const top = girl ? pickFrom(["tee", "stripes", "sweater", "cardigan", "shirt", "sundress", "sundress", "pinafore", "party"]) : pickFrom(["tee", "stripes", "shirt", "sweater", "hoodie", "turtleneck", "cardigan"]);
+    const bottom = girl ? pickFrom(["skirt", "pleated", "long", "trousers", "shorts", "overalls"]) : pickFrom(["trousers", "trousers", "shorts", "overalls"]);
     return resolve({
+      body: girl ? "girl" : "boy",
       ears: pickFrom(ids("ears")),
       fur: pickFrom(ids("fur")),
-      eyes: pickFrom(["sparkly", "sparkly", "round", "lashes", "sleepy"]),
-      hair: pickFrom(ids("hair")),
+      eyes: pickFrom(girl ? ["sparkly", "lashes", "lashes", "round", "sleepy"] : ["sparkly", "sparkly", "round", "sleepy", "happy"]),
+      hair: pickFrom(girl ? ["bangs", "bun", "long", "long", "curls", "swoop"] : ["none", "tuft", "bangs", "swoop", "curls"]),
       hairColor: pickFrom(ids("hairColor")),
       hat: Math.random() < 0.3 ? pickFrom(["beret", "beanie", "bandana", "bow", "flowers", "cap"]) : "none",
       glasses: Math.random() < 0.16 ? pickFrom(["round", "square", "heart", "star"]) : "none",
-      outfit: pickFrom(ids("outfit"))
+      top,
+      topColor: pickFrom(colors),
+      bottom,
+      bottomColor: pickFrom(["denim", "navy", "brown", "charcoal", ...colors]),
+      shoes: pickFrom(girl ? ["sneakers", "maryjanes", "boots", "sandals"] : ["sneakers", "sneakers", "boots", "sandals"]),
+      shoeColor: pickFrom(["white", "brown", "charcoal", "red", "navy", ...colors])
     });
   }
   var INK = rgb(58, 44, 40);
@@ -399,51 +478,300 @@
       g.restore();
     }
   }
-  var FEET_Y = 124;
+  var FEET_Y = 130;
+  var LEG_TOP = 98;
+  var ANKLE = 124;
   function legs(g, look, walk) {
     const swing = walk === void 0 ? 0 : Math.sin(walk);
-    const shoe = mix(look.outfit, BLACK, 0.45);
+    const dress = isDress(look.top);
+    const pants = !dress && (look.bottom === "trousers" || look.bottom === "overalls");
+    const shorts = !dress && look.bottom === "shorts";
+    const cloth = look.bottomColor;
     for (const s of [-1, 1]) {
       const lift = walk === void 0 ? 0 : Math.max(0, s * swing) * 5;
       const x = s * 11 + (walk === void 0 ? 0 : s * swing * 2);
+      const w = look.body === "girl" ? 12 : 13;
       g.beginPath();
-      g.roundRect(x - 6.5, 96, 13, 22 - lift, 6);
+      g.roundRect(x - w / 2, LEG_TOP, w, ANKLE + 2 - LEG_TOP - lift, 6);
       setFill(g, mix(look.fur, BLACK, 0.06));
       g.fill();
       setStroke(g, alpha(mix(look.fur, BLACK, 0.4), 0.6), 1.3, false);
       g.stroke();
-      g.beginPath();
-      g.ellipse(x + s * 2, 119 - lift, 10, 5.5, 0, 0, Math.PI * 2);
-      setFill(g, shoe);
-      g.fill();
-      fillEllipse(g, x + s * 2 - 5, 115.5 - lift, 6, 2.6, alpha(WHITE, 0.35));
+      if (pants) {
+        g.beginPath();
+        g.roundRect(x - w / 2 - 1.5, LEG_TOP, w + 3, ANKLE - 1 - LEG_TOP - lift, [3, 3, 4, 4]);
+        setFill(g, mix(cloth, BLACK, 0.04));
+        g.fill();
+        setStroke(g, alpha(mix(cloth, BLACK, 0.35), 0.7), 1.1, false);
+        g.stroke();
+        setStroke(g, alpha(mix(cloth, BLACK, 0.3), 0.5), 1, false);
+        line(g, x - s * 2, 108, x - s * 2, ANKLE - 4 - lift);
+        fillRect(g, x - w / 2 - 1.5, ANKLE - 5 - lift, w + 3, 2, alpha(mix(cloth, WHITE, 0.3), 0.6));
+      } else if (shorts) {
+        g.beginPath();
+        g.roundRect(x - w / 2 - 2, LEG_TOP, w + 4, 15, [3, 3, 3, 3]);
+        setFill(g, cloth);
+        g.fill();
+        setStroke(g, alpha(mix(cloth, BLACK, 0.35), 0.7), 1.1, false);
+        g.stroke();
+      }
+      shoe(g, look, x, s, lift);
     }
   }
+  function shoe(g, look, x, s, lift) {
+    const c = look.shoeColor;
+    const y = ANKLE + 1 - lift;
+    const dark = mix(c, BLACK, 0.35);
+    switch (look.shoes) {
+      case "boots":
+        g.beginPath();
+        g.roundRect(x - 7.5, y - 14, 15, 16, 4);
+        setFill(g, c);
+        g.fill();
+        fillEllipse(g, x + s * 2 - 10, y - 4, 20, 10, c);
+        fillRect(g, x - 7.5, y - 14, 15, 3, mix(c, WHITE, 0.25));
+        fillEllipse(g, x + s * 2 - 10, y + 3, 20, 3.4, dark);
+        break;
+      case "sandals":
+        fillEllipse(g, x + s * 2 - 9, y - 4, 18, 9, mix(look.fur, BLACK, 0.06));
+        fillEllipse(g, x + s * 2 - 10, y + 2.5, 20, 3.6, dark);
+        setStroke(g, c, 2.4);
+        line(g, x + s * 2 - 7, y - 1, x + s * 2 + 7, y - 1);
+        line(g, x - 5, y - 6, x + 5, y - 6);
+        break;
+      case "maryjanes": {
+        const grad = g.createLinearGradient(0, y - 6, 0, y + 5);
+        grad.addColorStop(0, css(mix(c, WHITE, 0.15)));
+        grad.addColorStop(1, css(mix(c, BLACK, 0.2)));
+        ellipsePath(g, x + s * 2 - 9.5, y - 5.5, 19, 11);
+        g.fillStyle = grad;
+        g.fill();
+        setStroke(g, dark, 2);
+        line(g, x - 6, y - 7, x + 6, y - 7);
+        fillEllipse(g, x - 1.6, y - 8.6, 3.2, 3.2, mix(c, WHITE, 0.5));
+        fillEllipse(g, x + s * 2 - 5, y - 4, 5, 2.2, alpha(WHITE, 0.5));
+        break;
+      }
+      case "slippers": {
+        const fluff = mix(c, WHITE, 0.45);
+        for (const e of [-1, 1]) {
+          g.save();
+          g.translate(x + s * 5 + e * 3, y - 6);
+          g.rotate(e * 0.3 + s * 0.2);
+          fillEllipse(g, -2.6, -9, 5.2, 11, fluff);
+          fillEllipse(g, -1.2, -7, 2.4, 7, rgb(246, 176, 186));
+          g.restore();
+        }
+        fillEllipse(g, x + s * 2 - 11.5, y - 7, 23, 13, fluff);
+        fillEllipse(g, x + s * 6 - 1.2, y - 3, 2.4, 2.4, INK);
+        break;
+      }
+      default:
+        fillEllipse(g, x + s * 2 - 10, y - 6, 20, 11, c);
+        fillEllipse(g, x + s * 2 - 10.5, y + 1, 21, 4, mix(c, WHITE, 0.7));
+        setStroke(g, alpha(mix(c, BLACK, 0.45), 0.8), 1.2);
+        ellipsePath(g, x + s * 2 - 10.5, y + 1, 21, 4);
+        g.stroke();
+        line(g, x - 2.5, y - 4.5, x + 2.5, y - 3.5);
+        line(g, x - 2.5, y - 1.8, x + 2.5, y - 0.8);
+        fillEllipse(g, x + s * 2 - 6, y - 5, 6, 2.6, alpha(WHITE, 0.4));
+    }
+  }
+  function torsoPath(g, girl) {
+    const sh = girl ? 23.5 : 26;
+    const waist = girl ? 23 : 27;
+    g.beginPath();
+    g.moveTo(-18, 60);
+    g.lineTo(18, 60);
+    g.quadraticCurveTo(sh - 1, 62, sh, 76);
+    g.quadraticCurveTo(waist - 1, 88, waist, 99);
+    g.quadraticCurveTo(waist, 106, waist - 7, 106);
+    g.lineTo(-waist + 7, 106);
+    g.quadraticCurveTo(-waist, 106, -waist, 99);
+    g.quadraticCurveTo(-waist + 1, 88, -sh, 76);
+    g.quadraticCurveTo(-sh + 1, 62, -18, 60);
+    g.closePath();
+  }
+  function skirtPath(g, y0, y1, hw, waist = 22) {
+    g.beginPath();
+    g.moveTo(-waist, y0);
+    g.lineTo(waist, y0);
+    g.quadraticCurveTo(hw - 4, y0 + (y1 - y0) * 0.5, hw, y1 - 3);
+    g.quadraticCurveTo(hw, y1, hw - 4, y1);
+    g.lineTo(-hw + 4, y1);
+    g.quadraticCurveTo(-hw, y1, -hw, y1 - 3);
+    g.quadraticCurveTo(-hw + 4, y0 + (y1 - y0) * 0.5, -waist, y0);
+    g.closePath();
+  }
+  function fillCloth(g, c, y0, y1) {
+    const grad = g.createLinearGradient(0, y0, 0, y1);
+    grad.addColorStop(0, css(mix(c, WHITE, 0.14)));
+    grad.addColorStop(1, css(mix(c, BLACK, 0.1)));
+    g.fillStyle = grad;
+    g.fill();
+  }
   function body(g, look, apron) {
-    const o = look.outfit;
+    const top = look.top;
+    const girl = look.body === "girl";
+    const tc = look.topColor;
+    const sleeveless = top === "sundress";
+    const short = top === "tee" || top === "stripes" || top === "pinafore" || top === "party";
+    const shirt = top === "pinafore" ? rgb(250, 248, 242) : tc;
+    const stripe = mix(tc, WHITE, 0.75);
+    if (top === "hoodie") {
+      fillEllipse(g, -24, 52, 48, 18, mix(tc, BLACK, 0.16));
+    }
     for (const s of [-1, 1]) {
       g.save();
       g.translate(s * 23, 81);
       g.rotate(s * -0.28);
-      fillEllipse(g, -7.5, -13, 15, 27, mix(o, BLACK, 0.14));
+      fillEllipse(g, -7, -13, 14, 27, mix(look.fur, BLACK, 0.05));
+      if (!sleeveless) {
+        const sc = mix(shirt, BLACK, 0.12);
+        if (top === "party") {
+          fillEllipse(g, -9, -16, 18, 17, mix(tc, WHITE, 0.1));
+        } else if (short) {
+          g.save();
+          ellipsePath(g, -7.5, -13, 15, 27);
+          g.clip();
+          g.fillStyle = css(sc);
+          g.fillRect(-9, -15, 18, 15);
+          if (top === "stripes") {
+            setFill(g, stripe);
+            g.fillRect(-9, -8, 18, 2.6);
+          }
+          g.restore();
+        } else {
+          fillEllipse(g, -7.5, -13, 15, 27, sc);
+          if (top === "sweater" || top === "hoodie" || top === "turtleneck" || top === "cardigan") {
+            g.save();
+            ellipsePath(g, -7.5, -13, 15, 27);
+            g.clip();
+            fillRect(g, -9, 8, 18, 6, mix(sc, BLACK, 0.12));
+            g.restore();
+          }
+        }
+      }
       g.restore();
     }
-    g.beginPath();
-    g.moveTo(-18, 60);
-    g.lineTo(18, 60);
-    g.quadraticCurveTo(25, 62, 26, 76);
-    g.lineTo(27, 99);
-    g.quadraticCurveTo(27, 106, 20, 106);
-    g.lineTo(-20, 106);
-    g.quadraticCurveTo(-27, 106, -27, 99);
-    g.lineTo(-26, 76);
-    g.quadraticCurveTo(-25, 62, -18, 60);
-    g.closePath();
-    const grad = g.createLinearGradient(0, 60, 0, 106);
-    grad.addColorStop(0, css(mix(o, WHITE, 0.14)));
-    grad.addColorStop(1, css(mix(o, BLACK, 0.1)));
-    g.fillStyle = grad;
-    g.fill();
+    torsoPath(g, girl);
+    fillCloth(g, shirt, 60, 106);
+    g.save();
+    torsoPath(g, girl);
+    g.clip();
+    switch (top) {
+      case "stripes":
+        setFill(g, stripe);
+        for (let y = 70; y < 106; y += 9) g.fillRect(-30, y, 60, 3.4);
+        break;
+      case "sweater":
+        fillRect(g, -30, 99, 60, 7, mix(tc, BLACK, 0.12));
+        setStroke(g, alpha(mix(tc, BLACK, 0.2), 0.5), 1, false);
+        for (let x = -24; x <= 24; x += 4) line(g, x, 100, x, 106);
+        setFill(g, mix(tc, WHITE, 0.6));
+        g.beginPath();
+        g.moveTo(0, 88);
+        g.bezierCurveTo(-7, 82, -4, 76, 0, 80);
+        g.bezierCurveTo(4, 76, 7, 82, 0, 88);
+        g.fill();
+        break;
+      case "hoodie":
+        fillRRect(g, -14, 88, 28, 14, 6, mix(tc, BLACK, 0.1));
+        setStroke(g, rgb(250, 248, 242), 1.6);
+        line(g, -5, 64, -6, 80);
+        line(g, 5, 64, 6, 80);
+        fillRect(g, -30, 101, 60, 5, mix(tc, BLACK, 0.12));
+        break;
+      case "shirt":
+        setStroke(g, alpha(mix(tc, BLACK, 0.3), 0.6), 1, false);
+        line(g, 0, 66, 0, 106);
+        for (let y = 74; y < 104; y += 9) fillEllipse(g, -1.6, y, 3.2, 3.2, mix(tc, WHITE, 0.6));
+        strokeRRect(g, 7, 76, 9, 9, 2);
+        break;
+      case "turtleneck":
+        setStroke(g, alpha(mix(tc, BLACK, 0.2), 0.45), 1.4, false);
+        for (let x = -20; x <= 20; x += 6) line(g, x, 70, x, 104);
+        break;
+      case "cardigan":
+        fillRect(g, -7, 60, 14, 46, rgb(250, 248, 242));
+        setStroke(g, alpha(mix(tc, BLACK, 0.35), 0.7), 1.2, false);
+        line(g, -7, 64, -7, 106);
+        line(g, 7, 64, 7, 106);
+        for (let y = 74; y < 104; y += 9) fillEllipse(g, 8, y, 3.4, 3.4, mix(tc, BLACK, 0.3));
+        fillRect(g, -30, 101, 60, 5, mix(tc, BLACK, 0.1));
+        break;
+      case "sundress":
+        fillEllipse(g, -16, 52, 32, 22, mix(look.fur, BLACK, 0.04));
+        setStroke(g, tc, 3);
+        line(g, -12, 70, -15, 60);
+        line(g, 12, 70, 15, 60);
+        setFill(g, alpha(WHITE, 0.55));
+        for (const [dx, dy] of [[-12, 82], [8, 78], [-2, 94], [14, 96], [-16, 98]]) {
+          g.beginPath();
+          g.arc(dx, dy, 1.8, 0, Math.PI * 2);
+          g.fill();
+        }
+        break;
+      case "pinafore":
+        fillRRect(g, -14, 70, 28, 40, 6, tc);
+        setStroke(g, tc, 3.4);
+        line(g, -11, 72, -15, 61);
+        line(g, 11, 72, 15, 61);
+        fillEllipse(g, -9, 78, 3.4, 3.4, mix(tc, WHITE, 0.6));
+        fillEllipse(g, 5.6, 78, 3.4, 3.4, mix(tc, WHITE, 0.6));
+        break;
+      case "party":
+        setFill(g, alpha(WHITE, 0.7));
+        for (const [dx, dy] of [[-10, 76], [9, 72], [0, 86], [-15, 94], [14, 92]]) {
+          g.beginPath();
+          g.arc(dx, dy, 1.3, 0, Math.PI * 2);
+          g.fill();
+        }
+        break;
+    }
+    g.restore();
+    if (isDress(top)) {
+      const hem = top === "party" ? 122 : 118;
+      const hw = top === "party" ? 36 : 32;
+      skirtPath(g, 94, hem, hw, girl ? 21 : 24);
+      fillCloth(g, tc, 94, hem);
+      if (top === "party") {
+        skirtPath(g, hem - 7, hem + 2, hw + 2, hw - 2);
+        setFill(g, mix(tc, WHITE, 0.35));
+        g.fill();
+        for (const s of [-1, 1]) {
+          polyPath(g, [[0, 95], [s * 9, 90], [s * 9, 100]], true);
+          setFill(g, mix(tc, WHITE, 0.55));
+          g.fill();
+        }
+        fillEllipse(g, -2.5, 92.5, 5, 5, mix(tc, WHITE, 0.7));
+      } else if (top === "sundress") {
+        fillRect(g, -hw + 4, hem - 5, hw * 2 - 8, 2, alpha(WHITE, 0.6));
+      } else {
+        setStroke(g, alpha(mix(tc, BLACK, 0.3), 0.5), 1.1, false);
+        for (const x of [-16, -6, 6, 16]) line(g, x * 0.8, 98, x, hem - 2);
+      }
+    } else if (look.bottom === "skirt" || look.bottom === "pleated" || look.bottom === "long") {
+      const bc = look.bottomColor;
+      const hem = look.bottom === "long" ? 124 : 116;
+      const hw = look.bottom === "pleated" ? 33 : look.bottom === "long" ? 29 : 31;
+      skirtPath(g, 99, hem, hw, girl ? 22 : 25);
+      fillCloth(g, bc, 99, hem);
+      fillRect(g, girl ? -22 : -25, 99, girl ? 44 : 50, 3.5, mix(bc, BLACK, 0.14));
+      if (look.bottom === "pleated") {
+        setStroke(g, alpha(mix(bc, BLACK, 0.35), 0.6), 1.1, false);
+        for (const x of [-24, -12, 0, 12, 24]) line(g, x * 0.8, 103, x, hem - 1);
+      }
+    } else if (look.bottom === "overalls") {
+      const bc = look.bottomColor;
+      fillRRect(g, -13, 76, 26, 32, 5, bc);
+      setStroke(g, bc, 3.2);
+      line(g, -10, 78, -15, 61);
+      line(g, 10, 78, 15, 61);
+      fillRRect(g, -6, 84, 12, 8, 2, mix(bc, BLACK, 0.12));
+      fillEllipse(g, -11, 77, 3.6, 3.6, GOLD_BUTTON);
+      fillEllipse(g, 7.4, 77, 3.6, 3.6, GOLD_BUTTON);
+    }
     if (apron) {
       const cloth = rgb(255, 252, 246);
       setStroke(g, cloth, 2.6);
@@ -453,14 +781,23 @@
       setStroke(g, rgb(222, 208, 188), 1.2);
       strokeRRect(g, -7, 86, 14, 9, 4);
     }
-    setFill(g, WHITE);
-    fillEllipse(g, -15, 63, 15, 10);
-    fillEllipse(g, 0, 63, 15, 10);
-    setStroke(g, rgb(226, 214, 200), 1);
-    ellipsePath(g, -15, 63, 15, 10);
-    g.stroke();
-    ellipsePath(g, 0, 63, 15, 10);
-    g.stroke();
+    if (top === "shirt" || top === "pinafore" || top === "party") {
+      setFill(g, WHITE);
+      fillEllipse(g, -15, 63, 15, 10);
+      fillEllipse(g, 0, 63, 15, 10);
+      setStroke(g, rgb(226, 214, 200), 1);
+      ellipsePath(g, -15, 63, 15, 10);
+      g.stroke();
+      ellipsePath(g, 0, 63, 15, 10);
+      g.stroke();
+    } else if (top === "turtleneck") {
+      fillRRect(g, -15, 58, 30, 11, 6, mix(tc, BLACK, 0.1));
+    } else if (top !== "sundress") {
+      g.beginPath();
+      g.ellipse(0, 61, 13, 5, 0, 0, Math.PI);
+      setStroke(g, mix(shirt, BLACK, 0.2), 2.2);
+      g.stroke();
+    }
     for (const s of [-1, 1]) {
       setFill(g, look.fur);
       circle(g, s * 24, 93, 6.2);
@@ -470,6 +807,7 @@
       fillEllipse(g, s * 24 - 2.6, 93, 5.2, 3.2, mix(look.fur, WHITE, 0.35));
     }
   }
+  var GOLD_BUTTON = rgb(232, 196, 104);
   function head(g, look) {
     const fur = look.fur;
     const grad = g.createRadialGradient(-9, 30, 3, 0, HEAD_Y, 38);
@@ -492,6 +830,10 @@
     }
     const closedHappy = mood === "delighted" || look.eyes === "happy";
     for (const s of [-1, 1]) eye(g, s * 11, 46, s, look.eyes, closedHappy, blink && !closedHappy);
+    if (look.body === "girl" && !closedHappy && !blink && look.eyes !== "lashes") {
+      setStroke(g, INK, 1.4);
+      for (const s of [-1, 1]) line(g, s * 15.6, 42, s * 18.6, 39.4);
+    }
     if (mood === "grumpy") {
       setStroke(g, INK, 1.8);
       line(g, -17, 35.5, -7, 39);
@@ -2437,124 +2779,213 @@
   var GREEN = rgb(88, 140, 98);
   var ORANGE = rgb(220, 146, 70);
   var WOOD = rgb(86, 60, 42);
+  var TABS = [
+    { part: "body", title: "Body" },
+    { part: "ears", title: "Ears" },
+    { part: "eyes", title: "Eyes" },
+    { part: "hair", title: "Hair" },
+    { part: "hat", title: "Hat" },
+    { part: "top", title: "Tops" },
+    { part: "bottom", title: "Bottoms" },
+    { part: "shoes", title: "Shoes" },
+    { part: "glasses", title: "Glasses" }
+  ];
+  var FOCUS = {
+    body: [-14, 134, 0.46],
+    top: [50, 112, 0.92],
+    bottom: [90, 130, 1.15],
+    shoes: [112, 132, 1.7]
+  };
   var Customizer = class {
     constructor() {
-      this.part = "ears";
+      this.part = "body";
     }
     tab(i, ox, oy) {
-      return { x: ox + 270 + i % 4 * 114, y: oy + Math.floor(i / 4) * 42, w: 106, h: 34 };
+      return { x: ox + 270 + i % 5 * 92, y: oy + Math.floor(i / 5) * 38, w: 86, h: 32 };
     }
     chip(j, ox, oy) {
-      return { x: ox + 270 + j % 5 * 92, y: oy + 96 + Math.floor(j / 5) * 92, w: 84, h: 84 };
+      return { x: ox + 270 + j % 5 * 92, y: oy + 82 + Math.floor(j / 5) * 90, w: 84, h: 84 };
+    }
+    swatchAt(k, ox, oy) {
+      return { x: ox + 270 + k * 35, y: oy + 264, w: 30, h: 30 };
     }
     surprise(ox, oy) {
-      return { x: ox + 40, y: oy + 272, w: 170, h: 40 };
+      return { x: ox + 40, y: oy + 286, w: 170, h: 40 };
     }
-    chipAt(px, py, ox, oy) {
+    colorPart() {
+      return COLOR_OF[this.part] ?? null;
+    }
+    hitAt(px, py, ox, oy) {
       const options = OPTIONS[this.part];
       for (let j = 0; j < options.length; j++) {
-        if (inside(this.chip(j, ox, oy), px, py)) return options[j];
+        if (inside(this.chip(j, ox, oy), px, py)) return { part: this.part, option: options[j] };
+      }
+      const cp = this.colorPart();
+      if (cp) {
+        const colors = OPTIONS[cp];
+        for (let k = 0; k < colors.length; k++) {
+          if (inside(this.swatchAt(k, ox, oy), px, py)) return { part: cp, option: colors[k] };
+        }
       }
       return null;
     }
     wantsHand(px, py, ox, oy) {
-      return this.chipAt(px, py, ox, oy) !== null || inside(this.surprise(ox, oy), px, py) || PARTS.some((_, i) => inside(this.tab(i, ox, oy), px, py));
+      return this.hitAt(px, py, ox, oy) !== null || inside(this.surprise(ox, oy), px, py) || TABS.some((_, i) => inside(this.tab(i, ox, oy), px, py));
     }
     press(px, py, ox, oy, p) {
-      for (let i = 0; i < PARTS.length; i++) {
+      for (let i = 0; i < TABS.length; i++) {
         if (inside(this.tab(i, ox, oy), px, py)) {
-          this.part = PARTS[i].id;
+          this.part = TABS[i].part;
           return { sound: "click" };
         }
       }
       if (inside(this.surprise(ox, oy), px, py)) {
-        for (const { id: part } of PARTS) {
-          const owned = OPTIONS[part].filter((o) => p.ownsOption(part, o.id));
-          p.barista[part] = owned[Math.floor(Math.random() * owned.length)].id;
+        for (const { id: part2 } of PARTS) {
+          const owned = OPTIONS[part2].filter((o) => p.ownsOption(part2, o.id));
+          p.barista[part2] = owned[Math.floor(Math.random() * owned.length)].id;
         }
         p.save();
         return { sound: "equip" };
       }
-      const picked = this.chipAt(px, py, ox, oy);
-      if (!picked) return null;
-      if (p.barista[this.part] === picked.id) return { sound: "click" };
-      if (!p.ownsOption(this.part, picked.id)) {
+      const hit = this.hitAt(px, py, ox, oy);
+      if (!hit) return null;
+      const { part, option: picked } = hit;
+      if (p.barista[part] === picked.id) return { sound: "click" };
+      let result = { sound: "equip" };
+      if (!p.ownsOption(part, picked.id)) {
         if (p.coins < picked.cost) {
           return { sound: "nope", note: `You need $${picked.cost} for the ${picked.label.toLowerCase()}.` };
         }
         p.coins -= picked.cost;
-        p.wardrobe.add(`${this.part}:${picked.id}`);
-        p.barista[this.part] = picked.id;
-        p.save();
-        return { sound: "buy", note: `Bought the ${picked.label.toLowerCase()}! Looking good.` };
+        p.wardrobe.add(`${part}:${picked.id}`);
+        result = { sound: "buy", note: `Bought the ${picked.label.toLowerCase()}! Looking good.` };
       }
-      p.barista[this.part] = picked.id;
+      p.barista[part] = picked.id;
+      if ((part === "bottom" || part === "bottomColor") && isDress(p.barista.top)) {
+        p.barista.top = "tee";
+        result.note ?? (result.note = "Swapped the dress for a T-shirt so it shows.");
+      }
       p.save();
-      return { sound: "equip" };
+      return result;
     }
     draw(g, ox, oy, p, time, mx, my) {
-      const hovered = this.chipAt(mx, my, ox, oy);
+      const hovered = this.hitAt(mx, my, ox, oy);
       const tryOn = { ...p.barista };
-      if (hovered) tryOn[this.part] = hovered.id;
-      drawPortrait(g, ox + 125, oy + 132, 112, resolve(tryOn), {
+      if (hovered) {
+        tryOn[hovered.part] = hovered.option.id;
+        if ((hovered.part === "bottom" || hovered.part === "bottomColor") && isDress(tryOn.top)) tryOn.top = "tee";
+      }
+      const trying = hovered !== null && !p.ownsOption(hovered.part, hovered.option.id);
+      const box = { x: ox + 10, y: oy, w: 230, h: 276 };
+      fillRRect(g, box.x, box.y, box.w, box.h, 28, rgb(250, 240, 222));
+      g.save();
+      rrectPath(g, box.x, box.y, box.w, box.h, 28);
+      g.clip();
+      fillRRect(g, box.x, box.y + box.h - 40, box.w, 40, 0, rgb(236, 220, 194));
+      fillEllipse(g, box.x + box.w / 2 - 54, box.y + box.h - 30, 108, 16, rgb(60, 40, 28, 40));
+      const scale = 1.6;
+      drawCharacter(g, box.x + box.w / 2, box.y + box.h - 22 - 130 * scale, scale, resolve(tryOn), {
         time,
         seed: 5,
-        apron: true,
-        bg: rgb(250, 240, 222),
-        ring: LINE,
-        mood: hovered && !p.ownsOption(this.part, hovered.id) ? "delighted" : "normal"
+        mood: trying ? "delighted" : "normal"
       });
-      if (hovered && !p.ownsOption(this.part, hovered.id)) {
-        fillRRect(g, ox + 75, oy + 14, 100, 24, 24, rgb(60, 40, 28, 170));
-        centered(g, "Trying on", ox + 125, oy + 31, font(11), WHITE);
+      g.restore();
+      setStroke(g, LINE, 2, false);
+      strokeRRect(g, box.x, box.y, box.w, box.h, 28);
+      if (trying) {
+        fillRRect(g, box.x + box.w / 2 - 50, box.y + 10, 100, 24, 24, rgb(60, 40, 28, 170));
+        centered(g, "Trying on", box.x + box.w / 2, box.y + 27, font(11), WHITE);
       }
       const s = this.surprise(ox, oy);
       const over = inside(s, mx, my);
       fillRRect(g, s.x, s.y + 3, s.w, s.h, 26, mix(ORANGE, BLACK, 0.28));
       fillRRect(g, s.x, s.y - (over ? 2 : 0), s.w, s.h, 26, over ? mix(ORANGE, WHITE, 0.12) : ORANGE);
       centered(g, "Surprise me!", s.x + s.w / 2, s.y + 26 - (over ? 2 : 0), font(15), WHITE);
-      PARTS.forEach((part, i) => {
+      TABS.forEach((tab, i) => {
         const r = this.tab(i, ox, oy);
-        const active = part.id === this.part;
+        const active = tab.part === this.part;
         const hover = inside(r, mx, my);
         fillRRect(g, r.x, r.y, r.w, r.h, 18, active ? WOOD : hover ? rgb(226, 206, 178) : rgb(240, 226, 204));
-        centered(g, part.title, r.x + r.w / 2, r.y + 22, font(13), active ? WHITE : INK3);
+        centered(g, tab.title, r.x + r.w / 2, r.y + 21, font(13), active ? WHITE : INK3);
       });
+      const focus = FOCUS[this.part] ?? null;
       OPTIONS[this.part].forEach((o, j) => {
         const r = this.chip(j, ox, oy);
         const using = p.barista[this.part] === o.id;
         const owned2 = p.ownsOption(this.part, o.id);
-        const hover = hovered === o;
+        const hover = hovered?.option === o;
+        const lift = hover ? 2 : 0;
         fillRRect(g, r.x, r.y + 3, r.w, r.h, 18, rgb(60, 40, 25, 30));
-        fillRRect(g, r.x, r.y - (hover ? 2 : 0), r.w, r.h, 18, hover ? rgb(255, 246, 230) : WHITE);
-        const look = resolve({ ...p.barista, [this.part]: o.id });
+        fillRRect(g, r.x, r.y - lift, r.w, r.h, 18, hover ? rgb(255, 246, 230) : WHITE);
+        const choice = { ...p.barista, [this.part]: o.id };
+        if (this.part === "bottom" && isDress(choice.top)) choice.top = "tee";
+        const look = resolve(choice);
         g.save();
         if (!owned2 && p.coins < o.cost) g.globalAlpha *= 0.6;
-        drawPortrait(g, r.x + r.w / 2, r.y + r.h / 2 - (hover ? 2 : 0), 34, look, { time, seed: j * 7, apron: true, ring: null });
+        if (focus) this.zoomed(g, r, lift, look, focus, time, j);
+        else drawPortrait(g, r.x + r.w / 2, r.y + r.h / 2 - lift, 34, look, { time, seed: j * 7, ring: null });
         g.restore();
         if (o.color) this.swatch(g, r.x + 12, r.y + 12, o.color);
+        if (focus) centered(g, o.label, r.x + r.w / 2, r.y + r.h - 5 - lift, fit(g, o.label, font(10), r.w - 8), SOFT_INK);
         setStroke(g, using ? GREEN : LINE, using ? 3 : 1.4, false);
-        strokeRRect(g, r.x, r.y - (hover ? 2 : 0), r.w, r.h, 18);
-        if (using) {
-          fillEllipse(g, r.x + r.w - 20, r.y + 4, 16, 16, GREEN);
-          setStroke(g, WHITE, 2);
-          g.beginPath();
-          g.moveTo(r.x + r.w - 16, r.y + 12);
-          g.lineTo(r.x + r.w - 13, r.y + 15);
-          g.lineTo(r.x + r.w - 8, r.y + 9);
-          g.stroke();
-        } else if (!owned2) {
-          const affordable = p.coins >= o.cost;
-          fillRRect(g, r.x + r.w / 2 - 22, r.y + r.h - 20, 44, 18, 18, affordable ? ORANGE : rgb(196, 184, 168));
-          centered(g, `$${o.cost}`, r.x + r.w / 2, r.y + r.h - 7, font(11), WHITE);
-        }
+        strokeRRect(g, r.x, r.y - lift, r.w, r.h, 18);
+        if (using) this.tick(g, r.x + r.w - 20, r.y + 4);
+        else if (!owned2) this.price(g, r.x + r.w / 2, r.y + (focus ? 4 : r.h - 20), o.cost, p.coins >= o.cost);
       });
-      const info = hovered ?? OPTIONS[this.part].find((o) => o.id === p.barista[this.part]);
-      const owned = p.ownsOption(this.part, info.id);
-      const status = p.barista[this.part] === info.id ? "wearing it" : owned ? "click to wear" : p.coins >= info.cost ? `$${info.cost} \xB7 click to buy` : `$${info.cost} \xB7 keep saving!`;
-      const line2 = `${info.label}  \xB7  ${status}`;
-      text(g, line2, ox + 270, oy + 300, fit(g, line2, font(14), 450), owned ? INK3 : SOFT_INK);
-      text(g, `You have $${p.coins} to spend on outfits`, ox + 270, oy + 322, font(12, false), SOFT_INK);
+      const cp = this.colorPart();
+      if (cp) {
+        OPTIONS[cp].forEach((o, k) => {
+          const r = this.swatchAt(k, ox, oy);
+          const using = p.barista[cp] === o.id;
+          const owned2 = p.ownsOption(cp, o.id);
+          const hover = hovered?.option === o;
+          const cx = r.x + r.w / 2;
+          const cy = r.y + r.h / 2 - (hover ? 2 : 0);
+          fillEllipse(g, cx - 13, cy - 13 + 2, 26, 26, rgb(60, 40, 25, 40));
+          fillEllipse(g, cx - 13, cy - 13, 26, 26, o.color);
+          setStroke(g, using ? GREEN : alpha(mix(o.color, BLACK, 0.4), 0.6), using ? 3 : 1.2, false);
+          g.beginPath();
+          g.arc(cx, cy, using ? 14.5 : 13, 0, Math.PI * 2);
+          g.stroke();
+          if (!owned2) {
+            fillRRect(g, cx - 13, cy + 7, 26, 13, 13, p.coins >= o.cost ? ORANGE : rgb(196, 184, 168));
+            centered(g, `$${o.cost}`, cx, cy + 17, font(9), WHITE);
+          }
+        });
+      }
+      const info = hovered ?? { part: this.part, option: OPTIONS[this.part].find((o) => o.id === p.barista[this.part]) };
+      const owned = p.ownsOption(info.part, info.option.id);
+      const status = p.barista[info.part] === info.option.id ? "wearing it" : owned ? "click to wear" : p.coins >= info.option.cost ? `$${info.option.cost} \xB7 click to buy` : `$${info.option.cost} \xB7 keep saving!`;
+      let line2 = `${info.option.label}  \xB7  ${status}`;
+      if (this.part === "bottom" && !hovered && isDress(p.barista.top)) line2 = "Hidden under your dress. Pick one to swap the dress for a tee.";
+      text(g, line2, ox + 270, oy + 316, fit(g, line2, font(14), 450), owned ? INK3 : SOFT_INK);
+      const coins = `You have $${p.coins} to spend on outfits. Your apron goes on top at work.`;
+      text(g, coins, ox + 270, oy + 337, fit(g, coins, font(12, false), 450), SOFT_INK);
+    }
+    /** A chip that zooms in on part of the barista, like just the shoes. */
+    zoomed(g, r, lift, look, focus, time, j) {
+      const [y0, y1, scale] = focus;
+      g.save();
+      rrectPath(g, r.x + 2, r.y + 2 - lift, r.w - 4, r.h - 4, 16);
+      g.clip();
+      const midY = r.y + (r.h - 18) / 2 + 2 - lift;
+      drawCharacter(g, r.x + r.w / 2, midY - (y0 + y1) / 2 * scale, scale, look, { time, seed: j * 7 });
+      g.fillStyle = "rgba(255,250,242,0.94)";
+      g.fillRect(r.x, r.y + r.h - 20 - lift, r.w, 20);
+      g.restore();
+    }
+    tick(g, x, y) {
+      fillEllipse(g, x, y, 16, 16, GREEN);
+      setStroke(g, WHITE, 2);
+      g.beginPath();
+      g.moveTo(x + 4, y + 8);
+      g.lineTo(x + 7, y + 11);
+      g.lineTo(x + 12, y + 5);
+      g.stroke();
+    }
+    price(g, cx, y, cost, affordable) {
+      fillRRect(g, cx - 22, y, 44, 18, 18, affordable ? ORANGE : rgb(196, 184, 168));
+      centered(g, `$${cost}`, cx, y + 13, font(11), WHITE);
     }
     swatch(g, cx, cy, c) {
       fillEllipse(g, cx - 7, cy - 7, 14, 14, c);
@@ -4628,19 +5059,29 @@
       this.note = "";
       this.noteTime = 0;
       this.buttons = [];
-      this.feedButton = new Button(510, 650, 170, 46, "Feed   [F]", ORANGE2, () => this.feed());
-      this.playButton = new Button(690, 650, 170, 46, "Play ball   [B]", rgb(110, 150, 190), () => this.throwBall());
-      this.decorateButton = new Button(510, 710, 350, 46, "Decorate   [D]", rgb(170, 130, 190), () => this.setDecorating(true));
+      this.feedButton = new Button(510, 710, 170, 46, "Feed   [F]", ORANGE2, () => this.feed());
+      this.playButton = new Button(690, 710, 170, 46, "Play ball   [B]", rgb(110, 150, 190), () => this.throwBall());
+      this.decorateButton = new Button(510, 650, 170, 46, "Decorate   [D]", rgb(170, 130, 190), () => this.setDecorating(true));
+      this.roomsButton = new Button(690, 650, 170, 46, "+ Rooms   [H]", rgb(120, 150, 110), () => this.openMap());
       this.sleepButton = new Button(900, 706, 326, 56, "", GREEN2, () => this.sleep());
       this.adoptOpenButton = new Button(60, 690, 380, 48, "Adopt a pet", ORANGE2, () => this.openAdoption());
       this.houseButton = new Button(930, 10, 150, 36, "House   [H]", rgb(120, 150, 110), () => this.openMap());
       this.doneButton = new Button(930, 10, 150, 36, "Done   [D]", GREEN2, () => this.setDecorating(false));
       this.prevButton = new Button(70, 12, 32, 32, "<", rgb(120, 88, 64), () => this.stepRoom(-1));
-      this.nextButton = new Button(302, 12, 32, 32, ">", rgb(120, 88, 64), () => this.stepRoom(1));
+      this.nextButton = new Button(
+        302,
+        12,
+        32,
+        32,
+        ">",
+        rgb(120, 88, 64),
+        () => this.p.rooms().length > 1 ? this.stepRoom(1) : this.openMap()
+      );
       this.buttons.push(
         this.feedButton,
         this.playButton,
         this.decorateButton,
+        this.roomsButton,
         this.sleepButton,
         this.adoptOpenButton,
         this.houseButton,
@@ -5037,13 +5478,15 @@
       this.feedButton.visible = care && pet !== null;
       this.playButton.visible = care && pet !== null;
       this.decorateButton.visible = care;
+      this.roomsButton.visible = care;
       this.sleepButton.visible = care;
       this.adoptOpenButton.visible = care && pet === null;
       this.doneButton.visible = this.decorating;
       this.houseButton.visible = !this.decorating;
       const several = p.rooms().length > 1;
       this.prevButton.visible = several;
-      this.nextButton.visible = several;
+      this.nextButton.visible = !this.decorating || several;
+      this.nextButton.label = several ? ">" : "+";
       this.sleepButton.label = `Sleep  \xB7  off to Day ${p.day}   [Enter]`;
       this.feedButton.enabled = pet !== null && p.petFedDay !== p.day;
       this.feedButton.label = this.feedButton.enabled ? "Feed   [F]" : "Fed  \u2713";
@@ -5589,7 +6032,7 @@
         g.lineTo(x + w + 52, y + 80);
         g.lineTo(x + w + 22, y + 80);
         g.closePath();
-        setFill(g, resolve(this.p.barista).outfit);
+        setFill(g, resolve(this.p.barista).topColor);
         g.fill();
         fillRRect(g, x + w + 28, y + 34, 18, 40, 6, rgb(252, 248, 240));
       }
@@ -5660,10 +6103,25 @@
       } else {
         text(g, "It's a little quiet in here...", 60, 672, H2, INK4);
       }
+      if (p.rooms().length === 1 && this.overlay === "none") this.drawRoomsHint(g, t);
       const comfort = p.comfort();
       text(g, "Well rested?", 900, 668, BOLD_152, INK4);
       const restLine = comfort >= MAX_COMFORT ? `Comfort ${comfort} (max): tips +${comfort}% tomorrow` : `Comfort ${comfort}: tips +${comfort}% tomorrow`;
       text(g, restLine, 900, 690, fit(g, restLine, BODY, 330), comfort > 0 ? GREEN2 : SOFT_INK2);
+    }
+    /** While the house has a single room, a bobbing bubble points at the Rooms button. */
+    drawRoomsHint(g, t) {
+      const b = this.roomsButton;
+      const cx = b.x + b.w / 2;
+      const y = 594 + Math.sin(t * 3) * 3;
+      const msg = "Build a kitchen, living room & more!";
+      const w = textWidth(g, msg, BOLD_13) + 28;
+      fillRRect(g, cx - w / 2, y + 3, w, 30, 30, rgb(60, 40, 28, 50));
+      fillRRect(g, cx - w / 2, y, w, 30, 30, rgb(120, 150, 110));
+      polyPath(g, [[cx - 8, y + 29], [cx + 8, y + 29], [cx, y + 38]], true);
+      setFill(g, rgb(120, 150, 110));
+      g.fill();
+      centered(g, msg, cx, y + 20, BOLD_13, WHITE);
     }
     drawShop(g, t) {
       const p = this.p;
@@ -6096,6 +6554,10 @@
           const id = data.barista?.[part];
           if (typeof id === "string" && progress.ownsOption(part, id)) progress.barista[part] = id;
         }
+        const oldOutfit = data.barista?.outfit;
+        if (typeof data.barista?.topColor !== "string" && typeof oldOutfit === "string" && option("topColor", oldOutfit)) {
+          progress.barista.topColor = oldOutfit;
+        }
         loadHouse(progress, data);
         const pet = data.pet;
         if (pet && SPECIES.some((s) => s.id === pet.species)) {
@@ -6196,6 +6658,7 @@
   var WAITRESS_HOME_X = 866;
   var TOP = 174;
   var LOOK = resolve({
+    body: "girl",
     ears: "pup",
     fur: "cream",
     eyes: "lashes",
@@ -6203,7 +6666,12 @@
     hairColor: "chestnut",
     hat: "bow",
     glasses: "none",
-    outfit: "navy"
+    top: "shirt",
+    topColor: "navy",
+    bottom: "pleated",
+    bottomColor: "navy",
+    shoes: "maryjanes",
+    shoeColor: "charcoal"
   });
   var Waitress = class {
     constructor() {
@@ -6902,7 +7370,7 @@
     /** The barista creator: "new" before the first shift, "edit" from the title. */
     openBarista(mode) {
       this.baristaMode = mode;
-      this.customizer.part = "ears";
+      this.customizer.part = "body";
       this.shopNote = "";
       this.shopNoteTime = 0;
       this.goTo(() => {
@@ -7949,7 +8417,7 @@
       this.customizer.draw(g, ox, oy, this.progress, this.time, this.mouseX, this.mouseY);
       const lines = [
         "Your barista shows up in the corner of the caf\xE9 while you work.",
-        "Basic looks are free. Fancy hair colours, hats and glasses cost coins."
+        "Basic looks are free. Fancy clothes, hair colours, hats and glasses cost coins."
       ];
       lines.forEach((l, i) => centered(g, l, 870, 560 + i * 22, BODY2, SOFT_INK2));
     }

@@ -18,7 +18,7 @@ npm run serve      # optional: serves the game at http://localhost:8000
 
 ## How to play
 
-When you start a new café, you first **make your barista**. Pick ears, fur, eyes, hair, a hair colour, a hat, glasses and an apron colour. Your barista sits in the corner of the top bar during each shift, hops when you nail an order, and sweats when you get one wrong.
+When you start a new café, you first **make your barista**. Pick a boy or girl body, ears, fur, eyes, hair, a hat and glasses, then dress them in a top, bottoms and shoes. Your barista sits in the corner of the top bar during each shift, hops when you nail an order, and sweats when you get one wrong.
 
 
 1. **Take an order.** Guests either walk up to the counter or sit at one of the four seats by the window. Each one shows their order (a drink, a dessert, or both) in a speech bubble. The guest you're serving is marked **MAKING**, and their recipe appears on the order ticket at the left. Click another guest to switch.
@@ -89,23 +89,40 @@ The Decorate tab shows a live preview of your café. Hover over an option to see
 
 ## Your barista
 
-Open **My barista** from the top-right corner of the title screen, or the **Barista** tab at the end of a day. Each option is shown on your barista, and hovering over one tries it on. Most looks are free. Some cost coins and stay in your wardrobe once bought:
+Open **My barista** from the top-right corner of the title screen, or the **Barista** tab at the end of a day. The big preview shows your barista head to toe. Each option is shown on your barista, and hovering over one tries it on.
+
+The tabs are **Body**, **Ears**, **Eyes**, **Hair**, **Hat**, **Tops**, **Bottoms**, **Shoes** and **Glasses**. Under Body, Hair, Tops, Bottoms and Shoes there is a row of colours as well.
+
+- **Body:** boy or girl. Every piece of clothing is open to both.
+- **Tops:** T-shirt, stripy tee, collared shirt, sweater, hoodie, turtleneck and cardigan.
+- **Dresses** (also under Tops): sundress, pinafore dress and party dress. A dress has its own skirt, so picking a bottom swaps the dress for a T-shirt.
+- **Bottoms:** trousers, shorts, skirt, pleated skirt, long skirt and overalls.
+- **Shoes:** sneakers, Mary Janes, boots, sandals and bunny slippers.
+- **Colours:** 12 free fabric colours for tops, bottoms and shoes, plus gold.
+
+At the café your apron goes on over your clothes. Most looks are free. Some cost coins and stay in your wardrobe once bought:
 
 | Item | Cost |
 | --- | --- |
 | Pink, lilac or mint hair | $25 each |
+| Gold fabric | $30 for each of top, bottom and shoes |
+| Turtleneck or long skirt | $35 each |
+| Pinafore dress | $40 |
+| Cardigan or bunny slippers | $45 each |
+| Overalls | $50 |
+| Party dress | $90 |
 | Heart or star shades | $40 each |
 | Flower crown | $60 |
 | Golden crown | $150 |
 
-**Surprise me!** puts together a random outfit from what you own. Guests use the same parts, so every one looks a little different.
+**Surprise me!** puts together a random outfit from what you own. Guests use the same parts and clothes, so every one looks a little different.
 
 ## Home
 
 After the end-of-day screen, **Head home** takes your barista back to their house for the evening. Click anywhere on the floor to walk there.
 
 - **Choose your house.** On your first evening you pick a style: **Cozy cottage**, **City apartment**, **Seaside bungalow** or **Forest cabin**. Each has its own walls, floors and view from the window (a flower garden, rooftops, the sea or a pine forest). You can repaint later for $100.
-- **Grow your house.** Open the **House** map (**H**, or click the door in any room) to see the house as a dollhouse:
+- **Grow your house.** Press **+ Rooms** in the bottom panel (or **H**, the **+** next to the room name, or the door in any room) to open the house map, a dollhouse view of your home:
   - You start with one floor and a bedroom.
   - Add a **living room** ($150), **kitchen** ($220), **bathroom** ($180), **study** ($260) or **playroom** ($200).
   - Each floor holds two rooms. Build an **upstairs** ($350) and a **top floor** ($700) for more.

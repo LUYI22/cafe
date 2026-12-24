@@ -7,7 +7,8 @@ import { G, fillEllipse } from "./gfx";
 export const WAITRESS_HOME_X = 866;
 const TOP = 174;
 const LOOK = resolve({
-  ears: "pup", fur: "cream", eyes: "lashes", hair: "bangs", hairColor: "chestnut", hat: "bow", glasses: "none", outfit: "navy",
+  body: "girl", ears: "pup", fur: "cream", eyes: "lashes", hair: "bangs", hairColor: "chestnut", hat: "bow", glasses: "none",
+  top: "shirt", topColor: "navy", bottom: "pleated", bottomColor: "navy", shoes: "maryjanes", shoeColor: "charcoal",
 });
 
 interface Delivery {

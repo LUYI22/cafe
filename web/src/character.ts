@@ -1,13 +1,15 @@
 import { BLACK, Color, WHITE, alpha, css, mix, rgb } from "./color";
 import {
-  G, ellipsePath, fillEllipse, fillRRect, line, polyPath, setFill, setStroke, strokeRRect,
+  G, ellipsePath, fillEllipse, fillRect, fillRRect, line, polyPath, setFill, setStroke, strokeRRect,
 } from "./gfx";
 
 // ============================================================================================
 // The parts a character is built from. Guests get random picks; the player chooses their barista.
 // ============================================================================================
 
-export type Part = "ears" | "fur" | "eyes" | "hair" | "hairColor" | "hat" | "glasses" | "outfit";
+export type Part =
+  | "body" | "ears" | "fur" | "eyes" | "hair" | "hairColor" | "hat" | "glasses"
+  | "top" | "topColor" | "bottom" | "bottomColor" | "shoes" | "shoeColor";
 
 export interface PartOption {
   readonly id: string;
@@ -18,19 +20,40 @@ export interface PartOption {
 }
 
 export const PARTS: readonly { id: Part; title: string }[] = [
-  { id: "ears", title: "Ears" },
+  { id: "body", title: "Body" },
   { id: "fur", title: "Fur" },
+  { id: "ears", title: "Ears" },
   { id: "eyes", title: "Eyes" },
   { id: "hair", title: "Hair" },
   { id: "hairColor", title: "Hair colour" },
+  { id: "top", title: "Top" },
+  { id: "topColor", title: "Top colour" },
+  { id: "bottom", title: "Bottom" },
+  { id: "bottomColor", title: "Bottom colour" },
+  { id: "shoes", title: "Shoes" },
+  { id: "shoeColor", title: "Shoe colour" },
   { id: "hat", title: "Hat" },
   { id: "glasses", title: "Glasses" },
-  { id: "outfit", title: "Apron" },
 ];
 
 const opt = (id: string, label: string, cost = 0, color?: Color): PartOption => ({ id, label, cost, color });
 
+/** Fabric colours, shared by tops, bottoms and shoes. */
+const CLOTH: readonly PartOption[] = [
+  opt("white", "White", 0, rgb(246, 242, 234)), opt("mint", "Mint", 0, rgb(112, 168, 140)),
+  opt("rose", "Rose", 0, rgb(214, 132, 140)), opt("coral", "Coral", 0, rgb(234, 128, 100)),
+  opt("red", "Cherry", 0, rgb(196, 70, 72)), opt("mustard", "Mustard", 0, rgb(214, 168, 76)),
+  opt("teal", "Teal", 0, rgb(80, 150, 150)), opt("denim", "Denim", 0, rgb(96, 128, 172)),
+  opt("navy", "Navy", 0, rgb(72, 88, 124)), opt("lilac", "Lilac", 0, rgb(150, 128, 176)),
+  opt("brown", "Brown", 0, rgb(132, 94, 66)), opt("charcoal", "Charcoal", 0, rgb(84, 80, 84)),
+  opt("gold", "Gold", 30, rgb(226, 186, 82)),
+];
+
+/** Tops that are really dresses: they come with their own skirt, so no bottom is drawn. */
+export const DRESSES: readonly string[] = ["sundress", "pinafore", "party"];
+
 export const OPTIONS: Record<Part, readonly PartOption[]> = {
+  body: [opt("boy", "Boy"), opt("girl", "Girl")],
   ears: [opt("bear", "Bear"), opt("cat", "Cat"), opt("bunny", "Bunny"), opt("pup", "Pup"), opt("mouse", "Mouse")],
   fur: [
     opt("honey", "Honey", 0, rgb(214, 170, 122)), opt("cocoa", "Cocoa", 0, rgb(150, 108, 80)),
@@ -54,12 +77,27 @@ export const OPTIONS: Record<Part, readonly PartOption[]> = {
     opt("bandana", "Bandana"), opt("bow", "Bow"), opt("flowers", "Flower crown", 60), opt("crown", "Golden crown", 150),
   ],
   glasses: [opt("none", "None"), opt("round", "Round"), opt("square", "Square"), opt("heart", "Heart shades", 40), opt("star", "Star shades", 40)],
-  outfit: [
-    opt("mint", "Mint", 0, rgb(112, 168, 140)), opt("rose", "Rose", 0, rgb(214, 132, 140)),
-    opt("navy", "Navy", 0, rgb(72, 98, 132)), opt("mustard", "Mustard", 0, rgb(214, 168, 76)),
-    opt("lilac", "Lilac", 0, rgb(150, 128, 176)), opt("teal", "Teal", 0, rgb(80, 150, 150)),
-    opt("coral", "Coral", 0, rgb(234, 128, 100)), opt("charcoal", "Charcoal", 0, rgb(84, 80, 84)),
+  top: [
+    opt("tee", "T-shirt"), opt("stripes", "Stripy tee"), opt("shirt", "Collared shirt"), opt("sweater", "Sweater"),
+    opt("hoodie", "Hoodie"), opt("turtleneck", "Turtleneck", 35), opt("cardigan", "Cardigan", 45),
+    opt("sundress", "Sundress"), opt("pinafore", "Pinafore dress", 40), opt("party", "Party dress", 90),
   ],
+  topColor: CLOTH,
+  bottom: [
+    opt("trousers", "Trousers"), opt("shorts", "Shorts"), opt("skirt", "Skirt"), opt("pleated", "Pleated skirt"),
+    opt("long", "Long skirt", 35), opt("overalls", "Overalls", 50),
+  ],
+  bottomColor: CLOTH,
+  shoes: [
+    opt("sneakers", "Sneakers"), opt("maryjanes", "Mary Janes"), opt("boots", "Boots"), opt("sandals", "Sandals"),
+    opt("slippers", "Bunny slippers", 45),
+  ],
+  shoeColor: CLOTH,
+};
+
+/** Which colour goes with a style part, so the creator can show them side by side. */
+export const COLOR_OF: Partial<Record<Part, Part>> = {
+  body: "fur", hair: "hairColor", top: "topColor", bottom: "bottomColor", shoes: "shoeColor",
 };
 
 /** One option id per part. This is what gets saved. */
@@ -67,6 +105,7 @@ export type Choice = Record<Part, string>;
 
 /** A Choice with colours looked up, ready to draw. */
 export interface Look {
+  readonly body: string;
   readonly ears: string;
   readonly fur: Color;
   readonly eyes: string;
@@ -74,22 +113,35 @@ export interface Look {
   readonly hairColor: Color;
   readonly hat: string;
   readonly glasses: string;
-  readonly outfit: Color;
+  readonly top: string;
+  readonly topColor: Color;
+  readonly bottom: string;
+  readonly bottomColor: Color;
+  readonly shoes: string;
+  readonly shoeColor: Color;
 }
 
 export const DEFAULT_BARISTA: Choice = {
-  ears: "bear", fur: "honey", eyes: "sparkly", hair: "bangs", hairColor: "chestnut", hat: "cap", glasses: "none", outfit: "mint",
+  body: "boy", ears: "bear", fur: "honey", eyes: "sparkly", hair: "bangs", hairColor: "chestnut", hat: "cap", glasses: "none",
+  top: "tee", topColor: "mint", bottom: "trousers", bottomColor: "denim", shoes: "sneakers", shoeColor: "white",
 };
 
 export function option(part: Part, id: string): PartOption | undefined {
   return OPTIONS[part].find((o) => o.id === id);
 }
 
-export function resolve(choice: Choice): Look {
-  const color = (part: Part) => (option(part, choice[part]) ?? OPTIONS[part][0]).color!;
+export function isDress(top: string): boolean {
+  return DRESSES.includes(top);
+}
+
+export function resolve(choice: Partial<Choice>): Look {
+  const id = (part: Part) => (option(part, choice[part] ?? "") ?? option(part, DEFAULT_BARISTA[part]) ?? OPTIONS[part][0]).id;
+  const color = (part: Part) => option(part, id(part))!.color!;
   return {
-    ears: choice.ears, fur: color("fur"), eyes: choice.eyes, hair: choice.hair,
-    hairColor: color("hairColor"), hat: choice.hat, glasses: choice.glasses, outfit: color("outfit"),
+    body: id("body"), ears: id("ears"), fur: color("fur"), eyes: id("eyes"), hair: id("hair"),
+    hairColor: color("hairColor"), hat: id("hat"), glasses: id("glasses"),
+    top: id("top"), topColor: color("topColor"), bottom: id("bottom"), bottomColor: color("bottomColor"),
+    shoes: id("shoes"), shoeColor: color("shoeColor"),
   };
 }
 
@@ -97,18 +149,29 @@ function pickFrom<T>(items: readonly T[]): T {
   return items[Math.floor(Math.random() * items.length)];
 }
 
-/** A random guest: any ears, fur and hair; a hat or glasses now and then. */
+/** A random guest: any ears, fur and hair; clothes to suit; a hat or glasses now and then. */
 export function randomGuest(): Look {
   const ids = (part: Part) => OPTIONS[part].map((o) => o.id);
+  const girl = Math.random() < 0.5;
+  const colors = ids("topColor").filter((c) => c !== "gold");
+  const top = girl
+    ? pickFrom(["tee", "stripes", "sweater", "cardigan", "shirt", "sundress", "sundress", "pinafore", "party"])
+    : pickFrom(["tee", "stripes", "shirt", "sweater", "hoodie", "turtleneck", "cardigan"]);
+  const bottom = girl
+    ? pickFrom(["skirt", "pleated", "long", "trousers", "shorts", "overalls"])
+    : pickFrom(["trousers", "trousers", "shorts", "overalls"]);
   return resolve({
+    body: girl ? "girl" : "boy",
     ears: pickFrom(ids("ears")),
     fur: pickFrom(ids("fur")),
-    eyes: pickFrom(["sparkly", "sparkly", "round", "lashes", "sleepy"]),
-    hair: pickFrom(ids("hair")),
+    eyes: pickFrom(girl ? ["sparkly", "lashes", "lashes", "round", "sleepy"] : ["sparkly", "sparkly", "round", "sleepy", "happy"]),
+    hair: pickFrom(girl ? ["bangs", "bun", "long", "long", "curls", "swoop"] : ["none", "tuft", "bangs", "swoop", "curls"]),
     hairColor: pickFrom(ids("hairColor")),
     hat: Math.random() < 0.3 ? pickFrom(["beret", "beanie", "bandana", "bow", "flowers", "cap"]) : "none",
     glasses: Math.random() < 0.16 ? pickFrom(["round", "square", "heart", "star"]) : "none",
-    outfit: pickFrom(ids("outfit")),
+    top, topColor: pickFrom(colors), bottom, bottomColor: pickFrom(["denim", "navy", "brown", "charcoal", ...colors]),
+    shoes: pickFrom(girl ? ["sneakers", "maryjanes", "boots", "sandals"] : ["sneakers", "sneakers", "boots", "sandals"]),
+    shoeColor: pickFrom(["white", "brown", "charcoal", "red", "navy", ...colors]),
   });
 }
 
@@ -252,56 +315,320 @@ function pupEars(g: G, fur: Color): void {
   }
 }
 
-/** Short legs with little shoes, under the body. The bottom of the shoes is at y = 124. */
-export const FEET_Y = 124;
+/** Short legs with shoes, under the body. The bottom of the shoes is at y = 130. */
+export const FEET_Y = 130;
+const LEG_TOP = 98;
+const ANKLE = 124;
 
 function legs(g: G, look: Look, walk: number | undefined): void {
   const swing = walk === undefined ? 0 : Math.sin(walk);
-  const shoe = mix(look.outfit, BLACK, 0.45);
+  const dress = isDress(look.top);
+  const pants = !dress && (look.bottom === "trousers" || look.bottom === "overalls");
+  const shorts = !dress && look.bottom === "shorts";
+  const cloth = look.bottomColor;
   for (const s of [-1, 1]) {
     const lift = walk === undefined ? 0 : Math.max(0, s * swing) * 5;
     const x = s * 11 + (walk === undefined ? 0 : s * swing * 2);
+    const w = look.body === "girl" ? 12 : 13;
     g.beginPath();
-    g.roundRect(x - 6.5, 96, 13, 22 - lift, 6);
+    g.roundRect(x - w / 2, LEG_TOP, w, ANKLE + 2 - LEG_TOP - lift, 6);
     setFill(g, mix(look.fur, BLACK, 0.06));
     g.fill();
     setStroke(g, alpha(mix(look.fur, BLACK, 0.4), 0.6), 1.3, false);
     g.stroke();
-    // a rounded shoe, toe pointing a little outward
-    g.beginPath();
-    g.ellipse(x + s * 2, 119 - lift, 10, 5.5, 0, 0, Math.PI * 2);
-    setFill(g, shoe);
-    g.fill();
-    fillEllipse(g, x + s * 2 - 5, 115.5 - lift, 6, 2.6, alpha(WHITE, 0.35));
+    if (pants) {
+      g.beginPath();
+      g.roundRect(x - w / 2 - 1.5, LEG_TOP, w + 3, ANKLE - 1 - LEG_TOP - lift, [3, 3, 4, 4]);
+      setFill(g, mix(cloth, BLACK, 0.04));
+      g.fill();
+      setStroke(g, alpha(mix(cloth, BLACK, 0.35), 0.7), 1.1, false);
+      g.stroke();
+      setStroke(g, alpha(mix(cloth, BLACK, 0.3), 0.5), 1, false);
+      line(g, x - s * 2, 108, x - s * 2, ANKLE - 4 - lift);
+      fillRect(g, x - w / 2 - 1.5, ANKLE - 5 - lift, w + 3, 2, alpha(mix(cloth, WHITE, 0.3), 0.6));
+    } else if (shorts) {
+      g.beginPath();
+      g.roundRect(x - w / 2 - 2, LEG_TOP, w + 4, 15, [3, 3, 3, 3]);
+      setFill(g, cloth);
+      g.fill();
+      setStroke(g, alpha(mix(cloth, BLACK, 0.35), 0.7), 1.1, false);
+      g.stroke();
+    }
+    shoe(g, look, x, s, lift);
   }
 }
 
+function shoe(g: G, look: Look, x: number, s: number, lift: number): void {
+  const c = look.shoeColor;
+  const y = ANKLE + 1 - lift;
+  const dark = mix(c, BLACK, 0.35);
+  switch (look.shoes) {
+    case "boots":
+      g.beginPath();
+      g.roundRect(x - 7.5, y - 14, 15, 16, 4);
+      setFill(g, c);
+      g.fill();
+      fillEllipse(g, x + s * 2 - 10, y - 4, 20, 10, c);
+      fillRect(g, x - 7.5, y - 14, 15, 3, mix(c, WHITE, 0.25));
+      fillEllipse(g, x + s * 2 - 10, y + 3, 20, 3.4, dark);
+      break;
+    case "sandals":
+      fillEllipse(g, x + s * 2 - 9, y - 4, 18, 9, mix(look.fur, BLACK, 0.06));
+      fillEllipse(g, x + s * 2 - 10, y + 2.5, 20, 3.6, dark);
+      setStroke(g, c, 2.4);
+      line(g, x + s * 2 - 7, y - 1, x + s * 2 + 7, y - 1);
+      line(g, x - 5, y - 6, x + 5, y - 6);
+      break;
+    case "maryjanes": {
+      const grad = g.createLinearGradient(0, y - 6, 0, y + 5);
+      grad.addColorStop(0, css(mix(c, WHITE, 0.15)));
+      grad.addColorStop(1, css(mix(c, BLACK, 0.2)));
+      ellipsePath(g, x + s * 2 - 9.5, y - 5.5, 19, 11);
+      g.fillStyle = grad;
+      g.fill();
+      setStroke(g, dark, 2);
+      line(g, x - 6, y - 7, x + 6, y - 7);
+      fillEllipse(g, x - 1.6, y - 8.6, 3.2, 3.2, mix(c, WHITE, 0.5));
+      fillEllipse(g, x + s * 2 - 5, y - 4, 5, 2.2, alpha(WHITE, 0.5));
+      break;
+    }
+    case "slippers": {
+      const fluff = mix(c, WHITE, 0.45);
+      for (const e of [-1, 1]) {
+        g.save();
+        g.translate(x + s * 5 + e * 3, y - 6);
+        g.rotate(e * 0.3 + s * 0.2);
+        fillEllipse(g, -2.6, -9, 5.2, 11, fluff);
+        fillEllipse(g, -1.2, -7, 2.4, 7, rgb(246, 176, 186));
+        g.restore();
+      }
+      fillEllipse(g, x + s * 2 - 11.5, y - 7, 23, 13, fluff);
+      fillEllipse(g, x + s * 6 - 1.2, y - 3, 2.4, 2.4, INK);
+      break;
+    }
+    default: // sneakers
+      fillEllipse(g, x + s * 2 - 10, y - 6, 20, 11, c);
+      fillEllipse(g, x + s * 2 - 10.5, y + 1, 21, 4, mix(c, WHITE, 0.7));
+      setStroke(g, alpha(mix(c, BLACK, 0.45), 0.8), 1.2);
+      ellipsePath(g, x + s * 2 - 10.5, y + 1, 21, 4);
+      g.stroke();
+      line(g, x - 2.5, y - 4.5, x + 2.5, y - 3.5);
+      line(g, x - 2.5, y - 1.8, x + 2.5, y - 0.8);
+      fillEllipse(g, x + s * 2 - 6, y - 5, 6, 2.6, alpha(WHITE, 0.4));
+  }
+}
+
+/** The outline of the top: straight for boys, a softer waist for girls. */
+function torsoPath(g: G, girl: boolean): void {
+  const sh = girl ? 23.5 : 26;
+  const waist = girl ? 23 : 27;
+  g.beginPath();
+  g.moveTo(-18, 60);
+  g.lineTo(18, 60);
+  g.quadraticCurveTo(sh - 1, 62, sh, 76);
+  g.quadraticCurveTo(waist - 1, 88, waist, 99);
+  g.quadraticCurveTo(waist, 106, waist - 7, 106);
+  g.lineTo(-waist + 7, 106);
+  g.quadraticCurveTo(-waist, 106, -waist, 99);
+  g.quadraticCurveTo(-waist + 1, 88, -sh, 76);
+  g.quadraticCurveTo(-sh + 1, 62, -18, 60);
+  g.closePath();
+}
+
+/** A skirt hanging from the waist (y0) with its hem at y1 and width hw at the hem. */
+function skirtPath(g: G, y0: number, y1: number, hw: number, waist = 22): void {
+  g.beginPath();
+  g.moveTo(-waist, y0);
+  g.lineTo(waist, y0);
+  g.quadraticCurveTo(hw - 4, y0 + (y1 - y0) * 0.5, hw, y1 - 3);
+  g.quadraticCurveTo(hw, y1, hw - 4, y1);
+  g.lineTo(-hw + 4, y1);
+  g.quadraticCurveTo(-hw, y1, -hw, y1 - 3);
+  g.quadraticCurveTo(-hw + 4, y0 + (y1 - y0) * 0.5, -waist, y0);
+  g.closePath();
+}
+
+function fillCloth(g: G, c: Color, y0: number, y1: number): void {
+  const grad = g.createLinearGradient(0, y0, 0, y1);
+  grad.addColorStop(0, css(mix(c, WHITE, 0.14)));
+  grad.addColorStop(1, css(mix(c, BLACK, 0.1)));
+  g.fillStyle = grad;
+  g.fill();
+}
+
 function body(g: G, look: Look, apron: boolean): void {
-  const o = look.outfit;
-  // sleeves, then the paws resting in front
+  const top = look.top;
+  const girl = look.body === "girl";
+  const tc = look.topColor;
+  const sleeveless = top === "sundress";
+  const short = top === "tee" || top === "stripes" || top === "pinafore" || top === "party";
+  // under a pinafore is a plain white tee
+  const shirt = top === "pinafore" ? rgb(250, 248, 242) : tc;
+  const stripe = mix(tc, WHITE, 0.75);
+
+  if (top === "hoodie") {
+    // the hood bunched up behind the neck
+    fillEllipse(g, -24, 52, 48, 18, mix(tc, BLACK, 0.16));
+  }
+  // arms: fur, then a sleeve over them
   for (const s of [-1, 1]) {
     g.save();
     g.translate(s * 23, 81);
     g.rotate(s * -0.28);
-    fillEllipse(g, -7.5, -13, 15, 27, mix(o, BLACK, 0.14));
+    fillEllipse(g, -7, -13, 14, 27, mix(look.fur, BLACK, 0.05));
+    if (!sleeveless) {
+      const sc = mix(shirt, BLACK, 0.12);
+      if (top === "party") {
+        fillEllipse(g, -9, -16, 18, 17, mix(tc, WHITE, 0.1));
+      } else if (short) {
+        g.save();
+        ellipsePath(g, -7.5, -13, 15, 27);
+        g.clip();
+        g.fillStyle = css(sc);
+        g.fillRect(-9, -15, 18, 15);
+        if (top === "stripes") {
+          setFill(g, stripe);
+          g.fillRect(-9, -8, 18, 2.6);
+        }
+        g.restore();
+      } else {
+        fillEllipse(g, -7.5, -13, 15, 27, sc);
+        if (top === "sweater" || top === "hoodie" || top === "turtleneck" || top === "cardigan") {
+          g.save();
+          ellipsePath(g, -7.5, -13, 15, 27);
+          g.clip();
+          fillRect(g, -9, 8, 18, 6, mix(sc, BLACK, 0.12));
+          g.restore();
+        }
+      }
+    }
     g.restore();
   }
-  g.beginPath();
-  g.moveTo(-18, 60);
-  g.lineTo(18, 60);
-  g.quadraticCurveTo(25, 62, 26, 76);
-  g.lineTo(27, 99);
-  g.quadraticCurveTo(27, 106, 20, 106);
-  g.lineTo(-20, 106);
-  g.quadraticCurveTo(-27, 106, -27, 99);
-  g.lineTo(-26, 76);
-  g.quadraticCurveTo(-25, 62, -18, 60);
-  g.closePath();
-  const grad = g.createLinearGradient(0, 60, 0, 106);
-  grad.addColorStop(0, css(mix(o, WHITE, 0.14)));
-  grad.addColorStop(1, css(mix(o, BLACK, 0.1)));
-  g.fillStyle = grad;
-  g.fill();
+
+  // the top
+  torsoPath(g, girl);
+  fillCloth(g, shirt, 60, 106);
+  g.save();
+  torsoPath(g, girl);
+  g.clip();
+  switch (top) {
+    case "stripes":
+      setFill(g, stripe);
+      for (let y = 70; y < 106; y += 9) g.fillRect(-30, y, 60, 3.4);
+      break;
+    case "sweater":
+      fillRect(g, -30, 99, 60, 7, mix(tc, BLACK, 0.12));
+      setStroke(g, alpha(mix(tc, BLACK, 0.2), 0.5), 1, false);
+      for (let x = -24; x <= 24; x += 4) line(g, x, 100, x, 106);
+      // a little heart knitted on the front
+      setFill(g, mix(tc, WHITE, 0.6));
+      g.beginPath();
+      g.moveTo(0, 88);
+      g.bezierCurveTo(-7, 82, -4, 76, 0, 80);
+      g.bezierCurveTo(4, 76, 7, 82, 0, 88);
+      g.fill();
+      break;
+    case "hoodie":
+      fillRRect(g, -14, 88, 28, 14, 6, mix(tc, BLACK, 0.1));
+      setStroke(g, rgb(250, 248, 242), 1.6);
+      line(g, -5, 64, -6, 80);
+      line(g, 5, 64, 6, 80);
+      fillRect(g, -30, 101, 60, 5, mix(tc, BLACK, 0.12));
+      break;
+    case "shirt":
+      setStroke(g, alpha(mix(tc, BLACK, 0.3), 0.6), 1, false);
+      line(g, 0, 66, 0, 106);
+      for (let y = 74; y < 104; y += 9) fillEllipse(g, -1.6, y, 3.2, 3.2, mix(tc, WHITE, 0.6));
+      strokeRRect(g, 7, 76, 9, 9, 2);
+      break;
+    case "turtleneck":
+      setStroke(g, alpha(mix(tc, BLACK, 0.2), 0.45), 1.4, false);
+      for (let x = -20; x <= 20; x += 6) line(g, x, 70, x, 104);
+      break;
+    case "cardigan":
+      fillRect(g, -7, 60, 14, 46, rgb(250, 248, 242));
+      setStroke(g, alpha(mix(tc, BLACK, 0.35), 0.7), 1.2, false);
+      line(g, -7, 64, -7, 106);
+      line(g, 7, 64, 7, 106);
+      for (let y = 74; y < 104; y += 9) fillEllipse(g, 8, y, 3.4, 3.4, mix(tc, BLACK, 0.3));
+      fillRect(g, -30, 101, 60, 5, mix(tc, BLACK, 0.1));
+      break;
+    case "sundress":
+      // fur shows around the neck: a scooped neckline with thin straps
+      fillEllipse(g, -16, 52, 32, 22, mix(look.fur, BLACK, 0.04));
+      setStroke(g, tc, 3);
+      line(g, -12, 70, -15, 60);
+      line(g, 12, 70, 15, 60);
+      setFill(g, alpha(WHITE, 0.55));
+      for (const [dx, dy] of [[-12, 82], [8, 78], [-2, 94], [14, 96], [-16, 98]]) {
+        g.beginPath();
+        g.arc(dx, dy, 1.8, 0, Math.PI * 2);
+        g.fill();
+      }
+      break;
+    case "pinafore":
+      fillRRect(g, -14, 70, 28, 40, 6, tc);
+      setStroke(g, tc, 3.4);
+      line(g, -11, 72, -15, 61);
+      line(g, 11, 72, 15, 61);
+      fillEllipse(g, -9, 78, 3.4, 3.4, mix(tc, WHITE, 0.6));
+      fillEllipse(g, 5.6, 78, 3.4, 3.4, mix(tc, WHITE, 0.6));
+      break;
+    case "party":
+      setFill(g, alpha(WHITE, 0.7));
+      for (const [dx, dy] of [[-10, 76], [9, 72], [0, 86], [-15, 94], [14, 92]]) {
+        g.beginPath();
+        g.arc(dx, dy, 1.3, 0, Math.PI * 2);
+        g.fill();
+      }
+      break;
+  }
+  g.restore();
+
+  // skirts: a dress's own, or a skirt worn under the top
+  if (isDress(top)) {
+    const hem = top === "party" ? 122 : 118;
+    const hw = top === "party" ? 36 : 32;
+    skirtPath(g, 94, hem, hw, girl ? 21 : 24);
+    fillCloth(g, tc, 94, hem);
+    if (top === "party") {
+      // a lighter ruffle at the hem and a bow at the waist
+      skirtPath(g, hem - 7, hem + 2, hw + 2, hw - 2);
+      setFill(g, mix(tc, WHITE, 0.35));
+      g.fill();
+      for (const s of [-1, 1]) {
+        polyPath(g, [[0, 95], [s * 9, 90], [s * 9, 100]], true);
+        setFill(g, mix(tc, WHITE, 0.55));
+        g.fill();
+      }
+      fillEllipse(g, -2.5, 92.5, 5, 5, mix(tc, WHITE, 0.7));
+    } else if (top === "sundress") {
+      fillRect(g, -hw + 4, hem - 5, hw * 2 - 8, 2, alpha(WHITE, 0.6));
+    } else {
+      setStroke(g, alpha(mix(tc, BLACK, 0.3), 0.5), 1.1, false);
+      for (const x of [-16, -6, 6, 16]) line(g, x * 0.8, 98, x, hem - 2);
+    }
+  } else if (look.bottom === "skirt" || look.bottom === "pleated" || look.bottom === "long") {
+    const bc = look.bottomColor;
+    const hem = look.bottom === "long" ? 124 : 116;
+    const hw = look.bottom === "pleated" ? 33 : look.bottom === "long" ? 29 : 31;
+    skirtPath(g, 99, hem, hw, girl ? 22 : 25);
+    fillCloth(g, bc, 99, hem);
+    fillRect(g, girl ? -22 : -25, 99, girl ? 44 : 50, 3.5, mix(bc, BLACK, 0.14));
+    if (look.bottom === "pleated") {
+      setStroke(g, alpha(mix(bc, BLACK, 0.35), 0.6), 1.1, false);
+      for (const x of [-24, -12, 0, 12, 24]) line(g, x * 0.8, 103, x, hem - 1);
+    }
+  } else if (look.bottom === "overalls") {
+    const bc = look.bottomColor;
+    fillRRect(g, -13, 76, 26, 32, 5, bc);
+    setStroke(g, bc, 3.2);
+    line(g, -10, 78, -15, 61);
+    line(g, 10, 78, 15, 61);
+    fillRRect(g, -6, 84, 12, 8, 2, mix(bc, BLACK, 0.12));
+    fillEllipse(g, -11, 77, 3.6, 3.6, GOLD_BUTTON);
+    fillEllipse(g, 7.4, 77, 3.6, 3.6, GOLD_BUTTON);
+  }
 
   if (apron) {
     const cloth = rgb(255, 252, 246);
@@ -312,15 +639,25 @@ function body(g: G, look: Look, apron: boolean): void {
     setStroke(g, rgb(222, 208, 188), 1.2);
     strokeRRect(g, -7, 86, 14, 9, 4);
   }
-  // a little rounded collar, mostly tucked under the chin
-  setFill(g, WHITE);
-  fillEllipse(g, -15, 63, 15, 10);
-  fillEllipse(g, 0, 63, 15, 10);
-  setStroke(g, rgb(226, 214, 200), 1);
-  ellipsePath(g, -15, 63, 15, 10);
-  g.stroke();
-  ellipsePath(g, 0, 63, 15, 10);
-  g.stroke();
+  // necklines
+  if (top === "shirt" || top === "pinafore" || top === "party") {
+    // a little rounded collar, mostly tucked under the chin
+    setFill(g, WHITE);
+    fillEllipse(g, -15, 63, 15, 10);
+    fillEllipse(g, 0, 63, 15, 10);
+    setStroke(g, rgb(226, 214, 200), 1);
+    ellipsePath(g, -15, 63, 15, 10);
+    g.stroke();
+    ellipsePath(g, 0, 63, 15, 10);
+    g.stroke();
+  } else if (top === "turtleneck") {
+    fillRRect(g, -15, 58, 30, 11, 6, mix(tc, BLACK, 0.1));
+  } else if (top !== "sundress") {
+    g.beginPath();
+    g.ellipse(0, 61, 13, 5, 0, 0, Math.PI);
+    setStroke(g, mix(shirt, BLACK, 0.2), 2.2);
+    g.stroke();
+  }
 
   for (const s of [-1, 1]) {
     setFill(g, look.fur);
@@ -331,6 +668,8 @@ function body(g: G, look: Look, apron: boolean): void {
     fillEllipse(g, s * 24 - 2.6, 93, 5.2, 3.2, mix(look.fur, WHITE, 0.35));
   }
 }
+
+const GOLD_BUTTON = rgb(232, 196, 104);
 
 function head(g: G, look: Look): void {
   const fur = look.fur;
@@ -357,6 +696,11 @@ function face(g: G, look: Look, mood: Mood, blink: boolean): void {
   }
   const closedHappy = mood === "delighted" || look.eyes === "happy";
   for (const s of [-1, 1]) eye(g, s * 11, 46, s, look.eyes, closedHappy, blink && !closedHappy);
+  if (look.body === "girl" && !closedHappy && !blink && look.eyes !== "lashes") {
+    // a single flick at the outer corner of each eye
+    setStroke(g, INK, 1.4);
+    for (const s of [-1, 1]) line(g, s * 15.6, 42, s * 18.6, 39.4);
+  }
   if (mood === "grumpy") {
     setStroke(g, INK, 1.8);
     line(g, -17, 35.5, -7, 39);

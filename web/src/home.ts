@@ -6,7 +6,7 @@ import {
   FURNITURE, Furniture, MAX_COMFORT, Placed, SHELVES, Shelf, clampPlacement, drawPlaced, drawThumb, placedBounds,
 } from "./furniture";
 import {
-  G, centered, fillEllipse, fillRRect, fillRect, fit, font, setFill, setStroke, strokeRRect, text, textWidth, wrap,
+  G, centered, fillEllipse, fillRRect, fillRect, fit, font, polyPath, setFill, setStroke, strokeRRect, text, textWidth, wrap,
 } from "./gfx";
 import {
   Bounds, EXPAND_COSTS, FLOOR_COSTS, FLOOR_NAMES, LEVEL_COMFORT, LEVEL_NAMES, MAX_FLOORS, ROOM_COMFORT, ROOM_TYPES,
@@ -121,20 +121,24 @@ export class Home {
   private adoptOpenButton!: Button;
   private doneButton!: Button;
   private houseButton!: Button;
+  private roomsButton!: Button;
   private prevButton!: Button;
   private nextButton!: Button;
 
   constructor(private readonly host: HomeHost) {
-    this.feedButton = new Button(510, 650, 170, 46, "Feed   [F]", ORANGE, () => this.feed());
-    this.playButton = new Button(690, 650, 170, 46, "Play ball   [B]", rgb(110, 150, 190), () => this.throwBall());
-    this.decorateButton = new Button(510, 710, 350, 46, "Decorate   [D]", rgb(170, 130, 190), () => this.setDecorating(true));
+    this.feedButton = new Button(510, 710, 170, 46, "Feed   [F]", ORANGE, () => this.feed());
+    this.playButton = new Button(690, 710, 170, 46, "Play ball   [B]", rgb(110, 150, 190), () => this.throwBall());
+    this.decorateButton = new Button(510, 650, 170, 46, "Decorate   [D]", rgb(170, 130, 190), () => this.setDecorating(true));
+    this.roomsButton = new Button(690, 650, 170, 46, "+ Rooms   [H]", rgb(120, 150, 110), () => this.openMap());
     this.sleepButton = new Button(900, 706, 326, 56, "", GREEN, () => this.sleep());
     this.adoptOpenButton = new Button(60, 690, 380, 48, "Adopt a pet", ORANGE, () => this.openAdoption());
     this.houseButton = new Button(930, 10, 150, 36, "House   [H]", rgb(120, 150, 110), () => this.openMap());
     this.doneButton = new Button(930, 10, 150, 36, "Done   [D]", GREEN, () => this.setDecorating(false));
     this.prevButton = new Button(70, 12, 32, 32, "<", rgb(120, 88, 64), () => this.stepRoom(-1));
-    this.nextButton = new Button(302, 12, 32, 32, ">", rgb(120, 88, 64), () => this.stepRoom(1));
-    this.buttons.push(this.feedButton, this.playButton, this.decorateButton, this.sleepButton, this.adoptOpenButton,
+    // with only one room, the arrow becomes a "+" that opens the house map to build another
+    this.nextButton = new Button(302, 12, 32, 32, ">", rgb(120, 88, 64),
+      () => (this.p.rooms().length > 1 ? this.stepRoom(1) : this.openMap()));
+    this.buttons.push(this.feedButton, this.playButton, this.decorateButton, this.roomsButton, this.sleepButton, this.adoptOpenButton,
       this.houseButton, this.doneButton, this.prevButton, this.nextButton,
       new Button(1090, 10, 174, 36, "Save & quit   [Esc]", MUTED, () => this.host.quitToTitle()));
   }
@@ -569,13 +573,15 @@ export class Home {
     this.feedButton.visible = care && pet !== null;
     this.playButton.visible = care && pet !== null;
     this.decorateButton.visible = care;
+    this.roomsButton.visible = care;
     this.sleepButton.visible = care;
     this.adoptOpenButton.visible = care && pet === null;
     this.doneButton.visible = this.decorating;
     this.houseButton.visible = !this.decorating;
     const several = p.rooms().length > 1;
     this.prevButton.visible = several;
-    this.nextButton.visible = several;
+    this.nextButton.visible = !this.decorating || several;
+    this.nextButton.label = several ? ">" : "+";
     this.sleepButton.label = `Sleep  ·  off to Day ${p.day}   [Enter]`;
     this.feedButton.enabled = pet !== null && p.petFedDay !== p.day;
     this.feedButton.label = this.feedButton.enabled ? "Feed   [F]" : "Fed  ✓";
@@ -1116,7 +1122,7 @@ export class Home {
       g.lineTo(x + w + 52, y + 80);
       g.lineTo(x + w + 22, y + 80);
       g.closePath();
-      setFill(g, resolve(this.p.barista).outfit);
+      setFill(g, resolve(this.p.barista).topColor);
       g.fill();
       fillRRect(g, x + w + 28, y + 34, 18, 40, 6, rgb(252, 248, 240));
     }
@@ -1192,11 +1198,27 @@ export class Home {
     } else {
       text(g, "It's a little quiet in here...", 60, 672, H2, INK);
     }
+    if (p.rooms().length === 1 && this.overlay === "none") this.drawRoomsHint(g, t);
     const comfort = p.comfort();
     text(g, "Well rested?", 900, 668, BOLD_15, INK);
     const restLine = comfort >= MAX_COMFORT ? `Comfort ${comfort} (max): tips +${comfort}% tomorrow`
       : `Comfort ${comfort}: tips +${comfort}% tomorrow`;
     text(g, restLine, 900, 690, fit(g, restLine, BODY, 330), comfort > 0 ? GREEN : SOFT_INK);
+  }
+
+  /** While the house has a single room, a bobbing bubble points at the Rooms button. */
+  private drawRoomsHint(g: G, t: number): void {
+    const b = this.roomsButton;
+    const cx = b.x + b.w / 2;
+    const y = 594 + Math.sin(t * 3) * 3;
+    const msg = "Build a kitchen, living room & more!";
+    const w = textWidth(g, msg, BOLD_13) + 28;
+    fillRRect(g, cx - w / 2, y + 3, w, 30, 30, rgb(60, 40, 28, 50));
+    fillRRect(g, cx - w / 2, y, w, 30, 30, rgb(120, 150, 110));
+    polyPath(g, [[cx - 8, y + 29], [cx + 8, y + 29], [cx, y + 38]], true);
+    setFill(g, rgb(120, 150, 110));
+    g.fill();
+    centered(g, msg, cx, y + 20, BOLD_13, WHITE);
   }
 
   private drawShop(g: G, t: number): void {

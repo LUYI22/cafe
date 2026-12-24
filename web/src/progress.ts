@@ -223,6 +223,11 @@ export class Progress {
         const id = data.barista?.[part];
         if (typeof id === "string" && progress.ownsOption(part, id)) progress.barista[part] = id;
       }
+      // before the wardrobe, the barista wore an apron colour: it becomes the colour of their top
+      const oldOutfit = data.barista?.outfit;
+      if (typeof data.barista?.topColor !== "string" && typeof oldOutfit === "string" && option("topColor", oldOutfit)) {
+        progress.barista.topColor = oldOutfit;
+      }
       loadHouse(progress, data);
       const pet = data.pet;
       if (pet && SPECIES.some((s) => s.id === pet.species)) {

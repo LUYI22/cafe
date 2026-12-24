@@ -742,7 +742,7 @@ export class Game implements HomeHost {
   /** The barista creator: "new" before the first shift, "edit" from the title. */
   private openBarista(mode: "new" | "edit"): void {
     this.baristaMode = mode;
-    this.customizer.part = "ears";
+    this.customizer.part = "body";
     this.shopNote = "";
     this.shopNoteTime = 0;
     this.goTo(() => { this.scene = "barista"; });
@@ -1835,7 +1835,7 @@ export class Game implements HomeHost {
     this.customizer.draw(g, ox, oy, this.progress, this.time, this.mouseX, this.mouseY);
     const lines = [
       "Your barista shows up in the corner of the café while you work.",
-      "Basic looks are free. Fancy hair colours, hats and glasses cost coins.",
+      "Basic looks are free. Fancy clothes, hair colours, hats and glasses cost coins.",
     ];
     lines.forEach((l, i) => centered(g, l, 870, 560 + i * 22, BODY, SOFT_INK));
   }
