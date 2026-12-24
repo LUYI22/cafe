@@ -109,6 +109,35 @@ Each shift comes with three goals, shown on the front of the counter. For exampl
 - Finish **all three** and your **streak** grows. The streak shows with a flame in the top bar, and the closing bonus is $15 per day of streak, up to $150.
 - Miss one and the streak starts again from zero. The end-of-day card shows how each goal went.
 
+## Latte art
+
+Any drink in a mug with steamed milk or foam (a Latte, Cappuccino, Flat White and so on) can get latte art before you serve it. Press **L**, or the **Latte art** button under the cup, once the drink is made.
+
+- Pick a design: **heart** (from day 1), **leaf** (day 4), **tulip** (day 8) or **swan** (day 12). Press **1** to **4** or click one.
+- Tap **L**, **Space** or click to start pouring, then tap again to stop while the milk is in the green band on the meter.
+- Stop in the **dark green** for perfect art and a $3 bonus tip. The light green gives pretty-good art and $1. Too little or too much milk makes a happy blob with no bonus.
+- Perfect art makes any guest light up with a heart, even if the order wasn't perfect. **Esc** cancels the pour.
+
+## Seasons
+
+The year turns every 7 days: **spring**, **summer**, **autumn** and **winter**, then round again. The top bar shows the season and the day of it.
+
+- **Weather.** Cherry petals fall in spring, warm pollen drifts in summer, leaves tumble in autumn and snow falls in winter. You can see it outside the café and through the windows at home, and in winter the ground turns white.
+- **Seasonal special.** Each season features a drink, such as an iced caramel latte in summer or a mocha in winter. If you can't make it yet, the next drink on the season's list is used. Guests order the special more often, and each one earns $2 extra. Some days have a goal to serve specials.
+
+## Garden
+
+Press **Garden** (**G**) at home to step out the back. There are six plots.
+
+- **Plant.** Click an empty plot to choose seeds. Each season has its own three crops:
+  - Spring: mint, tulips and strawberries.
+  - Summer: tomatoes, sunflowers and blueberries.
+  - Autumn: carrots, mums and pumpkins.
+  - Winter: kale, snowdrops and holly.
+- **Water.** Click a plot, or press **Water all** (**W**). Planting waters a plot straight away. A plant only grows on nights after you've watered it.
+- **Harvest.** Ready plants sell for more than their seeds cost. Click to pick them and collect the coins.
+- **Go inside** (**G**) takes you back to your rooms. You can also go to sleep from the garden.
+
 ## Decorating
 
 The Decorate tab shows a live preview of your café. Hover over an option to see it, and click to buy it or switch back to one you own. You can change five things: wallpaper, counter finish, lighting, wall art and a plant on the counter. Each decoration adds **coziness**, and every point makes guests willing to wait 1% longer, up to 40%.
@@ -193,7 +222,7 @@ The game's source lives in `web/src`:
 | `character.ts` | The character parts (body, skin, magic kind, animal ears and tails, brows, eyes, hair, hats, glasses, tops, dresses, bottoms, shoes) and how to draw a character or a round portrait |
 | `customizer.ts` | The barista creator screen and wardrobe purchases |
 | `audio.ts` | Sound effects and the background music, made with the Web Audio API |
-| `home.ts` | The home screen: rooms, decorating, the house map, choosing a style, the pet's day and adopting a pet |
+| `home.ts` | The home screen: rooms, decorating, the house map, choosing a style, the pet's day, adopting a pet and the garden |
 | `house.ts` | House styles, room types, floors and expansions, and drawing rooms, window views and house fronts |
 | `furniture.ts` | Home furniture: prices, comfort, where each piece can go, and its drawing |
 | `pet.ts` | Pets: species, colours, names, drawing (with legs) and walking around |
@@ -201,9 +230,12 @@ The game's source lives in `web/src`:
 | `customer.ts` | Guests: walking, sitting, patience and reactions |
 | `regulars.ts` | The six regulars: looks, favourite orders, friendship hearts and gifts |
 | `goals.ts` | Daily goals, their rewards and the streak bonus |
+| `latte.ts` | Latte art designs, judging the pour, and drawing the art in the cup |
+| `seasons.ts` | The four seasons, seasonal specials, falling weather and snow on the ground |
+| `garden.ts` | Garden crops, plots and drawing plants as they grow |
 | `waitress.ts` | The waitress and her deliveries |
 | `scenery.ts` | The room: wall, decorations, menu boards, tables and counter |
-| `progress.ts` | Coins, day, upgrades, staff, decorations, your barista, your home and pet, friendships, goals and streaks, and the save |
+| `progress.ts` | Coins, day, upgrades, staff, decorations, your barista, your home and pet, friendships, goals and streaks, the garden, and the save |
 | `art.ts` | Drawing for cups, plates, desserts, station icons, coins and stars |
 | `gfx.ts`, `color.ts` | Small canvas and colour helpers |
 

@@ -1,5 +1,6 @@
 import { BLACK, Color, WHITE, alpha, mix, rgb } from "./color";
 import { G, centered, fillEllipse, fillRRect, fillRect, font, gradientRect, polyPath, setFill, setStroke } from "./gfx";
+import { SeasonId, drawGroundCover, drawWeather } from "./seasons";
 
 /**
  * The barista's house: a style picked on the first visit, up to three floors with two rooms each,
@@ -106,7 +107,7 @@ function palette(style: HouseStyle, type: RoomType): RoomPalette {
 }
 
 /** Walls, floor and window of a room, with the area outside the room in the style's outdoor colour. */
-export function drawRoomShell(g: G, styleId: StyleId, type: RoomType, b: Bounds, time: number): void {
+export function drawRoomShell(g: G, styleId: StyleId, type: RoomType, b: Bounds, time: number, season: SeasonId = "spring"): void {
   const style = styleById(styleId);
   const pal = palette(style, type);
   const W = 1280, H = 800;
@@ -210,7 +211,7 @@ export function drawRoomShell(g: G, styleId: StyleId, type: RoomType, b: Bounds,
   fillRect(g, left, floorY, w, 6, mix(pal.floorB, BLACK, 0.15));
   setStroke(g, mix(style.outside, BLACK, 0.3), 6, false);
   g.strokeRect(left - 3, top - 3, w + 6, bottom - top + 6);
-  drawWindow(g, style, (left + right) / 2, top + 30, time);
+  drawWindow(g, style, (left + right) / 2, top + 30, time, season);
 }
 
 function star5(g: G, cx: number, cy: number, r: number, c: Color): void {
@@ -226,7 +227,7 @@ function star5(g: G, cx: number, cy: number, r: number, c: Color): void {
 }
 
 /** The evening view out of the window: garden, city, sea or forest. */
-export function drawView(g: G, style: StyleId, x: number, y: number, w: number, h: number, time: number): void {
+export function drawView(g: G, style: StyleId, x: number, y: number, w: number, h: number, time: number, season: SeasonId = "spring"): void {
   g.save();
   g.beginPath();
   g.roundRect(x, y, w, h, 8);
@@ -311,14 +312,16 @@ export function drawView(g: G, style: StyleId, x: number, y: number, w: number, 
       }
       break;
   }
+  drawGroundCover(g, season, x, y + h * 0.8, w, h * 0.2);
+  drawWeather(g, season, time, x, y, w, h, 12, 1);
   g.restore();
 }
 
-function drawWindow(g: G, style: HouseStyle, cx: number, y: number, time: number): void {
+function drawWindow(g: G, style: HouseStyle, cx: number, y: number, time: number, season: SeasonId): void {
   const w = 240, h = 170, x = cx - w / 2;
   const frame = style.id === "cabin" ? rgb(150, 104, 70) : rgb(236, 220, 200);
   fillRRect(g, x - 12, y - 12, w + 24, h + 24, 20, frame);
-  drawView(g, style.id, x, y, w, h, time);
+  drawView(g, style.id, x, y, w, h, time, season);
   setFill(g, frame);
   g.fillRect(x + w / 2 - 4, y, 8, h);
   g.fillRect(x, y + h / 2 - 4, w, 8);

@@ -1,3 +1,4 @@
+import { drawLatteArt } from "./latte";
 import { BLACK, Color, WHITE, alpha, mix, rgb } from "./color";
 import { Ingredient, ing } from "./data";
 import { Drink } from "./drink";
@@ -226,6 +227,15 @@ export function drawDrink(g: G, drink: Drink, cx: number, bottom: number, scale:
   }
   if (surface) {
     fillEllipse(g, -58, y - 4, 116, 8, mix(surface, WHITE, 0.18));
+  }
+  if (surface && drink.art) {
+    // the design on top, seen at an angle
+    fillEllipse(g, -60, y - 11, 120, 22, mix(surface, rgb(150, 100, 64), 0.5));
+    g.save();
+    g.translate(0, y);
+    g.scale(1, 0.2);
+    drawLatteArt(g, drink.art, 48, 1, mix(surface, rgb(150, 100, 64), 0.5));
+    g.restore();
   }
   for (const layer of layers) {
     if (layer.ingredient.id === "ICE") drawIce(g, layer.grow, glass);

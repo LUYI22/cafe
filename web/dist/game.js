@@ -1896,6 +1896,111 @@
     }
   };
 
+  // src/latte.ts
+  var DESIGNS = [
+    { id: "heart", title: "Heart", from: 1 },
+    { id: "leaf", title: "Leaf", from: 4 },
+    { id: "tulip", title: "Tulip", from: 8 },
+    { id: "swan", title: "Swan", from: 12 }
+  ];
+  var SWEET_LOW = 0.68;
+  var SWEET_HIGH = 0.86;
+  var PERFECT_LOW = 0.74;
+  var PERFECT_HIGH = 0.8;
+  var POUR_TIME = 1.6;
+  function judgePour(fill) {
+    if (fill >= PERFECT_LOW && fill <= PERFECT_HIGH) return "perfect";
+    if (fill >= SWEET_LOW && fill <= SWEET_HIGH) return "good";
+    return "messy";
+  }
+  function artBonus(quality) {
+    return quality === "perfect" ? 3 : quality === "good" ? 1 : 0;
+  }
+  var MILK = rgb(252, 246, 236);
+  function drawLatteArt(g, art2, r, grow = 1, surface = rgb(150, 100, 64)) {
+    const s = r / 50 * Math.min(1, grow);
+    const milk = MILK;
+    g.save();
+    if (art2.quality === "good") g.rotate(0.12);
+    g.scale(s, s);
+    if (art2.quality === "messy") {
+      fillEllipse(g, -30, -22, 56, 46, milk);
+      fillEllipse(g, -6, -34, 34, 30, milk);
+      fillEllipse(g, -12, -10, 18, 14, mix(milk, surface, 0.3));
+      g.restore();
+      return;
+    }
+    const line2 = mix(milk, surface, 0.55);
+    switch (art2.design) {
+      case "heart":
+        setFill(g, milk);
+        g.beginPath();
+        g.moveTo(0, 34);
+        g.bezierCurveTo(-48, 2, -30, -40, 0, -16);
+        g.bezierCurveTo(30, -40, 48, 2, 0, 34);
+        g.fill();
+        if (art2.quality === "perfect") {
+          setFill(g, line2);
+          g.beginPath();
+          g.moveTo(0, 30);
+          g.bezierCurveTo(-26, 6, -16, -18, 0, -6);
+          g.bezierCurveTo(16, -18, 26, 6, 0, 30);
+          g.fill();
+          setFill(g, milk);
+          g.beginPath();
+          g.moveTo(0, 24);
+          g.bezierCurveTo(-16, 8, -10, -6, 0, 2);
+          g.bezierCurveTo(10, -6, 16, 8, 0, 24);
+          g.fill();
+        }
+        break;
+      case "leaf":
+        for (let i = 0; i < 7; i++) {
+          const w = 40 - i * 4.5;
+          const y = 30 - i * 9;
+          setFill(g, i % 2 === 0 ? milk : line2);
+          g.beginPath();
+          g.ellipse(0, y, w, 9, 0, Math.PI, Math.PI * 2);
+          g.fill();
+        }
+        setFill(g, milk);
+        fillEllipse(g, -2, -34, 4, 70, line2);
+        break;
+      case "tulip":
+        for (let i = 0; i < 3; i++) {
+          const y = 22 - i * 20;
+          const w = 30 - i * 6;
+          setFill(g, milk);
+          g.beginPath();
+          g.ellipse(0, y, w, 13, 0, 0, Math.PI * 2);
+          g.fill();
+          setFill(g, line2);
+          g.beginPath();
+          g.ellipse(0, y + 4, w - 8, 6, 0, Math.PI, Math.PI * 2);
+          g.fill();
+        }
+        fillEllipse(g, -1.5, -30, 3, 64, milk);
+        break;
+      case "swan":
+        setFill(g, milk);
+        for (let i = 0; i < 5; i++) {
+          g.beginPath();
+          g.ellipse(-10 + i * 4, 24 - i * 9, 26 - i * 3, 8, -0.5, 0, Math.PI * 2);
+          g.fill();
+        }
+        g.lineWidth = 7;
+        g.strokeStyle = `rgb(${milk.r},${milk.g},${milk.b})`;
+        g.lineCap = "round";
+        g.beginPath();
+        g.moveTo(14, 26);
+        g.bezierCurveTo(40, 10, 34, -28, 14, -30);
+        g.stroke();
+        fillEllipse(g, 6, -38, 14, 12, milk);
+        break;
+    }
+    g.restore();
+  }
+
   // src/data.ts
   var DRINK_KEYS = "1234QWERASDFZXCV";
   var DESSERT_KEYS = "5678TYUIGHJK";
@@ -2297,6 +2402,14 @@
     }
     if (surface) {
       fillEllipse(g, -58, y - 4, 116, 8, mix(surface, WHITE, 0.18));
+    }
+    if (surface && drink.art) {
+      fillEllipse(g, -60, y - 11, 120, 22, mix(surface, rgb(150, 100, 64), 0.5));
+      g.save();
+      g.translate(0, y);
+      g.scale(1, 0.2);
+      drawLatteArt(g, drink.art, 48, 1, mix(surface, rgb(150, 100, 64), 0.5));
+      g.restore();
     }
     for (const layer of layers) {
       if (layer.ingredient.id === "ICE") drawIce(g, layer.grow, glass);
@@ -3340,6 +3453,12 @@
       this.layers = [];
       /** The colour the stirred liquid is shown as; eases toward targetColor(). */
       this.blend = null;
+      /** A design poured on top of the milk, if the barista made one. */
+      this.art = null;
+    }
+    /** Latte art can go on a mug once it has steamed milk or foam in it. */
+    get canHaveArt() {
+      return this.cup === ing("MUG") && this.art === null && this.layers.some((l) => l.ingredient.id === "STEAMED_MILK" || l.ingredient.id === "FOAM");
     }
     static of(recipe2) {
       const d = new _Drink();
@@ -3453,6 +3572,10 @@
         return `${goal.target} perfect orders in a row`;
       case "calm":
         return `Serve ${goal.target} with no walkouts`;
+      case "art":
+        return goal.target === 1 ? "Pour a pretty latte art" : `Pour ${goal.target} pretty latte arts`;
+      case "special":
+        return goal.target === 1 ? `Serve the seasonal special` : `Serve ${goal.target} seasonal specials`;
     }
   }
   function streakBonus(streak) {
@@ -3468,7 +3591,7 @@
     }
     return items;
   }
-  function makeGoals(day, menu, newRecipes, regularsAround) {
+  function makeGoals(day, menu, newRecipes, regularsAround, hasSpecial = false) {
     const d = Math.max(1, day);
     const drinks = menu.filter((r) => !r.dessert);
     const desserts = menu.filter((r) => r.dessert);
@@ -3476,7 +3599,8 @@
     const kinds = ["serve", "perfect", "tips", "drink", "run"];
     if (desserts.length > 0) kinds.push("dessert");
     if (regularsAround) kinds.push("regular", "regular");
-    if (d >= 2) kinds.push("calm");
+    if (d >= 2) kinds.push("calm", "art");
+    if (hasSpecial) kinds.push("special");
     if (d === 1) {
       kinds.splice(kinds.indexOf("run"), 1);
     }
@@ -3502,6 +3626,10 @@
           return g(Math.min(6, 3 + Math.floor(d / 6)), 25);
         case "calm":
           return g(Math.min(12, 4 + Math.floor(d * 0.5)), 25);
+        case "art":
+          return g(Math.min(5, 1 + Math.floor(d / 4)), 20);
+        case "special":
+          return g(Math.min(5, 2 + Math.floor(d / 7)), 20);
         case "drink": {
           const fresh = newRecipes.filter((r2) => !r2.dessert);
           const r = pick2(fresh.length > 0 ? fresh : drinks);
@@ -3509,6 +3637,95 @@
         }
       }
     });
+  }
+
+  // src/seasons.ts
+  var SEASON_DAYS = 7;
+  var SPECIAL_BONUS = 2;
+  var SEASONS = [
+    { id: "spring", title: "Spring", specials: ["MATCHA_LATTE", "VANILLA_LATTE", "LATTE"], color: rgb(236, 140, 170) },
+    { id: "summer", title: "Summer", specials: ["ICED_CARAMEL_LATTE", "ICED_LATTE", "ICED_AMERICANO", "AMERICANO"], color: rgb(232, 176, 50) },
+    { id: "autumn", title: "Autumn", specials: ["CHAI_LATTE", "CARAMEL_LATTE", "CAPPUCCINO", "FLAT_WHITE"], color: rgb(214, 110, 50) },
+    { id: "winter", title: "Winter", specials: ["MOCHA_SUPREME", "MOCHA", "HOT_CHOCOLATE", "FLAT_WHITE"], color: rgb(110, 150, 210) }
+  ];
+  function seasonOf(day) {
+    return SEASONS[Math.floor((Math.max(1, day) - 1) / SEASON_DAYS) % SEASONS.length];
+  }
+  function dayOfSeason(day) {
+    return (Math.max(1, day) - 1) % SEASON_DAYS + 1;
+  }
+  function specialFor(day, canMake) {
+    for (const id of seasonOf(day).specials) {
+      const r = RECIPES.find((x) => x.id === id);
+      if (r && canMake(r)) return r;
+    }
+    return null;
+  }
+  function drawWeather(g, season, time, x, y, w, h, count = 26, strength = 1) {
+    g.save();
+    g.beginPath();
+    g.rect(x, y, w, h);
+    g.clip();
+    if (season === "summer") {
+      const glow2 = g.createRadialGradient(x + w * 0.85, y, 0, x + w * 0.85, y, Math.max(w, h) * 0.7);
+      glow2.addColorStop(0, `rgba(255,236,170,${0.35 * strength})`);
+      glow2.addColorStop(1, "rgba(255,236,170,0)");
+      g.fillStyle = glow2;
+      g.fillRect(x, y, w, h);
+    }
+    for (let i = 0; i < count; i++) {
+      const seed = i * 7919 % 1e3 / 1e3;
+      const speed = season === "winter" ? 26 + seed * 22 : season === "summer" ? 8 + seed * 8 : 34 + seed * 26;
+      const py = y + (time * speed + seed * h * 3 + i * 37) % (h + 20) - 10;
+      const sway = Math.sin(time * (0.8 + seed) + i) * (season === "winter" ? 10 : 18);
+      const px = x + (seed * 997 + i * 61) % w + sway;
+      const spin = time * (1 + seed * 2) + i;
+      switch (season) {
+        case "spring": {
+          g.save();
+          g.translate(px, py);
+          g.rotate(spin);
+          fillEllipse(g, -4, -2.5, 8, 5, alpha(i % 3 === 0 ? rgb(255, 250, 252) : rgb(248, 182, 204), 0.85 * strength));
+          g.restore();
+          break;
+        }
+        case "summer":
+          fillEllipse(g, px - 1.6, py - 1.6, 3.2, 3.2, alpha(rgb(255, 240, 180), (0.4 + 0.4 * Math.sin(time * 3 + i)) * strength));
+          break;
+        case "autumn": {
+          const colors = [rgb(220, 110, 50), rgb(236, 170, 60), rgb(190, 70, 50), rgb(170, 110, 60)];
+          g.save();
+          g.translate(px, py);
+          g.rotate(spin);
+          setFill(g, alpha(colors[i % colors.length], 0.9 * strength));
+          g.beginPath();
+          g.moveTo(0, -6);
+          g.quadraticCurveTo(6, 0, 0, 6);
+          g.quadraticCurveTo(-6, 0, 0, -6);
+          g.fill();
+          g.restore();
+          break;
+        }
+        case "winter": {
+          const r = 1.6 + seed * 2.4;
+          fillEllipse(g, px - r, py - r, r * 2, r * 2, alpha(rgb(255, 255, 255), 0.9 * strength));
+          break;
+        }
+      }
+    }
+    g.restore();
+  }
+  function drawGroundCover(g, season, x, groundY, w, h) {
+    if (season !== "winter") return;
+    setFill(g, rgb(248, 250, 255));
+    g.beginPath();
+    g.moveTo(x, groundY + 6);
+    for (let i = 1; i <= 10; i++) g.quadraticCurveTo(x + (i - 0.5) * (w / 10), groundY - 4, x + i * (w / 10), groundY + 4);
+    g.lineTo(x + w, groundY + h);
+    g.lineTo(x, groundY + h);
+    g.closePath();
+    g.fill();
+    fillRect(g, x, groundY + 4, w, h, rgb(248, 250, 255));
   }
 
   // src/regulars.ts
@@ -4882,7 +5099,7 @@
         return { ...base, wallTop: tint(base.wallTop, rgb(240, 230, 255), 0.4), pattern: alpha(rgb(255, 214, 120), 0.6) };
     }
   }
-  function drawRoomShell(g, styleId, type, b, time) {
+  function drawRoomShell(g, styleId, type, b, time, season = "spring") {
     const style = styleById(styleId);
     const pal = palette(style, type);
     const W2 = 1280, H3 = 800;
@@ -4983,7 +5200,7 @@
     fillRect(g, left, floorY, w, 6, mix(pal.floorB, BLACK, 0.15));
     setStroke(g, mix(style.outside, BLACK, 0.3), 6, false);
     g.strokeRect(left - 3, top - 3, w + 6, bottom - top + 6);
-    drawWindow(g, style, (left + right) / 2, top + 30, time);
+    drawWindow(g, style, (left + right) / 2, top + 30, time, season);
   }
   function star5(g, cx, cy, r, c) {
     const pts = [];
@@ -4996,7 +5213,7 @@
     polyPath(g, pts, true);
     g.fill();
   }
-  function drawView(g, style, x, y, w, h, time) {
+  function drawView(g, style, x, y, w, h, time, season = "spring") {
     g.save();
     g.beginPath();
     g.roundRect(x, y, w, h, 8);
@@ -5079,13 +5296,15 @@
         }
         break;
     }
+    drawGroundCover(g, season, x, y + h * 0.8, w, h * 0.2);
+    drawWeather(g, season, time, x, y, w, h, 12, 1);
     g.restore();
   }
-  function drawWindow(g, style, cx, y, time) {
+  function drawWindow(g, style, cx, y, time, season) {
     const w = 240, h = 170, x = cx - w / 2;
     const frame2 = style.id === "cabin" ? rgb(150, 104, 70) : rgb(236, 220, 200);
     fillRRect(g, x - 12, y - 12, w + 24, h + 24, 20, frame2);
-    drawView(g, style.id, x, y, w, h, time);
+    drawView(g, style.id, x, y, w, h, time, season);
     setFill(g, frame2);
     g.fillRect(x + w / 2 - 4, y, 8, h);
     g.fillRect(x, y + h / 2 - 4, w, 8);
@@ -5221,6 +5440,104 @@
         break;
     }
     centered(g, roomTitle(type), x + w / 2, y + 18, font(12), rgb(80, 60, 50));
+  }
+
+  // src/garden.ts
+  var crop = (id, title, season, cost, days, value, kind, color) => ({ id, title, season, cost, days, value, kind, color });
+  var CROPS = [
+    crop("mint", "Mint", "spring", 6, 1, 14, "leaf", rgb(110, 190, 130)),
+    crop("tulip", "Tulips", "spring", 10, 2, 26, "flower", rgb(236, 110, 140)),
+    crop("strawberry", "Strawberries", "spring", 14, 3, 38, "berry", rgb(222, 64, 70)),
+    crop("tomato", "Tomatoes", "summer", 10, 2, 26, "berry", rgb(226, 80, 60)),
+    crop("sunflower", "Sunflowers", "summer", 12, 3, 34, "flower", rgb(250, 196, 40)),
+    crop("blueberry", "Blueberries", "summer", 16, 3, 42, "berry", rgb(80, 100, 190)),
+    crop("carrot", "Carrots", "autumn", 8, 2, 22, "root", rgb(236, 130, 40)),
+    crop("mum", "Chrysanthemums", "autumn", 12, 2, 30, "flower", rgb(200, 90, 50)),
+    crop("pumpkin", "Pumpkins", "autumn", 20, 4, 60, "big", rgb(236, 140, 40)),
+    crop("kale", "Winter kale", "winter", 8, 2, 22, "leaf", rgb(90, 140, 110)),
+    crop("snowdrop", "Snowdrops", "winter", 10, 2, 26, "flower", rgb(250, 252, 255)),
+    crop("holly", "Holly", "winter", 16, 3, 42, "berry", rgb(200, 40, 50))
+  ];
+  var PLOTS = 6;
+  function cropById(id) {
+    return CROPS.find((c) => c.id === id);
+  }
+  function emptyPlots() {
+    return Array.from({ length: PLOTS }, () => ({ crop: null, grown: 0, watered: 0 }));
+  }
+  function isReady(plot) {
+    const c = cropById(plot.crop);
+    return c !== void 0 && plot.grown >= c.days;
+  }
+  var LEAF = rgb(96, 170, 96);
+  function drawPlant(g, c, t, time) {
+    const sway = Math.sin(time * 1.5 + c.cost) * 0.05;
+    g.save();
+    g.rotate(sway);
+    if (t <= 0) {
+      fillEllipse(g, -12, -6, 24, 10, rgb(110, 76, 52));
+      for (const x of [-6, 0, 6]) fillEllipse(g, x - 1.5, -5, 3, 3, rgb(230, 210, 160));
+      g.restore();
+      return;
+    }
+    const h = 14 + t * (c.kind === "big" ? 30 : c.kind === "flower" ? 56 : 40);
+    setStroke(g, mix(LEAF, BLACK, 0.15), 3);
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.quadraticCurveTo(-3, -h / 2, 0, -h);
+    g.stroke();
+    const leaves = c.kind === "leaf" ? 5 : 3;
+    for (let i = 0; i < leaves; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const ly = -h * (0.2 + i / leaves * 0.7);
+      const size = (c.kind === "leaf" ? 16 : 11) * Math.min(1, t * 1.4);
+      g.save();
+      g.translate(0, ly);
+      g.rotate(side * 0.9);
+      fillEllipse(g, -size * 0.3, -size, size * 0.6 + 4, size, c.kind === "leaf" ? c.color : LEAF);
+      g.restore();
+    }
+    if (t >= 1) {
+      switch (c.kind) {
+        case "flower":
+          for (let k = 0; k < 6; k++) {
+            const a = k * Math.PI * 2 / 6;
+            fillEllipse(g, Math.cos(a) * 7 - 5, -h + Math.sin(a) * 7 - 5, 10, 10, c.color);
+          }
+          fillEllipse(g, -4.5, -h - 4.5, 9, 9, c.id === "sunflower" ? rgb(120, 80, 40) : rgb(255, 214, 90));
+          break;
+        case "berry":
+          for (const [x, y] of [[-10, -h * 0.4], [9, -h * 0.55], [-6, -h * 0.75], [6, -h * 0.25], [0, -h * 0.9]]) {
+            fillEllipse(g, x - 4.5, y - 4.5, 9, 9, c.color);
+            fillEllipse(g, x - 2.5, y - 3, 3, 2.4, alpha(WHITE, 0.6));
+          }
+          break;
+        case "big":
+          fillEllipse(g, -22, -24, 44, 28, c.color);
+          setStroke(g, mix(c.color, BLACK, 0.2), 1.4);
+          for (const x of [-10, 0, 10]) {
+            g.beginPath();
+            g.ellipse(x, -10, 5, 13, 0, 0, Math.PI * 2);
+            g.stroke();
+          }
+          fillRRect(g, -2, -30, 4, 8, 2, mix(LEAF, BLACK, 0.3));
+          break;
+        case "root":
+          g.beginPath();
+          g.moveTo(-6, -2);
+          g.lineTo(6, -2);
+          g.lineTo(0, 14);
+          g.closePath();
+          setFill(g, c.color);
+          g.fill();
+          break;
+        case "leaf":
+          break;
+      }
+    } else if (t > 0.5 && (c.kind === "flower" || c.kind === "berry")) {
+      fillEllipse(g, -4, -h - 5, 8, 10, mix(LEAF, c.color, 0.4));
+    }
+    g.restore();
   }
 
   // src/scenery.ts
@@ -5682,6 +5999,7 @@
   var BOLD_11 = font(11);
   var BODY = font(14, false);
   var SMALL = font(12, false);
+  var TINY = font(11, false);
   var BARISTA_SCALE = 1.2;
   var PANEL_Y = 626;
   var FEED_LOVE = 6;
@@ -5697,6 +6015,10 @@
       /** Lamps, lights, the TV and the fire that have been switched off this evening. */
       this.off = /* @__PURE__ */ new Set();
       this.customizer = new Customizer();
+      /** Out in the garden instead of a room. */
+      this.inGarden = false;
+      /** The plot the seed picker is open for. */
+      this.seedPlot = 0;
       this.decorating = false;
       this.shelf = "bedroom";
       this.selected = null;
@@ -5715,6 +6037,8 @@
       this.ball = null;
       this.drag = null;
       this.floats = [];
+      /** Watering-can splashes over garden plots. */
+      this.drops = [];
       this.note = "";
       this.noteTime = 0;
       this.buttons = [];
@@ -5725,6 +6049,9 @@
       this.sleepButton = new Button(900, 706, 326, 56, "", GREEN2, () => this.sleep());
       this.adoptOpenButton = new Button(60, 690, 380, 48, "Adopt a pet", ORANGE2, () => this.openAdoption());
       this.houseButton = new Button(930, 10, 150, 36, "House   [H]", rgb(120, 150, 110), () => this.openMap());
+      this.gardenButton = new Button(930, 10, 150, 36, "Garden   [G]", rgb(96, 160, 96), () => this.setGarden(true));
+      this.insideButton = new Button(510, 650, 170, 46, "Go inside   [G]", rgb(176, 120, 84), () => this.setGarden(false));
+      this.waterAllButton = new Button(690, 650, 170, 46, "Water all   [W]", rgb(110, 150, 200), () => this.waterAll());
       this.doneButton = new Button(930, 10, 150, 36, "Done   [D]", GREEN2, () => this.setDecorating(false));
       this.prevButton = new Button(70, 12, 32, 32, "<", rgb(120, 88, 64), () => this.stepRoom(-1));
       this.nextButton = new Button(
@@ -5744,6 +6071,9 @@
         this.sleepButton,
         this.adoptOpenButton,
         this.houseButton,
+        this.gardenButton,
+        this.insideButton,
+        this.waterAllButton,
         this.doneButton,
         this.prevButton,
         this.nextButton,
@@ -5999,6 +6329,9 @@
       this.setPet(this.petState === "eat" ? "eat" : "happy", this.petState === "eat" ? this.petTimer : 1.1);
     }
     sleep() {
+      for (const plot of this.p.garden) {
+        if (plot.crop && !isReady(plot) && plot.watered === this.p.day) plot.grown++;
+      }
       this.p.save();
       this.host.audio.play("sleep");
       this.host.goToWork();
@@ -6134,17 +6467,22 @@
       const p = this.p;
       const pet = p.pet;
       const care = !this.decorating;
-      this.feedButton.visible = care && pet !== null;
-      this.playButton.visible = care && pet !== null;
-      this.decorateButton.visible = care;
-      this.roomsButton.visible = care;
+      const inside2 = care && !this.inGarden;
+      this.feedButton.visible = inside2 && pet !== null;
+      this.playButton.visible = inside2 && pet !== null;
+      this.decorateButton.visible = inside2;
+      this.roomsButton.visible = inside2;
       this.sleepButton.visible = care;
-      this.adoptOpenButton.visible = care && pet === null;
+      this.adoptOpenButton.visible = inside2 && pet === null;
       this.doneButton.visible = this.decorating;
-      this.houseButton.visible = !this.decorating;
-      const several = p.rooms().length > 1;
+      this.houseButton.visible = false;
+      this.gardenButton.visible = inside2;
+      this.insideButton.visible = this.inGarden;
+      this.waterAllButton.visible = this.inGarden;
+      this.waterAllButton.enabled = p.garden.some((pl) => pl.crop !== null && !isReady(pl) && pl.watered !== p.day);
+      const several = p.rooms().length > 1 && !this.inGarden;
       this.prevButton.visible = several;
-      this.nextButton.visible = !this.decorating || several;
+      this.nextButton.visible = !this.decorating && !this.inGarden || several;
       this.nextButton.label = several ? ">" : "+";
       this.sleepButton.label = `Sleep  \xB7  off to Day ${p.day}   [Enter]`;
       this.feedButton.enabled = pet !== null && p.petFedDay !== p.day;
@@ -6235,6 +6573,11 @@
         case "wardrobe":
           add(540, 544, 200, 48, "Done   [Esc]", GREEN2, () => this.closeWardrobe());
           break;
+        case "seeds":
+          add(560, 540, 160, 46, "Close   [Esc]", MUTED, () => {
+            this.overlay = "none";
+          });
+          break;
         case "none":
           break;
       }
@@ -6274,6 +6617,12 @@
         this.openWardrobe();
         return;
       }
+      if (this.inGarden) {
+        for (let i = 0; i < PLOTS; i++) {
+          if (contains(this.plotRect(i), x, y)) this.pressPlot(i);
+        }
+        return;
+      }
       if (contains(this.doorRect(), x, y)) {
         this.host.audio.play("click");
         this.openMap();
@@ -6291,6 +6640,12 @@
     }
     pressOverlay(x, y) {
       switch (this.overlay) {
+        case "seeds": {
+          this.seasonCrops().forEach((c, i) => {
+            if (contains(this.seedRect(i), x, y)) this.plant(c);
+          });
+          return;
+        }
         case "wardrobe": {
           const result = this.customizer.press(x, y, WARDROBE_X, WARDROBE_Y, this.p);
           if (result) {
@@ -6417,6 +6772,10 @@
           if (k === "Escape" || k === "Enter") this.closeWardrobe();
           else return false;
           return true;
+        case "seeds":
+          if (k === "Escape") this.overlay = "none";
+          else return false;
+          return true;
         case "none":
           break;
       }
@@ -6453,7 +6812,15 @@
           this.throwBall();
           return true;
         case "h":
+          this.setGarden(false);
           this.openMap();
+          return true;
+        case "g":
+          this.setGarden(!this.inGarden);
+          return true;
+        case "w":
+          if (!this.inGarden) return false;
+          this.waterAll();
           return true;
         case "ArrowLeft":
           this.stepRoom(-1);
@@ -6475,6 +6842,8 @@
             return SPECIES.some((_, i) => contains(this.speciesRect(i), mx, my)) || PET_COLORS.some((_, i) => contains(this.colorRect(i), mx, my));
           case "wardrobe":
             return this.customizer.wantsHand(mx, my, WARDROBE_X, WARDROBE_Y);
+          case "seeds":
+            return this.seasonCrops().some((_, i) => contains(this.seedRect(i), mx, my));
           case "sleep":
             return false;
           case "map": {
@@ -6493,7 +6862,12 @@
         }
         return this.pieceAt(mx, my) !== null || this.shelfItems().some((_, i) => contains(this.cardRect(i), mx, my)) || SHELVES.some((_, i) => contains(this.shelfTab(i), mx, my));
       }
-      if (this.petHit(mx, my) || contains(this.doorRect(), mx, my) || contains(PROFILE, mx, my)) return true;
+      if (contains(PROFILE, mx, my)) return true;
+      if (this.inGarden) {
+        for (let i = 0; i < PLOTS; i++) if (contains(this.plotRect(i), mx, my)) return true;
+        return false;
+      }
+      if (this.petHit(mx, my) || contains(this.doorRect(), mx, my)) return true;
       return my < PANEL_Y && this.pieceAt(mx, my) !== null;
     }
     // ===================================================================== update
@@ -6504,6 +6878,8 @@
       this.noteTime -= dt;
       for (const f of this.floats) f.age += dt;
       this.floats = this.floats.filter((f) => f.age < 1.4);
+      for (const d of this.drops) d.age += dt;
+      this.drops = this.drops.filter((d) => d.age < 1);
       if (this.drag && mx >= 0) {
         const d = this.drag;
         const nx = mx - d.dx;
@@ -6591,7 +6967,8 @@
     draw(g) {
       const t = this.host.time;
       this.refreshButtons();
-      this.drawRoom(g, t);
+      if (this.inGarden) this.drawGarden(g, t);
+      else this.drawRoom(g, t);
       this.drawTopBar(g);
       this.drawPanel(g, t);
       for (const b of this.buttons) drawButton(g, b);
@@ -6611,6 +6988,9 @@
         case "wardrobe":
           this.drawWardrobe(g, t);
           break;
+        case "seeds":
+          this.drawSeeds(g, t);
+          break;
         case "none":
           break;
       }
@@ -6619,7 +6999,7 @@
     }
     drawRoom(g, t) {
       const room = this.room;
-      drawRoomShell(g, this.p.house.style ?? "cottage", room.type, this.bounds, t);
+      drawRoomShell(g, this.p.house.style ?? "cottage", room.type, this.bounds, t, seasonOf(this.p.day).id);
       this.drawDoor(g, room.type === "bedroom");
       const order = this.drawOrder();
       for (const pl of order) {
@@ -6769,11 +7149,17 @@
         bg: rgb(250, 240, 222),
         mood: overProfile ? "delighted" : "normal"
       });
-      const room = this.room;
-      const title = roomTitle(room.type);
-      const floor = FLOOR_NAMES[Math.floor(this.slot / SLOTS_PER_FLOOR)];
-      centered(g, title, 202, 30, fit(g, title, H2, 186), CREAM);
-      centered(g, `${floor}  \xB7  ${LEVEL_NAMES[room.level - 1]}`, 202, 47, SMALL, rgb(226, 204, 170));
+      if (this.inGarden) {
+        const season = seasonOf(p.day);
+        centered(g, "Garden", 202, 30, H2, CREAM);
+        centered(g, `${season.title}  \xB7  day ${dayOfSeason(p.day)} of 7`, 202, 47, SMALL, rgb(226, 204, 170));
+      } else {
+        const room = this.room;
+        const title = roomTitle(room.type);
+        const floor = FLOOR_NAMES[Math.floor(this.slot / SLOTS_PER_FLOOR)];
+        centered(g, title, 202, 30, fit(g, title, H2, 186), CREAM);
+        centered(g, `${floor}  \xB7  ${LEVEL_NAMES[room.level - 1]}`, 202, 47, SMALL, rgb(226, 204, 170));
+      }
       coin(g, 390, 28, 12);
       text(g, `$${p.coins}`, 408, 36, BOLD_182, CREAM);
       const comfort = p.comfort();
@@ -6815,7 +7201,14 @@
       } else {
         text(g, "It's a little quiet in here...", 60, 672, H2, INK4);
       }
-      if (p.rooms().length === 1 && this.overlay === "none") this.drawRoomsHint(g, t);
+      if (p.rooms().length === 1 && this.overlay === "none" && !this.inGarden) this.drawRoomsHint(g, t);
+      if (this.inGarden) {
+        const ready = p.garden.filter((pl) => isReady(pl)).length;
+        const thirsty = p.garden.filter((pl) => pl.crop && !isReady(pl) && pl.watered !== p.day).length;
+        const l = ready > 0 ? `${ready} ready to harvest!` : thirsty > 0 ? `${thirsty} thirsty plant${thirsty > 1 ? "s" : ""}` : "Watered plants grow overnight.";
+        text(g, l, 510, 724, BOLD_13, ready > 0 ? GREEN2 : thirsty > 0 ? ORANGE2 : SOFT_INK2);
+        text(g, "Click a plot to plant, water or harvest.", 510, 744, SMALL, SOFT_INK2);
+      }
       const comfort = p.comfort();
       text(g, "Well rested?", 900, 668, BOLD_152, INK4);
       const restLine = comfort >= MAX_COMFORT ? `Comfort ${comfort} (max): tips +${comfort}% tomorrow` : `Comfort ${comfort}: tips +${comfort}% tomorrow`;
@@ -6931,6 +7324,207 @@
     }
     colorRect(i) {
       return { x: 452 + i * 64, y: 404, w: 48, h: 48 };
+    }
+    // ===================================================================== garden
+    setGarden(on) {
+      if (this.inGarden === on) return;
+      this.inGarden = on;
+      this.setDecorating(false);
+      this.host.audio.play("click");
+      if (on) {
+        const ready = this.p.garden.filter((pl) => isReady(pl)).length;
+        this.say(ready > 0 ? "Something's ready to pick!" : `A fresh ${seasonOf(this.p.day).title.toLowerCase()} evening in the garden.`);
+      }
+    }
+    plotRect(i) {
+      return { x: 220 + i % 3 * 300, y: 392 + Math.floor(i / 3) * 112, w: 240, h: 96 };
+    }
+    seasonCrops() {
+      const season = seasonOf(this.p.day).id;
+      return CROPS.filter((c) => c.season === season);
+    }
+    seedRect(i) {
+      return { x: 380 + i * 180, y: 260, w: 160, h: 250 };
+    }
+    pressPlot(i) {
+      const p = this.p;
+      const plot = p.garden[i];
+      const c = cropById(plot.crop);
+      if (!c) {
+        this.seedPlot = i;
+        this.overlay = "seeds";
+        this.host.audio.play("click");
+        return;
+      }
+      const r = this.plotRect(i);
+      if (isReady(plot)) {
+        p.coins += c.value;
+        plot.crop = null;
+        plot.grown = 0;
+        plot.watered = 0;
+        p.save();
+        this.host.audio.play("gift");
+        this.floats.push({ x: r.x + r.w / 2, y: r.y - 10, age: 0, text: `+$${c.value}` });
+        this.say(`Harvested the ${c.title.toLowerCase()}! +$${c.value}`);
+        return;
+      }
+      if (plot.watered === p.day) {
+        this.say(`The ${c.title.toLowerCase()} are watered. They'll grow tonight.`);
+        return;
+      }
+      this.water(i);
+      this.say(`Watered the ${c.title.toLowerCase()}. ${c.days - plot.grown} more night${c.days - plot.grown > 1 ? "s" : ""} to go.`);
+    }
+    water(i) {
+      const plot = this.p.garden[i];
+      plot.watered = this.p.day;
+      this.p.save();
+      this.host.audio.play("pour");
+      const r = this.plotRect(i);
+      this.drops.push({ x: r.x + r.w / 2, y: r.y, age: 0 });
+    }
+    waterAll() {
+      const p = this.p;
+      let n = 0;
+      p.garden.forEach((plot, i) => {
+        if (plot.crop && !isReady(plot) && plot.watered !== p.day) {
+          this.water(i);
+          n++;
+        }
+      });
+      this.say(n > 0 ? `Watered ${n} plant${n > 1 ? "s" : ""}. They'll grow overnight.` : "Nothing needs water right now.");
+    }
+    plant(c) {
+      const p = this.p;
+      if (p.coins < c.cost) {
+        this.nope(`You need $${c.cost} for ${c.title.toLowerCase()} seeds.`);
+        return;
+      }
+      p.coins -= c.cost;
+      const plot = p.garden[this.seedPlot];
+      plot.crop = c.id;
+      plot.grown = 0;
+      plot.watered = 0;
+      this.overlay = "none";
+      this.water(this.seedPlot);
+      this.host.audio.play("place");
+      this.say(`Planted ${c.title.toLowerCase()} and gave them a drink. Ready in ${c.days} night${c.days > 1 ? "s" : ""}.`);
+    }
+    drawGarden(g, t) {
+      const season = seasonOf(this.p.day).id;
+      const sky = {
+        spring: [rgb(120, 130, 200), rgb(250, 196, 190)],
+        summer: [rgb(90, 110, 190), rgb(250, 190, 140)],
+        autumn: [rgb(90, 80, 140), rgb(240, 160, 110)],
+        winter: [rgb(70, 86, 130), rgb(190, 200, 226)]
+      };
+      const grass = {
+        spring: rgb(130, 190, 110),
+        summer: rgb(110, 176, 90),
+        autumn: rgb(170, 160, 90),
+        winter: rgb(200, 214, 220)
+      };
+      const [top, bottom] = sky[season];
+      fillRect(g, 0, 56, W, H, rgb(110, 78, 54));
+      gradientRect(g, 30, 62, 1220, 270, 62, top, 332, bottom);
+      for (let i = 0; i < 14; i++) fillEllipse(g, 50 + i * 89 % 1180, 76 + i * 47 % 120, 3, 3, rgb(255, 250, 220, 200));
+      fillEllipse(g, 1080, 90, 46, 46, rgb(255, 240, 200));
+      for (let i = 0; i < 7; i++) {
+        const tx = 90 + i * 180 + i % 2 * 40;
+        const th = 120 + i % 3 * 24;
+        fillRect(g, tx - 7, 332 - th * 0.45, 14, th * 0.45, rgb(110, 80, 60));
+        const leaf = season === "spring" ? i % 2 ? rgb(246, 186, 206) : rgb(130, 186, 120) : season === "summer" ? rgb(90, 160, 90) : season === "autumn" ? i % 2 ? rgb(220, 120, 50) : rgb(236, 176, 60) : null;
+        if (leaf) {
+          fillEllipse(g, tx - 46, 332 - th, 92, th * 0.7, leaf);
+          fillEllipse(g, tx - 32, 332 - th - 16, 64, th * 0.45, mix(leaf, WHITE, 0.12));
+        } else {
+          setStroke(g, rgb(110, 80, 60), 4);
+          for (const a of [-0.6, 0, 0.6]) {
+            g.beginPath();
+            g.moveTo(tx, 332 - th * 0.45);
+            g.lineTo(tx + Math.sin(a) * 40, 332 - th * 0.9);
+            g.stroke();
+          }
+          fillEllipse(g, tx - 30, 332 - th * 0.95, 60, 12, rgb(250, 252, 255));
+        }
+      }
+      fillRect(g, 30, 332, 1220, 288, grass[season]);
+      setFill(g, rgb(246, 236, 220));
+      for (let x = 40; x < 1250; x += 34) fillRRect(g, x, 286, 22, 62, 6);
+      fillRect(g, 30, 302, 1220, 8, rgb(236, 222, 200));
+      fillRect(g, 30, 326, 1220, 8, rgb(236, 222, 200));
+      drawGroundCover(g, season, 30, 344, 1220, 276);
+      const p = this.p;
+      const mx = this.host.mouseX, my = this.host.mouseY;
+      for (let i = 0; i < PLOTS; i++) {
+        const r = this.plotRect(i);
+        const plot = p.garden[i];
+        const c = cropById(plot.crop);
+        const over = this.overlay === "none" && contains(r, mx, my);
+        const wet = plot.watered === p.day;
+        fillRRect(g, r.x, r.y + 30, r.w, r.h - 30, 18, mix(rgb(120, 84, 58), BLACK, wet ? 0.25 : 0));
+        setStroke(g, over ? WHITE : rgb(90, 62, 44), over ? 3 : 2, false);
+        strokeRRect(g, r.x, r.y + 30, r.w, r.h - 30, 18);
+        setFill(g, rgb(96, 66, 46));
+        for (let k = 0; k < 5; k++) fillRRect(g, r.x + 20 + k * 44, r.y + 48, 22, 4, 2);
+        if (c) {
+          const ready = isReady(plot);
+          const tGrow = ready ? 1 : plot.grown / c.days;
+          for (const dx of [-70, 0, 70]) {
+            g.save();
+            g.translate(r.x + r.w / 2 + dx, r.y + 62);
+            drawPlant(g, c, tGrow, t + dx);
+            g.restore();
+          }
+          const label = ready ? `${c.title}: ready!` : wet ? `${c.title}: watered` : `${c.title}: needs water`;
+          const w = textWidth(g, label, BOLD_11) + 18;
+          fillRRect(g, r.x + r.w / 2 - w / 2, r.y + r.h + 4, w, 20, 20, ready ? GREEN2 : wet ? rgb(110, 150, 200) : ORANGE2);
+          centered(g, label, r.x + r.w / 2, r.y + r.h + 18, BOLD_11, WHITE);
+        } else {
+          centered(g, over ? "Plant seeds" : "Empty plot", r.x + r.w / 2, r.y + 70, BOLD_13, rgb(240, 226, 204));
+        }
+      }
+      drawCharacter(g, 110, 600 - FEET_Y * 1.05, 1.05, resolve(p.barista), { time: t, seed: 5 });
+      if (p.pet) drawPet(g, 176, 604, 0.9, p.pet, "sit", 1, t);
+      for (const d of this.drops) {
+        for (let k = 0; k < 6; k++) {
+          const dy = d.age * 120 + k * 9;
+          fillEllipse(g, d.x - 60 + k * 24, d.y + dy % 60, 5, 9, rgb(130, 190, 240, Math.floor(220 * (1 - d.age))));
+        }
+      }
+      drawWeather(g, season, t, 30, 62, 1220, 558, 30, 0.9);
+      for (const f of this.floats) {
+        if (f.age < 0 || !f.text) continue;
+        centered(g, f.text, f.x, f.y - f.age * 40, BOLD_182, alpha(GREEN2, 1 - f.age / 1.4));
+      }
+    }
+    drawSeeds(g, t) {
+      fillRect(g, 0, 0, W, H, rgb(40, 28, 20, 150));
+      card(g, 340, 170, 600, 440, 28, PAPER, LINE2);
+      const season = seasonOf(this.p.day);
+      centered(g, `${season.title} seeds`, 640, 214, H2, INK4);
+      centered(g, "Water each evening and they grow overnight. Harvest for coins.", 640, 240, SMALL, SOFT_INK2);
+      const mx = this.host.mouseX, my = this.host.mouseY;
+      this.seasonCrops().forEach((c, i) => {
+        const r = this.seedRect(i);
+        const over = contains(r, mx, my);
+        const afford = this.p.coins >= c.cost;
+        fillRRect(g, r.x, r.y, r.w, r.h, 20, over ? rgb(255, 246, 230) : WHITE);
+        setStroke(g, over ? GREEN2 : LINE2, over ? 2.5 : 1.4, false);
+        strokeRRect(g, r.x, r.y, r.w, r.h, 20);
+        fillRRect(g, r.x + 20, r.y + 120, r.w - 40, 22, 10, rgb(120, 84, 58));
+        g.save();
+        g.translate(r.x + r.w / 2, r.y + 128);
+        drawPlant(g, c, 1, t + i);
+        g.restore();
+        centered(g, c.title, r.x + r.w / 2, r.y + 168, BOLD_152, INK4);
+        centered(g, `Ready in ${c.days} night${c.days > 1 ? "s" : ""}`, r.x + r.w / 2, r.y + 190, SMALL, SOFT_INK2);
+        centered(g, `Sells for $${c.value}`, r.x + r.w / 2, r.y + 208, SMALL, GREEN2);
+        fillRRect(g, r.x + r.w / 2 - 40, r.y + 218, 80, 24, 24, afford ? ORANGE2 : rgb(196, 184, 168));
+        centered(g, `Seeds $${c.cost}`, r.x + r.w / 2, r.y + 235, BOLD_13, WHITE);
+      });
+      const others = SEASONS.filter((s) => s.id !== season.id).map((s) => s.title.toLowerCase()).join(", ");
+      centered(g, `Other seeds come in ${others}.`, 640, 528, TINY, SOFT_INK2);
     }
     drawSleepPrompt(g) {
       fillRect(g, 0, 0, W, H, rgb(30, 24, 40, 150));
@@ -7326,6 +7920,8 @@
       this.goalsDay = 0;
       this.streak = 0;
       this.bestStreak = 0;
+      /** The garden plots out back. */
+      this.garden = emptyPlots();
       /** A shift that was saved part-way through, so Continue can pick it back up. */
       this.inShift = false;
       this.shiftTime = 0;
@@ -7436,6 +8032,7 @@
         friends: Object.fromEntries(this.friends),
         friendGifts: Object.fromEntries(this.friendGifts),
         regulars: { day: this.regularsDay, today: this.regularsToday },
+        garden: this.garden,
         goals: { day: this.goalsDay, list: this.goals, streak: this.streak, best: this.bestStreak },
         inShift: this.inShift,
         shift: this.inShift ? {
@@ -7499,6 +8096,7 @@
         }
         loadHouse(progress, data);
         loadFriends(progress, data);
+        loadGarden(progress, data);
         const pet = data.pet;
         if (pet && SPECIES.some((s) => s.id === pet.species)) {
           progress.pet = {
@@ -7593,7 +8191,15 @@
       progress.house = { style: null, floors: 1, rooms: [{ type: "bedroom", level: 3, placed: loadPlaced(data.placed, 3, counts) }, null] };
     }
   }
-  var GOAL_KINDS = ["serve", "perfect", "tips", "drink", "dessert", "regular", "run", "calm"];
+  var GOAL_KINDS = ["serve", "perfect", "tips", "drink", "dessert", "regular", "run", "calm", "art", "special"];
+  function loadGarden(progress, data) {
+    if (!Array.isArray(data.garden)) return;
+    progress.garden = emptyPlots().map((empty, i) => {
+      const d = data.garden[i];
+      if (!d || !cropById(d.crop)) return empty;
+      return { crop: String(d.crop), grown: Math.max(0, Number(d.grown) || 0), watered: Number(d.watered) || 0 };
+    });
+  }
   function loadFriends(progress, data) {
     const known = (id) => REGULARS.some((r) => r.id === id);
     for (const [id, points] of Object.entries(data.friends ?? {})) {
@@ -7729,7 +8335,7 @@
   var BOLD_112 = font(11);
   var BODY2 = font(14, false);
   var SMALL2 = font(12, false);
-  var TINY = font(11, false);
+  var TINY2 = font(11, false);
   var SCRIPT = italic(17);
   var INGREDIENT_SOUND = {
     cup: "cup",
@@ -7816,6 +8422,11 @@
       this.completedDay = 0;
       /** Perfect orders in a row, for the "in a row" goal. */
       this.perfectRun = 0;
+      /** The latte art pour in progress: the meter fills while running; result counts down after. */
+      this.pour = null;
+      this.artDesign = "heart";
+      /** Today's seasonal special, if the café can make one. */
+      this.special = null;
       /** The day that just ended: its goals, and the streak bonus paid for them. */
       this.dayGoals = [];
       this.streakPaid = 0;
@@ -7874,9 +8485,11 @@
       this.baristaButtons.push(this.baristaDoneButton, this.baristaBackButton);
       this.trashButton = new Button(352, 726, 150, 50, "Trash", MUTED, () => this.trash());
       this.serveButton = new Button(516, 726, 248, 50, "Serve", GREEN2, () => this.serve());
+      this.artButton = new Button(395, 456, 150, 34, "Latte art   [L]", rgb(176, 120, 84), () => this.startPour());
       this.playButtons.push(
         this.trashButton,
         this.serveButton,
+        this.artButton,
         new Button(1180, 10, 84, 36, "Menu", rgb(120, 88, 64), () => this.openMenu())
       );
       this.pauseButtons.push(new Button(490, 298, 300, 50, "Resume   [Esc]", GREEN2, () => {
@@ -8009,6 +8622,18 @@
     updateDay(dt) {
       this.dayTime += dt;
       this.drink.update(dt);
+      if (this.pour) {
+        if (this.pour.running) {
+          this.pour.fill += dt / POUR_TIME;
+          if (this.pour.fill >= 1) {
+            this.pour.fill = 1;
+            this.finishPour();
+          }
+        } else if (this.pour.result > 0) {
+          this.pour.result -= dt;
+          if (this.pour.result <= 0) this.pour = null;
+        }
+      }
       this.plate.update(dt);
       this.carrying = Math.max(0, this.carrying - dt);
       if (this.progress.waitress) this.waitress.update(dt);
@@ -8062,6 +8687,7 @@
       for (const r of options) {
         weighted.push(r);
         if (this.newRecipes.includes(r)) weighted.push(r, r);
+        if (r === this.special) weighted.push(r, r);
       }
       return weighted[randInt(weighted.length)];
     }
@@ -8255,14 +8881,27 @@
         this.audio.play("good");
         this.baristaHop = 1;
       }
-      const reaction = allPerfect ? "heart" : "smile";
+      const art2 = wantsDrink ? this.drink.art : null;
+      const artTip = art2 ? artBonus(art2.quality) : 0;
+      if (artTip > 0) {
+        tip += artTip;
+        this.addFloat(`Latte art!  +$${artTip}`, guest.x, bubbleY - 26, rgb(176, 120, 84), 15);
+      }
+      const ordered = guest.drinkOrder?.base ?? guest.drinkOrder;
+      const specialBonus = ordered && this.special && ordered.id === this.special.id ? SPECIAL_BONUS : 0;
+      if (specialBonus > 0) {
+        this.earned += specialBonus;
+        this.progress.coins += specialBonus;
+        this.addFloat(`Seasonal special  +$${specialBonus}`, guest.x, bubbleY - 48, seasonOf(this.progress.day).color, 14);
+      }
+      const reaction = allPerfect || art2?.quality === "perfect" ? "heart" : "smile";
       this.served++;
       this.earned += price;
       this.tips += tip;
       this.progress.coins += price + tip;
       this.perfectRun = allPerfect ? this.perfectRun + 1 : 0;
       if (guest.regular) this.befriend(guest, allPerfect ? 2 : 1);
-      this.trackGoals(guest, allPerfect);
+      this.trackGoals(guest, allPerfect, art2?.quality ?? null, specialBonus > 0);
       this.drink.settle();
       this.plate.settle();
       const items = [];
@@ -8327,6 +8966,134 @@
       if (this.selected === c) this.selected = null;
       this.saveShift();
     }
+    // ------------------------------------------------------------------ latte art
+    startPour() {
+      if (!this.drink.canHaveArt || this.carrying > 0) return;
+      const designs = DESIGNS.filter((d) => d.from <= this.progress.day);
+      if (!designs.some((d) => d.id === this.artDesign)) this.artDesign = designs[0].id;
+      this.pour = { fill: 0, running: false, result: 0 };
+      this.audio.play("click");
+    }
+    /** The first tap starts pouring; the second stops it and the art is judged. */
+    tapPour() {
+      const pour = this.pour;
+      if (!pour || pour.result > 0) return;
+      if (!pour.running) {
+        pour.running = true;
+        this.audio.play("pour");
+      } else {
+        this.finishPour();
+      }
+    }
+    finishPour() {
+      const pour = this.pour;
+      pour.running = false;
+      const quality = judgePour(pour.fill);
+      this.drink.art = { design: this.artDesign, quality };
+      pour.result = 1.2;
+      const title = DESIGNS.find((d) => d.id === this.artDesign).title.toLowerCase();
+      if (quality === "perfect") {
+        this.audio.play("perfect");
+        this.say(`A perfect ${title}! That's worth a bonus tip.`, GREEN2);
+      } else if (quality === "good") {
+        this.audio.play("good");
+        this.say(`A pretty good ${title}. A small bonus tip.`, INK4);
+      } else {
+        this.audio.play("pop");
+        this.say(pour.fill >= 1 ? "Whoops, too much milk! A happy blob." : "Too little milk... a happy blob.", SOFT_INK2);
+      }
+    }
+    pourRects() {
+      const designs = DESIGNS.filter((d) => d.from <= this.progress.day);
+      return {
+        panel: { x: 330, y: 372, w: 470, h: 344 },
+        chips: designs.map((_, i) => ({ x: 352 + i * 70, y: 418, w: 62, h: 62 }))
+      };
+    }
+    pressPour(x, y) {
+      const pour = this.pour;
+      const { chips, panel } = this.pourRects();
+      if (!contains(panel, x, y)) {
+        if (!pour.running && pour.result <= 0) this.pour = null;
+        return;
+      }
+      const designs = DESIGNS.filter((d) => d.from <= this.progress.day);
+      for (let i = 0; i < chips.length; i++) {
+        if (contains(chips[i], x, y)) {
+          if (!pour.running && pour.result <= 0) {
+            this.artDesign = designs[i].id;
+            this.audio.play("click");
+          }
+          return;
+        }
+      }
+      this.tapPour();
+    }
+    drawPourPanel(g) {
+      const pour = this.pour;
+      const { chips, panel } = this.pourRects();
+      card(g, panel.x, panel.y, panel.w, panel.h, 22, PAPER, LINE2);
+      text(g, "LATTE ART", panel.x + 22, panel.y + 30, BOLD_112, SOFT_INK2);
+      rightAligned(g, "Esc to cancel", panel.x + panel.w - 22, panel.y + 30, TINY2, SOFT_INK2);
+      const designs = DESIGNS.filter((d) => d.from <= this.progress.day);
+      const surface = this.drink.blend ? mix(this.drink.blend, rgb(150, 100, 64), 0.4) : rgb(150, 100, 64);
+      designs.forEach((d, i) => {
+        const r = chips[i];
+        const on = d.id === this.artDesign;
+        fillRRect(g, r.x, r.y, r.w, r.h, 14, on ? rgb(236, 246, 230) : WHITE);
+        setStroke(g, on ? GREEN2 : LINE2, on ? 2.5 : 1.2, false);
+        strokeRRect(g, r.x, r.y, r.w, r.h, 14);
+        fillEllipse(g, r.x + 9, r.y + 6, 44, 44, surface);
+        g.save();
+        g.translate(r.x + 31, r.y + 28);
+        drawLatteArt(g, { design: d.id, quality: "perfect" }, 19, 1, surface);
+        g.restore();
+        centered(g, `${i + 1} ${d.title}`, r.x + r.w / 2, r.y + r.h - 3, TINY2, INK4);
+      });
+      const locked = DESIGNS.find((d) => d.from > this.progress.day);
+      if (locked) {
+        text(g, `\u{1F512} ${locked.title}`, 686, 640, BOLD_112, SOFT_INK2);
+        text(g, `unlocks on day ${locked.from}`, 686, 656, TINY2, SOFT_INK2);
+      }
+      const cx = 480, cy = 594;
+      fillEllipse(g, cx - 92, cy - 92, 184, 184, rgb(236, 228, 216));
+      fillEllipse(g, cx - 76, cy - 76, 152, 152, WHITE);
+      fillEllipse(g, cx - 66, cy - 66, 132, 132, surface);
+      fillEllipse(g, cx - 66, cy - 66, 132, 132, alpha(rgb(255, 240, 210), 0.12));
+      if (this.drink.art) {
+        g.save();
+        g.translate(cx, cy);
+        drawLatteArt(g, this.drink.art, 58, 1, surface);
+        g.restore();
+      } else if (pour.running || pour.fill > 0) {
+        g.save();
+        g.translate(cx, cy);
+        drawLatteArt(g, { design: this.artDesign, quality: "good" }, 58, pour.fill / ((SWEET_LOW + SWEET_HIGH) / 2), surface);
+        g.restore();
+        if (pour.running) {
+          fillRRect(g, cx - 3, cy - 104, 6, 104, 3, rgb(252, 246, 236));
+        }
+      }
+      const mx = 640, my = 432, mw = 30, mh = 250;
+      fillRRect(g, mx, my, mw, mh, 12, rgb(240, 230, 214));
+      const band = (lo, hi, c) => fillRect(g, mx, my + mh * (1 - hi), mw, mh * (hi - lo), c);
+      band(SWEET_LOW, SWEET_HIGH, rgb(170, 214, 160));
+      band(PERFECT_LOW, PERFECT_HIGH, rgb(110, 176, 110));
+      const level = my + mh * (1 - pour.fill);
+      fillRRect(g, mx + 4, level, mw - 8, my + mh - level, 8, alpha(rgb(252, 246, 236), 0.95));
+      setStroke(g, INK4, 2, false);
+      g.beginPath();
+      g.moveTo(mx - 8, level);
+      g.lineTo(mx + mw + 8, level);
+      g.stroke();
+      setStroke(g, LINE2, 1.4, false);
+      strokeRRect(g, mx, my, mw, mh, 12);
+      const help = pour.result > 0 ? this.drink.art?.quality === "perfect" ? "Perfect!  +$3 tip" : this.drink.art?.quality === "good" ? "Pretty good!  +$1 tip" : "A happy blob. No bonus." : pour.running ? "Tap again in the green!" : "Tap L, Space or click to pour";
+      const helpLines = wrap(g, help, BOLD_132, 100);
+      helpLines.forEach((l, i) => text(g, l, 686, 456 + i * 17, BOLD_132, pour.result > 0 && this.drink.art?.quality !== "messy" ? GREEN2 : INK4));
+      const lines = pour.running ? ["Stop in the", "dark green", "for perfect."] : ["Pick a design,", "then pour.", "Then serve!"];
+      lines.forEach((l, i) => text(g, l, 686, 470 + helpLines.length * 17 + i * 18, TINY2, SOFT_INK2));
+    }
     /** Friendship with a regular goes up (or down after a walkout). A new heart brings a thank-you. */
     befriend(guest, points) {
       const p = this.progress;
@@ -8356,7 +9123,7 @@
       this.audio.play("gift");
     }
     /** Moves today's goals along after a serve, and pays out any that are finished. */
-    trackGoals(guest, perfect) {
+    trackGoals(guest, perfect, art2, special) {
       const p = this.progress;
       for (const goal of p.goals) {
         if (goal.done || goal.failed) continue;
@@ -8386,6 +9153,12 @@
             break;
           case "calm":
             goal.count++;
+            break;
+          case "art":
+            if (art2 === "perfect" || art2 === "good") goal.count++;
+            break;
+          case "special":
+            if (special) goal.count++;
             break;
         }
         if (goal.count >= goal.target) {
@@ -8502,15 +9275,28 @@
       }
       if (p.goalsDay !== p.day) {
         p.goalsDay = p.day;
-        p.goals = makeGoals(p.day, p.menu(), this.newRecipes, REGULARS.some((r) => r.from <= p.day));
+        p.goals = makeGoals(
+          p.day,
+          p.menu(),
+          this.newRecipes,
+          REGULARS.some((r) => r.from <= p.day),
+          specialFor(p.day, (r) => p.canMake(r)) !== null
+        );
       }
       this.perfectRun = 0;
+      this.pour = null;
+      this.special = specialFor(p.day, (r) => p.canMake(r));
       this.bannerTitle = `Day ${this.progress.day}`;
       if (this.newRecipes.length > 0) {
         this.bannerText = `New on the menu: ${this.newRecipes.map((r) => r.title).join(", ")}`;
       } else {
         const comfort = this.progress.comfort();
         this.bannerText = this.progress.day === 1 ? "Your first shift. Apron on!" : comfort > 0 ? `Well rested! Tips are ${comfort}% bigger today.` : "The caf\xE9 is open. Let's brew!";
+      }
+      const season = seasonOf(p.day);
+      if (dayOfSeason(p.day) === 1 && p.day > 1 && this.newRecipes.length === 0) {
+        this.bannerTitle = `${season.title} is here!  \xB7  Day ${p.day}`;
+        this.bannerText = this.special ? `Seasonal special: ${this.special.title} earns $${SPECIAL_BONUS} extra all week.` : "A new season at the caf\xE9.";
       }
       this.bannerTime = 0;
       this.tutorial = this.progress.day === 1 && this.progress.totalServed === 0;
@@ -8691,6 +9477,10 @@
         this.tutorial = false;
         return;
       }
+      if (this.scene === "playing" && this.pour && !this.paused) {
+        this.pressPour(x, y);
+        return;
+      }
       this.refreshButtons();
       for (const button of this.activeButtons()) {
         if (button.hit(x, y)) {
@@ -8794,12 +9584,27 @@
             this.tutorial = false;
             return true;
           }
+          if (this.pour && key === "Escape" && !this.paused) {
+            this.pour = null;
+            return true;
+          }
           if (key === "Escape" || key === "p" || key === "P") {
             if (this.paused) this.paused = false;
             else this.openMenu();
             return true;
           }
           if (this.paused) return false;
+          if (this.pour) {
+            const design = DESIGNS.filter((d) => d.from <= this.progress.day)[Number(key) - 1];
+            if (key === "Escape") this.pour = null;
+            else if (design && !this.pour.running && this.pour.result <= 0) this.artDesign = design.id;
+            else if (enter || key === "l" || key === "L") this.tapPour();
+            return true;
+          }
+          if ((key === "l" || key === "L") && this.drink.canHaveArt) {
+            this.startPour();
+            return true;
+          }
           if (enter) {
             this.serve();
           } else if (key === "Backspace" || key === "Delete") {
@@ -8882,6 +9687,7 @@
       this.trashButton.label = toss === this.plate ? "Trash plate" : "Trash cup";
       this.serveButton.label = "Serve   [Space]";
       this.trashButton.enabled = toss !== null && this.carrying <= 0;
+      this.artButton.visible = this.drink.canHaveArt && this.pour === null && this.carrying <= 0;
       this.serveButton.enabled = this.carrying <= 0;
       this.closeEarlyButton.label = this.confirmClose ? "Close now? Click again" : "Close up early";
       this.closeEarlyButton.color = this.confirmClose ? RED : ORANGE2;
@@ -8963,7 +9769,7 @@
         "Drinks 1-4 / Q-R / A-F / Z-V  \xB7  Desserts 5-8 / T-I / G-K  \xB7  Space serves  \xB7  Esc menu  \xB7  M music",
         640,
         742,
-        TINY,
+        TINY2,
         SOFT_INK2
       );
     }
@@ -8971,6 +9777,7 @@
     drawPlaying(g) {
       const open = this.dayTime < DAY_LENGTH;
       this.drawRoom(g, this.progress.look, open, this.customers, this.progress.waitress);
+      drawWeather(g, seasonOf(this.progress.day).id, this.time, 0, 56, W, 234, 16, 0.6);
       this.drawHud(g, open);
       for (const c of this.customers) {
         if (c.isWaiting()) {
@@ -8987,6 +9794,7 @@
       this.drawDessertStation(g);
       this.drawStationTabs(g);
       this.drawTiles(g);
+      if (this.pour) this.drawPourPanel(g);
       for (const button of this.playButtons) drawButton(g, button);
       if (this.carrying > 0) this.drawCarrying(g);
       for (const f of this.flying) {
@@ -9005,7 +9813,9 @@
       fillRect(g, 0, 52, W, 4, rgb(110, 78, 54));
       this.drawHudBarista(g);
       text(g, `Day ${this.progress.day}`, 66, 36, H22, CREAM);
-      text(g, "Mallow & Mint Caf\xE9", 162, 35, SCRIPT, rgb(226, 204, 170));
+      const season = seasonOf(this.progress.day);
+      const seasonLine = `${season.title}, day ${dayOfSeason(this.progress.day)} of 7${this.special ? `  \xB7  ${this.special.title} special` : ""}`;
+      text(g, seasonLine, 162, 35, fit(g, seasonLine, SCRIPT, 296), mix(season.color, WHITE, 0.45));
       const left = Math.max(0, DAY_LENGTH - this.dayTime);
       const secs = Math.floor(left);
       const label = open ? `Open  \xB7  closes in ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}` : "Closing time  \xB7  serve the last guests";
@@ -9047,7 +9857,7 @@
         const label = goalLabel(goal);
         const progress = goal.failed ? "missed" : goal.done ? `+$${goal.reward}` : goal.kind === "tips" ? `$${goal.count}/$${goal.target}` : `${goal.count}/${goal.target}`;
         const color = goal.done ? GREEN2 : goal.failed ? RED : INK4;
-        text(g, label, x + 26, cy + 4, fit(g, label, goal.done ? TINY : BOLD_112, w - 90), goal.done ? SOFT_INK2 : INK4);
+        text(g, label, x + 26, cy + 4, fit(g, label, goal.done ? TINY2 : BOLD_112, w - 90), goal.done ? SOFT_INK2 : INK4);
         rightAligned(g, progress, x + w - 10, cy + 4, BOLD_112, color);
       });
     }
@@ -9065,7 +9875,7 @@
         text(g, first, textX, y + 21, fit(g, first, BOLD_132, textW), INK4);
         const second = `+ ${c.dessertOrder.title}`;
         text(g, second, textX, y + 37, fit(g, second, BOLD_132, textW), INK4);
-        text(g, `${c.regular ? "\u2665 " : ""}${c.name}  \xB7  $${c.price()}`, textX, y + 53, TINY, c.regular ? rgb(206, 86, 110) : SOFT_INK2);
+        text(g, `${c.regular ? "\u2665 " : ""}${c.name}  \xB7  $${c.price()}`, textX, y + 53, TINY2, c.regular ? rgb(206, 86, 110) : SOFT_INK2);
       } else {
         const only = c.drinkOrder ?? c.dessertOrder;
         drawDrink(g, this.preview(only), x + (only.dessert ? 28 : 25), y + h - 12, only.dessert ? 0.28 : 0.31, this.time);
@@ -9190,7 +10000,9 @@
         const note = `Regular  \xB7  $${guest.price()} + tip`;
         text(g, note, x + 112, y + 86, fit(g, note, SMALL2, w - 134), rgb(206, 86, 110));
       } else {
-        text(g, `$${guest.price()} + tip if made exactly in order`, x + 22, y + 86, SMALL2, SOFT_INK2);
+        const isSpecial = this.special !== null && (guest.drinkOrder?.base ?? guest.drinkOrder) === this.special;
+        const priceLine = isSpecial ? `$${guest.price()} + $${SPECIAL_BONUS} seasonal special + tip` : `$${guest.price()} + tip if made exactly in order`;
+        text(g, priceLine, x + 22, y + 86, fit(g, priceLine, SMALL2, w - 44), isSpecial ? seasonOf(this.progress.day).color : SOFT_INK2);
       }
       fillRect(g, x + 22, y + 98, w - 44, 1.5, LINE2);
       const rows = guest.stepCount();
@@ -9302,7 +10114,7 @@
       setStroke(g, RED, 2);
       line(g, mx + 34, 408, mx + 34 + Math.cos(needle) * 11, 408 + Math.sin(needle) * 11);
       centered(g, "MALLOW & MINT", mx + 136, 404, BOLD_112, rgb(110, 110, 104));
-      centered(g, "espresso co.", mx + 136, 420, TINY, rgb(130, 130, 124));
+      centered(g, "espresso co.", mx + 136, 420, TINY2, rgb(130, 130, 124));
       fillRRect(g, CUP_X - 30, 440, 60, 10, 6, rgb(80, 80, 76));
       fillRRect(g, CUP_X - 8, 446, 16, 8, 4);
       this.drawMat(g, CUP_X);
@@ -9341,7 +10153,7 @@
         }
       } else {
         centered(g, "Pastry Case", cx, 404, BOLD_112, SOFT_INK2);
-        centered(g, "unlock to serve desserts", cx, 420, TINY, SOFT_INK2);
+        centered(g, "unlock to serve desserts", cx, 420, TINY2, SOFT_INK2);
       }
       this.drawMat(g, PLATE_X);
       if (!unlocked) return;
@@ -9458,7 +10270,7 @@
           this.drawLock(g, r.w / 2, 31);
           const from = unlockerOf(item2);
           const label = from ? from.title : "Locked";
-          centered(g, label, r.w / 2, 68, fit(g, label, TINY, r.w - 10), SOFT_INK2);
+          centered(g, label, r.w / 2, 68, fit(g, label, TINY2, r.w - 10), SOFT_INK2);
         }
         g.restore();
       });
@@ -9718,7 +10530,7 @@
           lovesLines.slice(0, 2).forEach((l, k) => text(g, l, x + 16, y + 166 + k * 15, BOLD_112, INK4));
           const points = p.friends.get(r.id) ?? 0;
           const next = hearts >= MAX_HEARTS ? `Best friends! Gave you ${r.giftTitle}.` : `Next heart: ${points - hearts * POINTS_PER_HEART}/${POINTS_PER_HEART}  (perfect orders count double)`;
-          text(g, next, x + 16, y + 210, fit(g, next, TINY, 186), hearts >= MAX_HEARTS ? GREEN2 : SOFT_INK2);
+          text(g, next, x + 16, y + 210, fit(g, next, TINY2, 186), hearts >= MAX_HEARTS ? GREEN2 : SOFT_INK2);
         } else {
           fillEllipse(g, x + 70, y + 30, 76, 76, rgb(232, 220, 200));
           centered(g, "?", x + 108, y + 82, H1, rgb(200, 184, 160));
@@ -9734,7 +10546,7 @@
         if (p.has(upgrade2)) fillRRect(g, 516, rowY, 708, 42, 14, rgb(236, 244, 230));
         this.drawUpgradeIcon(g, upgrade2, 544, rowY + 21);
         text(g, upgrade2.title, 572, rowY + 18, BOLD_132, INK4);
-        text(g, upgrade2.description, 572 + textWidth(g, upgrade2.title, BOLD_132) + 10, rowY + 18, TINY, SOFT_INK2);
+        text(g, upgrade2.description, 572 + textWidth(g, upgrade2.title, BOLD_132) + 10, rowY + 18, TINY2, SOFT_INK2);
         const recipes = recipesNeeding(upgrade2);
         let unlocks;
         if (recipes.length === 0) {
@@ -9752,7 +10564,7 @@
           unlocks = now.length === 0 ? "Unlocks recipes when combined with other upgrades" : `Unlocks: ${now.slice(0, shown).join(", ")}`;
           if (now.length > 0 && hidden > 0) unlocks += `  (+${hidden} more)`;
         }
-        text(g, unlocks, 572, rowY + 35, fit(g, unlocks, TINY, 515), recipes.length === 0 ? SOFT_INK2 : GREEN2);
+        text(g, unlocks, 572, rowY + 35, fit(g, unlocks, TINY2, 515), recipes.length === 0 ? SOFT_INK2 : GREEN2);
         if (p.has(upgrade2)) centered(g, "Installed", 1158, rowY + 26, BOLD_132, GREEN2);
         rowY += 46;
       }
@@ -9835,7 +10647,7 @@
       centered(g, item2.title, r.x + r.w / 2, r.y + 15, fit(g, item2.title, BOLD_112, r.w - 10), color);
       const status = using ? "In use" : owned ? "Owned \xB7 use" : `$${item2.cost}  \xB7  +${item2.cozy} cozy`;
       const statusColor = using ? rgb(226, 244, 228) : owned ? GREEN2 : affordable ? ORANGE2 : SOFT_INK2;
-      centered(g, status, r.x + r.w / 2, r.y + 28, TINY, statusColor);
+      centered(g, status, r.x + r.w / 2, r.y + 28, TINY2, statusColor);
     }
     drawUpgradeIcon(g, upgrade2, cx, cy) {
       if (upgrade2.unlocks.length > 0) {

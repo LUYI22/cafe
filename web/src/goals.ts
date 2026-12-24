@@ -4,7 +4,7 @@ import { Recipe } from "./data";
  * Daily goals: three small targets for each shift, each worth a coin reward. Finishing all three
  * keeps your streak going, and a longer streak pays a bigger bonus at closing time.
  */
-export type GoalKind = "serve" | "perfect" | "tips" | "drink" | "dessert" | "regular" | "run" | "calm";
+export type GoalKind = "serve" | "perfect" | "tips" | "drink" | "dessert" | "regular" | "run" | "calm" | "art" | "special";
 
 export interface Goal {
   kind: GoalKind;
@@ -31,6 +31,8 @@ export function goalLabel(goal: Goal): string {
     case "regular": return goal.target === 1 ? "Make a regular happy" : `Make ${goal.target} regulars happy`;
     case "run": return `${goal.target} perfect orders in a row`;
     case "calm": return `Serve ${goal.target} with no walkouts`;
+    case "art": return goal.target === 1 ? "Pour a pretty latte art" : `Pour ${goal.target} pretty latte arts`;
+    case "special": return goal.target === 1 ? `Serve the seasonal special` : `Serve ${goal.target} seasonal specials`;
   }
 }
 
@@ -52,7 +54,7 @@ function shuffle<T>(items: T[]): T[] {
 }
 
 /** Three different goals for a day, a little harder each day. */
-export function makeGoals(day: number, menu: Recipe[], newRecipes: Recipe[], regularsAround: boolean): Goal[] {
+export function makeGoals(day: number, menu: Recipe[], newRecipes: Recipe[], regularsAround: boolean, hasSpecial = false): Goal[] {
   const d = Math.max(1, day);
   const drinks = menu.filter((r) => !r.dessert);
   const desserts = menu.filter((r) => r.dessert);
@@ -60,7 +62,8 @@ export function makeGoals(day: number, menu: Recipe[], newRecipes: Recipe[], reg
   const kinds: GoalKind[] = ["serve", "perfect", "tips", "drink", "run"];
   if (desserts.length > 0) kinds.push("dessert");
   if (regularsAround) kinds.push("regular", "regular");
-  if (d >= 2) kinds.push("calm");
+  if (d >= 2) kinds.push("calm", "art");
+  if (hasSpecial) kinds.push("special");
   if (d === 1) {
     // the first shift keeps it gentle: no streaks of perfection or walkout-free runs yet
     kinds.splice(kinds.indexOf("run"), 1);
@@ -80,6 +83,8 @@ export function makeGoals(day: number, menu: Recipe[], newRecipes: Recipe[], reg
       case "regular": return g(d >= 5 ? 2 : 1, 20);
       case "run": return g(Math.min(6, 3 + Math.floor(d / 6)), 25);
       case "calm": return g(Math.min(12, 4 + Math.floor(d * 0.5)), 25);
+      case "art": return g(Math.min(5, 1 + Math.floor(d / 4)), 20);
+      case "special": return g(Math.min(5, 2 + Math.floor(d / 7)), 20);
       case "drink": {
         const fresh = newRecipes.filter((r) => !r.dessert);
         const r = pick(fresh.length > 0 ? fresh : drinks);

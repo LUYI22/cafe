@@ -10,6 +10,8 @@ import {
 import { Customizer } from "./customizer";
 import { Drink } from "./drink";
 import { Goal, goalLabel, makeGoals, streakBonus } from "./goals";
+import { ArtDesign, ArtQuality, DESIGNS, PERFECT_HIGH, PERFECT_LOW, POUR_TIME, SWEET_HIGH, SWEET_LOW, artBonus, drawLatteArt, judgePour } from "./latte";
+import { SPECIAL_BONUS, dayOfSeason, drawWeather, seasonOf, specialFor } from "./seasons";
 import { MAX_HEARTS, POINTS_PER_HEART, REGULARS, Regular, heartGift, heartsFor } from "./regulars";
 import { Home, HomeHost } from "./home";
 import {
@@ -164,6 +166,12 @@ export class Game implements HomeHost {
   private completedDay = 0;
   /** Perfect orders in a row, for the "in a row" goal. */
   private perfectRun = 0;
+  /** The latte art pour in progress: the meter fills while running; result counts down after. */
+  private pour: { fill: number; running: boolean; result: number } | null = null;
+  private artDesign: ArtDesign = "heart";
+  private artButton!: Button;
+  /** Today's seasonal special, if the café can make one. */
+  special: Recipe | null = null;
   /** The day that just ended: its goals, and the streak bonus paid for them. */
   private dayGoals: Goal[] = [];
   private streakPaid = 0;
@@ -238,7 +246,8 @@ export class Game implements HomeHost {
 
     this.trashButton = new Button(352, 726, 150, 50, "Trash", MUTED, () => this.trash());
     this.serveButton = new Button(516, 726, 248, 50, "Serve", GREEN, () => this.serve());
-    this.playButtons.push(this.trashButton, this.serveButton,
+    this.artButton = new Button(395, 456, 150, 34, "Latte art   [L]", rgb(176, 120, 84), () => this.startPour());
+    this.playButtons.push(this.trashButton, this.serveButton, this.artButton,
       new Button(1180, 10, 84, 36, "Menu", rgb(120, 88, 64), () => this.openMenu()));
 
     this.pauseButtons.push(new Button(490, 298, 300, 50, "Resume   [Esc]", GREEN, () => { this.paused = false; }));
@@ -368,6 +377,18 @@ export class Game implements HomeHost {
   private updateDay(dt: number): void {
     this.dayTime += dt;
     this.drink.update(dt);
+    if (this.pour) {
+      if (this.pour.running) {
+        this.pour.fill += dt / POUR_TIME;
+        if (this.pour.fill >= 1) {
+          this.pour.fill = 1;
+          this.finishPour();
+        }
+      } else if (this.pour.result > 0) {
+        this.pour.result -= dt;
+        if (this.pour.result <= 0) this.pour = null;
+      }
+    }
     this.plate.update(dt);
     this.carrying = Math.max(0, this.carrying - dt);
     if (this.progress.waitress) this.waitress.update(dt);
@@ -426,6 +447,7 @@ export class Game implements HomeHost {
     for (const r of options) {
       weighted.push(r);
       if (this.newRecipes.includes(r)) weighted.push(r, r);
+      if (r === this.special) weighted.push(r, r);
     }
     return weighted[randInt(weighted.length)];
   }
@@ -646,14 +668,27 @@ export class Game implements HomeHost {
       this.audio.play("good");
       this.baristaHop = 1;
     }
-    const reaction: Emote = allPerfect ? "heart" : "smile";
+    const art = wantsDrink ? this.drink.art : null;
+    const artTip = art ? artBonus(art.quality) : 0;
+    if (artTip > 0) {
+      tip += artTip;
+      this.addFloat(`Latte art!  +$${artTip}`, guest.x, bubbleY - 26, rgb(176, 120, 84), 15);
+    }
+    const ordered = guest.drinkOrder?.base ?? guest.drinkOrder;
+    const specialBonus = ordered && this.special && ordered.id === this.special.id ? SPECIAL_BONUS : 0;
+    if (specialBonus > 0) {
+      this.earned += specialBonus;
+      this.progress.coins += specialBonus;
+      this.addFloat(`Seasonal special  +$${specialBonus}`, guest.x, bubbleY - 48, seasonOf(this.progress.day).color, 14);
+    }
+    const reaction: Emote = allPerfect || art?.quality === "perfect" ? "heart" : "smile";
     this.served++;
     this.earned += price;
     this.tips += tip;
     this.progress.coins += price + tip;
     this.perfectRun = allPerfect ? this.perfectRun + 1 : 0;
     if (guest.regular) this.befriend(guest, allPerfect ? 2 : 1);
-    this.trackGoals(guest, allPerfect);
+    this.trackGoals(guest, allPerfect, art?.quality ?? null, specialBonus > 0);
 
     // Whatever is still pouring or stirring finishes now, so a fast serve isn't half-mixed.
     this.drink.settle();
@@ -724,6 +759,149 @@ export class Game implements HomeHost {
     this.saveShift();
   }
 
+  // ------------------------------------------------------------------ latte art
+
+  private startPour(): void {
+    if (!this.drink.canHaveArt || this.carrying > 0) return;
+    const designs = DESIGNS.filter((d) => d.from <= this.progress.day);
+    if (!designs.some((d) => d.id === this.artDesign)) this.artDesign = designs[0].id;
+    this.pour = { fill: 0, running: false, result: 0 };
+    this.audio.play("click");
+  }
+
+  /** The first tap starts pouring; the second stops it and the art is judged. */
+  private tapPour(): void {
+    const pour = this.pour;
+    if (!pour || pour.result > 0) return;
+    if (!pour.running) {
+      pour.running = true;
+      this.audio.play("pour");
+    } else {
+      this.finishPour();
+    }
+  }
+
+  private finishPour(): void {
+    const pour = this.pour!;
+    pour.running = false;
+    const quality = judgePour(pour.fill);
+    this.drink.art = { design: this.artDesign, quality };
+    pour.result = 1.2;
+    const title = DESIGNS.find((d) => d.id === this.artDesign)!.title.toLowerCase();
+    if (quality === "perfect") {
+      this.audio.play("perfect");
+      this.say(`A perfect ${title}! That's worth a bonus tip.`, GREEN);
+    } else if (quality === "good") {
+      this.audio.play("good");
+      this.say(`A pretty good ${title}. A small bonus tip.`, INK);
+    } else {
+      this.audio.play("pop");
+      this.say(pour.fill >= 1 ? "Whoops, too much milk! A happy blob." : "Too little milk... a happy blob.", SOFT_INK);
+    }
+  }
+
+  private pourRects(): { chips: Rect[]; panel: Rect } {
+    const designs = DESIGNS.filter((d) => d.from <= this.progress.day);
+    return {
+      panel: { x: 330, y: 372, w: 470, h: 344 },
+      chips: designs.map((_, i) => ({ x: 352 + i * 70, y: 418, w: 62, h: 62 })),
+    };
+  }
+
+  private pressPour(x: number, y: number): void {
+    const pour = this.pour!;
+    const { chips, panel } = this.pourRects();
+    if (!contains(panel, x, y)) {
+      // clicking away cancels, unless the milk is already flowing
+      if (!pour.running && pour.result <= 0) this.pour = null;
+      return;
+    }
+    const designs = DESIGNS.filter((d) => d.from <= this.progress.day);
+    for (let i = 0; i < chips.length; i++) {
+      if (contains(chips[i], x, y)) {
+        if (!pour.running && pour.result <= 0) {
+          this.artDesign = designs[i].id;
+          this.audio.play("click");
+        }
+        return;
+      }
+    }
+    this.tapPour();
+  }
+
+  private drawPourPanel(g: G): void {
+    const pour = this.pour!;
+    const { chips, panel } = this.pourRects();
+    card(g, panel.x, panel.y, panel.w, panel.h, 22, PAPER, LINE);
+    text(g, "LATTE ART", panel.x + 22, panel.y + 30, BOLD_11, SOFT_INK);
+    rightAligned(g, "Esc to cancel", panel.x + panel.w - 22, panel.y + 30, TINY, SOFT_INK);
+    const designs = DESIGNS.filter((d) => d.from <= this.progress.day);
+    const surface = this.drink.blend ? mix(this.drink.blend, rgb(150, 100, 64), 0.4) : rgb(150, 100, 64);
+    designs.forEach((d, i) => {
+      const r = chips[i];
+      const on = d.id === this.artDesign;
+      fillRRect(g, r.x, r.y, r.w, r.h, 14, on ? rgb(236, 246, 230) : WHITE);
+      setStroke(g, on ? GREEN : LINE, on ? 2.5 : 1.2, false);
+      strokeRRect(g, r.x, r.y, r.w, r.h, 14);
+      fillEllipse(g, r.x + 9, r.y + 6, 44, 44, surface);
+      g.save();
+      g.translate(r.x + 31, r.y + 28);
+      drawLatteArt(g, { design: d.id, quality: "perfect" }, 19, 1, surface);
+      g.restore();
+      centered(g, `${i + 1} ${d.title}`, r.x + r.w / 2, r.y + r.h - 3, TINY, INK);
+    });
+    const locked = DESIGNS.find((d) => d.from > this.progress.day);
+    if (locked) {
+      text(g, `🔒 ${locked.title}`, 686, 640, BOLD_11, SOFT_INK);
+      text(g, `unlocks on day ${locked.from}`, 686, 656, TINY, SOFT_INK);
+    }
+
+    // the cup from above
+    const cx = 480, cy = 594;
+    fillEllipse(g, cx - 92, cy - 92, 184, 184, rgb(236, 228, 216));
+    fillEllipse(g, cx - 76, cy - 76, 152, 152, WHITE);
+    fillEllipse(g, cx - 66, cy - 66, 132, 132, surface);
+    fillEllipse(g, cx - 66, cy - 66, 132, 132, alpha(rgb(255, 240, 210), 0.12));
+    if (this.drink.art) {
+      g.save();
+      g.translate(cx, cy);
+      drawLatteArt(g, this.drink.art, 58, 1, surface);
+      g.restore();
+    } else if (pour.running || pour.fill > 0) {
+      g.save();
+      g.translate(cx, cy);
+      drawLatteArt(g, { design: this.artDesign, quality: "good" }, 58, pour.fill / ((SWEET_LOW + SWEET_HIGH) / 2), surface);
+      g.restore();
+      if (pour.running) {
+        // the stream of milk from the jug
+        fillRRect(g, cx - 3, cy - 104, 6, 104, 3, rgb(252, 246, 236));
+      }
+    }
+
+    // the meter
+    const mx = 640, my = 432, mw = 30, mh = 250;
+    fillRRect(g, mx, my, mw, mh, 12, rgb(240, 230, 214));
+    const band = (lo: number, hi: number, c: Color) => fillRect(g, mx, my + mh * (1 - hi), mw, mh * (hi - lo), c);
+    band(SWEET_LOW, SWEET_HIGH, rgb(170, 214, 160));
+    band(PERFECT_LOW, PERFECT_HIGH, rgb(110, 176, 110));
+    const level = my + mh * (1 - pour.fill);
+    fillRRect(g, mx + 4, level, mw - 8, my + mh - level, 8, alpha(rgb(252, 246, 236), 0.95));
+    setStroke(g, INK, 2, false);
+    g.beginPath();
+    g.moveTo(mx - 8, level);
+    g.lineTo(mx + mw + 8, level);
+    g.stroke();
+    setStroke(g, LINE, 1.4, false);
+    strokeRRect(g, mx, my, mw, mh, 12);
+    const help = pour.result > 0
+      ? (this.drink.art?.quality === "perfect" ? "Perfect!  +$3 tip" : this.drink.art?.quality === "good" ? "Pretty good!  +$1 tip" : "A happy blob. No bonus.")
+      : pour.running ? "Tap again in the green!" : "Tap L, Space or click to pour";
+    const helpLines = wrap(g, help, BOLD_13, 100);
+    helpLines.forEach((l, i) => text(g, l, 686, 456 + i * 17, BOLD_13, pour.result > 0 && this.drink.art?.quality !== "messy" ? GREEN : INK));
+    const lines = pour.running ? ["Stop in the", "dark green", "for perfect."] : ["Pick a design,", "then pour.", "Then serve!"];
+    lines.forEach((l, i) => text(g, l, 686, 470 + helpLines.length * 17 + i * 18, TINY, SOFT_INK));
+  }
+
   /** Friendship with a regular goes up (or down after a walkout). A new heart brings a thank-you. */
   private befriend(guest: Customer, points: number): void {
     const p = this.progress;
@@ -754,7 +932,7 @@ export class Game implements HomeHost {
   }
 
   /** Moves today's goals along after a serve, and pays out any that are finished. */
-  private trackGoals(guest: Customer, perfect: boolean): void {
+  private trackGoals(guest: Customer, perfect: boolean, art: ArtQuality | null, special: boolean): void {
     const p = this.progress;
     for (const goal of p.goals) {
       if (goal.done || goal.failed) continue;
@@ -771,6 +949,8 @@ export class Game implements HomeHost {
         case "regular": if (guest.regular) goal.count++; break;
         case "run": goal.count = this.perfectRun; break;
         case "calm": goal.count++; break;
+        case "art": if (art === "perfect" || art === "good") goal.count++; break;
+        case "special": if (special) goal.count++; break;
       }
       if (goal.count >= goal.target) {
         goal.count = goal.target;
@@ -898,9 +1078,12 @@ export class Game implements HomeHost {
     }
     if (p.goalsDay !== p.day) {
       p.goalsDay = p.day;
-      p.goals = makeGoals(p.day, p.menu(), this.newRecipes, REGULARS.some((r) => r.from <= p.day));
+      p.goals = makeGoals(p.day, p.menu(), this.newRecipes, REGULARS.some((r) => r.from <= p.day),
+        specialFor(p.day, (r) => p.canMake(r)) !== null);
     }
     this.perfectRun = 0;
+    this.pour = null;
+    this.special = specialFor(p.day, (r) => p.canMake(r));
     this.bannerTitle = `Day ${this.progress.day}`;
     if (this.newRecipes.length > 0) {
       this.bannerText = `New on the menu: ${this.newRecipes.map((r) => r.title).join(", ")}`;
@@ -908,6 +1091,12 @@ export class Game implements HomeHost {
       const comfort = this.progress.comfort();
       this.bannerText = this.progress.day === 1 ? "Your first shift. Apron on!"
         : comfort > 0 ? `Well rested! Tips are ${comfort}% bigger today.` : "The café is open. Let's brew!";
+    }
+    const season = seasonOf(p.day);
+    if (dayOfSeason(p.day) === 1 && p.day > 1 && this.newRecipes.length === 0) {
+      this.bannerTitle = `${season.title} is here!  ·  Day ${p.day}`;
+      this.bannerText = this.special ? `Seasonal special: ${this.special.title} earns $${SPECIAL_BONUS} extra all week.`
+        : "A new season at the café.";
     }
     this.bannerTime = 0;
     this.tutorial = this.progress.day === 1 && this.progress.totalServed === 0;
@@ -1105,6 +1294,10 @@ export class Game implements HomeHost {
       this.tutorial = false;
       return;
     }
+    if (this.scene === "playing" && this.pour && !this.paused) {
+      this.pressPour(x, y);
+      return;
+    }
     this.refreshButtons();
     for (const button of this.activeButtons()) {
       if (button.hit(x, y)) {
@@ -1213,12 +1406,27 @@ export class Game implements HomeHost {
           this.tutorial = false;
           return true;
         }
+        if (this.pour && key === "Escape" && !this.paused) {
+          this.pour = null;
+          return true;
+        }
         if (key === "Escape" || key === "p" || key === "P") {
           if (this.paused) this.paused = false;
           else this.openMenu();
           return true;
         }
         if (this.paused) return false;
+        if (this.pour) {
+          const design = DESIGNS.filter((d) => d.from <= this.progress.day)[Number(key) - 1];
+          if (key === "Escape") this.pour = null;
+          else if (design && !this.pour.running && this.pour.result <= 0) this.artDesign = design.id;
+          else if (enter || key === "l" || key === "L") this.tapPour();
+          return true;
+        }
+        if ((key === "l" || key === "L") && this.drink.canHaveArt) {
+          this.startPour();
+          return true;
+        }
         if (enter) {
           this.serve();
         } else if (key === "Backspace" || key === "Delete") {
@@ -1307,6 +1515,7 @@ export class Game implements HomeHost {
     this.trashButton.label = toss === this.plate ? "Trash plate" : "Trash cup";
     this.serveButton.label = "Serve   [Space]";
     this.trashButton.enabled = toss !== null && this.carrying <= 0;
+    this.artButton.visible = this.drink.canHaveArt && this.pour === null && this.carrying <= 0;
     this.serveButton.enabled = this.carrying <= 0;
 
     this.closeEarlyButton.label = this.confirmClose ? "Close now? Click again" : "Close up early";
@@ -1386,6 +1595,7 @@ export class Game implements HomeHost {
   private drawPlaying(g: G): void {
     const open = this.dayTime < DAY_LENGTH;
     this.drawRoom(g, this.progress.look, open, this.customers, this.progress.waitress);
+    drawWeather(g, seasonOf(this.progress.day).id, this.time, 0, 56, W, 234, 16, 0.6);
     this.drawHud(g, open);
     for (const c of this.customers) {
       if (c.isWaiting()) {
@@ -1402,6 +1612,7 @@ export class Game implements HomeHost {
     this.drawDessertStation(g);
     this.drawStationTabs(g);
     this.drawTiles(g);
+    if (this.pour) this.drawPourPanel(g);
     for (const button of this.playButtons) drawButton(g, button);
     if (this.carrying > 0) this.drawCarrying(g);
     for (const f of this.flying) {
@@ -1421,7 +1632,9 @@ export class Game implements HomeHost {
     fillRect(g, 0, 52, W, 4, rgb(110, 78, 54));
     this.drawHudBarista(g);
     text(g, `Day ${this.progress.day}`, 66, 36, H2, CREAM);
-    text(g, "Mallow & Mint Café", 162, 35, SCRIPT, rgb(226, 204, 170));
+    const season = seasonOf(this.progress.day);
+    const seasonLine = `${season.title}, day ${dayOfSeason(this.progress.day)} of 7${this.special ? `  ·  ${this.special.title} special` : ""}`;
+    text(g, seasonLine, 162, 35, fit(g, seasonLine, SCRIPT, 296), mix(season.color, WHITE, 0.45));
 
     const left = Math.max(0, DAY_LENGTH - this.dayTime);
     const secs = Math.floor(left);
@@ -1626,7 +1839,9 @@ export class Game implements HomeHost {
       const note = `Regular  ·  $${guest.price()} + tip`;
       text(g, note, x + 112, y + 86, fit(g, note, SMALL, w - 134), rgb(206, 86, 110));
     } else {
-      text(g, `$${guest.price()} + tip if made exactly in order`, x + 22, y + 86, SMALL, SOFT_INK);
+      const isSpecial = this.special !== null && (guest.drinkOrder?.base ?? guest.drinkOrder) === this.special;
+      const priceLine = isSpecial ? `$${guest.price()} + $${SPECIAL_BONUS} seasonal special + tip` : `$${guest.price()} + tip if made exactly in order`;
+      text(g, priceLine, x + 22, y + 86, fit(g, priceLine, SMALL, w - 44), isSpecial ? seasonOf(this.progress.day).color : SOFT_INK);
     }
     fillRect(g, x + 22, y + 98, w - 44, 1.5, LINE);
 

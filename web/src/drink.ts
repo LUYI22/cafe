@@ -1,5 +1,6 @@
 import { Color, mix, rgb } from "./color";
 import { Ingredient, Recipe, ing } from "./data";
+import { LatteArt } from "./latte";
 
 const POUR_SECONDS = 0.32;
 const MIX_SECONDS = 0.9;
@@ -28,6 +29,14 @@ export class Drink {
   readonly layers: Layer[] = [];
   /** The colour the stirred liquid is shown as; eases toward targetColor(). */
   blend: Color | null = null;
+  /** A design poured on top of the milk, if the barista made one. */
+  art: LatteArt | null = null;
+
+  /** Latte art can go on a mug once it has steamed milk or foam in it. */
+  get canHaveArt(): boolean {
+    return this.cup === ing("MUG") && this.art === null
+      && this.layers.some((l) => l.ingredient.id === "STEAMED_MILK" || l.ingredient.id === "FOAM");
+  }
 
   static of(recipe: Recipe): Drink {
     const d = new Drink();

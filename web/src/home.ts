@@ -6,7 +6,7 @@ import {
   FURNITURE, Furniture, MAX_COMFORT, Placed, SHELVES, Shelf, clampPlacement, drawPlaced, drawThumb, placedBounds,
 } from "./furniture";
 import {
-  G, centered, fillEllipse, fillRRect, fillRect, fit, font, polyPath, setFill, setStroke, strokeRRect, text, textWidth, wrap,
+  G, centered, fillEllipse, fillRRect, fillRect, fit, font, gradientRect, polyPath, setFill, setStroke, strokeRRect, text, textWidth, wrap,
 } from "./gfx";
 import {
   Bounds, EXPAND_COSTS, FLOOR_COSTS, FLOOR_NAMES, LEVEL_COMFORT, LEVEL_NAMES, MAX_FLOORS, ROOM_COMFORT, ROOM_TYPES,
@@ -14,6 +14,8 @@ import {
   styleById,
 } from "./house";
 import { Customizer } from "./customizer";
+import { CROPS, Crop, PLOTS, cropById, drawPlant, isReady } from "./garden";
+import { SEASONS, dayOfSeason, drawGroundCover, drawWeather, seasonOf } from "./seasons";
 import { PET_COLORS, PET_NAMES, PetData, PetPose, PetWalker, SPECIES, Species, drawPet } from "./pet";
 import { Progress, Room } from "./progress";
 import { H, W } from "./scenery";
@@ -70,6 +72,7 @@ const BOLD_13 = font(13);
 const BOLD_11 = font(11);
 const BODY = font(14, false);
 const SMALL = font(12, false);
+const TINY = font(11, false);
 
 const BARISTA_SCALE = 1.2;
 const PANEL_Y = 626;
@@ -81,7 +84,7 @@ const PATS_PER_DAY = 6;
 const RESTYLE_COST = 100;
 
 type PetState = "idle" | "walk" | "sleep" | "eat" | "chase" | "fetch" | "happy";
-type Overlay = "none" | "style" | "adopt" | "map" | "sleep" | "wardrobe";
+type Overlay = "none" | "style" | "adopt" | "map" | "sleep" | "wardrobe" | "seeds";
 /** What is picked on the house map: a slot (built or empty), or the next floor to build. */
 type MapPick = { kind: "slot"; slot: number } | { kind: "floor" };
 
@@ -126,6 +129,13 @@ export class Home {
   /** Lamps, lights, the TV and the fire that have been switched off this evening. */
   private readonly off = new Set<Placed>();
   private readonly customizer = new Customizer();
+  /** Out in the garden instead of a room. */
+  inGarden = false;
+  /** The plot the seed picker is open for. */
+  private seedPlot = 0;
+  private gardenButton!: Button;
+  private insideButton!: Button;
+  private waterAllButton!: Button;
   decorating = false;
   shelf: Shelf = "bedroom";
   selected: Placed | null = null;
@@ -145,6 +155,8 @@ export class Home {
   private ball: Ball | null = null;
   private drag: Drag | null = null;
   private floats: Float[] = [];
+  /** Watering-can splashes over garden plots. */
+  private drops: { x: number; y: number; age: number }[] = [];
   private note = "";
   private noteTime = 0;
 
@@ -168,13 +180,16 @@ export class Home {
     this.sleepButton = new Button(900, 706, 326, 56, "", GREEN, () => this.sleep());
     this.adoptOpenButton = new Button(60, 690, 380, 48, "Adopt a pet", ORANGE, () => this.openAdoption());
     this.houseButton = new Button(930, 10, 150, 36, "House   [H]", rgb(120, 150, 110), () => this.openMap());
+    this.gardenButton = new Button(930, 10, 150, 36, "Garden   [G]", rgb(96, 160, 96), () => this.setGarden(true));
+    this.insideButton = new Button(510, 650, 170, 46, "Go inside   [G]", rgb(176, 120, 84), () => this.setGarden(false));
+    this.waterAllButton = new Button(690, 650, 170, 46, "Water all   [W]", rgb(110, 150, 200), () => this.waterAll());
     this.doneButton = new Button(930, 10, 150, 36, "Done   [D]", GREEN, () => this.setDecorating(false));
     this.prevButton = new Button(70, 12, 32, 32, "<", rgb(120, 88, 64), () => this.stepRoom(-1));
     // with only one room, the arrow becomes a "+" that opens the house map to build another
     this.nextButton = new Button(302, 12, 32, 32, ">", rgb(120, 88, 64),
       () => (this.p.rooms().length > 1 ? this.stepRoom(1) : this.openMap()));
     this.buttons.push(this.feedButton, this.playButton, this.decorateButton, this.roomsButton, this.sleepButton, this.adoptOpenButton,
-      this.houseButton, this.doneButton, this.prevButton, this.nextButton,
+      this.houseButton, this.gardenButton, this.insideButton, this.waterAllButton, this.doneButton, this.prevButton, this.nextButton,
       new Button(1090, 10, 174, 36, "Save & quit   [Esc]", MUTED, () => this.host.quitToTitle()));
   }
 
@@ -450,6 +465,10 @@ export class Home {
   }
 
   sleep(): void {
+    // watered plants grow overnight
+    for (const plot of this.p.garden) {
+      if (plot.crop && !isReady(plot) && plot.watered === this.p.day) plot.grown++;
+    }
     this.p.save();
     this.host.audio.play("sleep");
     this.host.goToWork();
@@ -605,17 +624,22 @@ export class Home {
     const p = this.p;
     const pet = p.pet;
     const care = !this.decorating;
-    this.feedButton.visible = care && pet !== null;
-    this.playButton.visible = care && pet !== null;
-    this.decorateButton.visible = care;
-    this.roomsButton.visible = care;
+    const inside = care && !this.inGarden;
+    this.feedButton.visible = inside && pet !== null;
+    this.playButton.visible = inside && pet !== null;
+    this.decorateButton.visible = inside;
+    this.roomsButton.visible = inside;
     this.sleepButton.visible = care;
-    this.adoptOpenButton.visible = care && pet === null;
+    this.adoptOpenButton.visible = inside && pet === null;
     this.doneButton.visible = this.decorating;
-    this.houseButton.visible = !this.decorating;
-    const several = p.rooms().length > 1;
+    this.houseButton.visible = false;
+    this.gardenButton.visible = inside;
+    this.insideButton.visible = this.inGarden;
+    this.waterAllButton.visible = this.inGarden;
+    this.waterAllButton.enabled = p.garden.some((pl) => pl.crop !== null && !isReady(pl) && pl.watered !== p.day);
+    const several = p.rooms().length > 1 && !this.inGarden;
     this.prevButton.visible = several;
-    this.nextButton.visible = !this.decorating || several;
+    this.nextButton.visible = (!this.decorating && !this.inGarden) || several;
     this.nextButton.label = several ? ">" : "+";
     this.sleepButton.label = `Sleep  ·  off to Day ${p.day}   [Enter]`;
     this.feedButton.enabled = pet !== null && p.petFedDay !== p.day;
@@ -689,6 +713,9 @@ export class Home {
       case "wardrobe":
         add(540, 544, 200, 48, "Done   [Esc]", GREEN, () => this.closeWardrobe());
         break;
+      case "seeds":
+        add(560, 540, 160, 46, "Close   [Esc]", MUTED, () => { this.overlay = "none"; });
+        break;
       case "none":
         break;
     }
@@ -730,6 +757,12 @@ export class Home {
       this.openWardrobe();
       return;
     }
+    if (this.inGarden) {
+      for (let i = 0; i < PLOTS; i++) {
+        if (contains(this.plotRect(i), x, y)) this.pressPlot(i);
+      }
+      return;
+    }
     if (contains(this.doorRect(), x, y)) {
       this.host.audio.play("click");
       this.openMap();
@@ -748,6 +781,12 @@ export class Home {
 
   private pressOverlay(x: number, y: number): void {
     switch (this.overlay) {
+      case "seeds": {
+        this.seasonCrops().forEach((c, i) => {
+          if (contains(this.seedRect(i), x, y)) this.plant(c);
+        });
+        return;
+      }
       case "wardrobe": {
         const result = this.customizer.press(x, y, WARDROBE_X, WARDROBE_Y, this.p);
         if (result) {
@@ -877,6 +916,10 @@ export class Home {
         if (k === "Escape" || k === "Enter") this.closeWardrobe();
         else return false;
         return true;
+      case "seeds":
+        if (k === "Escape") this.overlay = "none";
+        else return false;
+        return true;
       case "none":
         break;
     }
@@ -913,7 +956,15 @@ export class Home {
         this.throwBall();
         return true;
       case "h":
+        this.setGarden(false);
         this.openMap();
+        return true;
+      case "g":
+        this.setGarden(!this.inGarden);
+        return true;
+      case "w":
+        if (!this.inGarden) return false;
+        this.waterAll();
         return true;
       case "ArrowLeft":
         this.stepRoom(-1);
@@ -934,6 +985,7 @@ export class Home {
         case "adopt": return SPECIES.some((_, i) => contains(this.speciesRect(i), mx, my))
           || PET_COLORS.some((_, i) => contains(this.colorRect(i), mx, my));
         case "wardrobe": return this.customizer.wantsHand(mx, my, WARDROBE_X, WARDROBE_Y);
+        case "seeds": return this.seasonCrops().some((_, i) => contains(this.seedRect(i), mx, my));
         case "sleep": return false;
         case "map": {
           const n = this.p.house.floors * SLOTS_PER_FLOOR;
@@ -952,7 +1004,12 @@ export class Home {
       return this.pieceAt(mx, my) !== null || this.shelfItems().some((_, i) => contains(this.cardRect(i), mx, my))
         || SHELVES.some((_, i) => contains(this.shelfTab(i), mx, my));
     }
-    if (this.petHit(mx, my) || contains(this.doorRect(), mx, my) || contains(PROFILE, mx, my)) return true;
+    if (contains(PROFILE, mx, my)) return true;
+    if (this.inGarden) {
+      for (let i = 0; i < PLOTS; i++) if (contains(this.plotRect(i), mx, my)) return true;
+      return false;
+    }
+    if (this.petHit(mx, my) || contains(this.doorRect(), mx, my)) return true;
     return my < PANEL_Y && this.pieceAt(mx, my) !== null;
   }
 
@@ -965,6 +1022,8 @@ export class Home {
     this.noteTime -= dt;
     for (const f of this.floats) f.age += dt;
     this.floats = this.floats.filter((f) => f.age < 1.4);
+    for (const d of this.drops) d.age += dt;
+    this.drops = this.drops.filter((d) => d.age < 1);
 
     if (this.drag && mx >= 0) {
       const d = this.drag;
@@ -1058,7 +1117,8 @@ export class Home {
   draw(g: G): void {
     const t = this.host.time;
     this.refreshButtons();
-    this.drawRoom(g, t);
+    if (this.inGarden) this.drawGarden(g, t);
+    else this.drawRoom(g, t);
     this.drawTopBar(g);
     this.drawPanel(g, t);
     for (const b of this.buttons) drawButton(g, b);
@@ -1068,6 +1128,7 @@ export class Home {
       case "map": this.drawMap(g); break;
       case "sleep": this.drawSleepPrompt(g); break;
       case "wardrobe": this.drawWardrobe(g, t); break;
+      case "seeds": this.drawSeeds(g, t); break;
       case "none": break;
     }
     if (this.overlay !== "none") for (const a of this.overlayActions()) drawButton(g, a.button);
@@ -1076,7 +1137,7 @@ export class Home {
 
   private drawRoom(g: G, t: number): void {
     const room = this.room;
-    drawRoomShell(g, this.p.house.style ?? "cottage", room.type, this.bounds, t);
+    drawRoomShell(g, this.p.house.style ?? "cottage", room.type, this.bounds, t, seasonOf(this.p.day).id);
     this.drawDoor(g, room.type === "bedroom");
 
     const order = this.drawOrder();
@@ -1224,11 +1285,17 @@ export class Home {
       time: this.host.time, seed: 5, ring: overProfile ? GREEN : rgb(236, 214, 180), bg: rgb(250, 240, 222),
       mood: overProfile ? "delighted" : "normal",
     });
-    const room = this.room;
-    const title = roomTitle(room.type);
-    const floor = FLOOR_NAMES[Math.floor(this.slot / SLOTS_PER_FLOOR)];
-    centered(g, title, 202, 30, fit(g, title, H2, 186), CREAM);
-    centered(g, `${floor}  ·  ${LEVEL_NAMES[room.level - 1]}`, 202, 47, SMALL, rgb(226, 204, 170));
+    if (this.inGarden) {
+      const season = seasonOf(p.day);
+      centered(g, "Garden", 202, 30, H2, CREAM);
+      centered(g, `${season.title}  ·  day ${dayOfSeason(p.day)} of 7`, 202, 47, SMALL, rgb(226, 204, 170));
+    } else {
+      const room = this.room;
+      const title = roomTitle(room.type);
+      const floor = FLOOR_NAMES[Math.floor(this.slot / SLOTS_PER_FLOOR)];
+      centered(g, title, 202, 30, fit(g, title, H2, 186), CREAM);
+      centered(g, `${floor}  ·  ${LEVEL_NAMES[room.level - 1]}`, 202, 47, SMALL, rgb(226, 204, 170));
+    }
     coin(g, 390, 28, 12);
     text(g, `$${p.coins}`, 408, 36, BOLD_18, CREAM);
     const comfort = p.comfort();
@@ -1273,7 +1340,14 @@ export class Home {
     } else {
       text(g, "It's a little quiet in here...", 60, 672, H2, INK);
     }
-    if (p.rooms().length === 1 && this.overlay === "none") this.drawRoomsHint(g, t);
+    if (p.rooms().length === 1 && this.overlay === "none" && !this.inGarden) this.drawRoomsHint(g, t);
+    if (this.inGarden) {
+      const ready = p.garden.filter((pl) => isReady(pl)).length;
+      const thirsty = p.garden.filter((pl) => pl.crop && !isReady(pl) && pl.watered !== p.day).length;
+      const l = ready > 0 ? `${ready} ready to harvest!` : thirsty > 0 ? `${thirsty} thirsty plant${thirsty > 1 ? "s" : ""}` : "Watered plants grow overnight.";
+      text(g, l, 510, 724, BOLD_13, ready > 0 ? GREEN : thirsty > 0 ? ORANGE : SOFT_INK);
+      text(g, "Click a plot to plant, water or harvest.", 510, 744, SMALL, SOFT_INK);
+    }
     const comfort = p.comfort();
     text(g, "Well rested?", 900, 668, BOLD_15, INK);
     const restLine = comfort >= MAX_COMFORT ? `Comfort ${comfort} (max): tips +${comfort}% tomorrow`
@@ -1401,6 +1475,219 @@ export class Home {
 
   private colorRect(i: number): Rect {
     return { x: 452 + i * 64, y: 404, w: 48, h: 48 };
+  }
+
+  // ===================================================================== garden
+
+  private setGarden(on: boolean): void {
+    if (this.inGarden === on) return;
+    this.inGarden = on;
+    this.setDecorating(false);
+    this.host.audio.play("click");
+    if (on) {
+      const ready = this.p.garden.filter((pl) => isReady(pl)).length;
+      this.say(ready > 0 ? "Something's ready to pick!" : `A fresh ${seasonOf(this.p.day).title.toLowerCase()} evening in the garden.`);
+    }
+  }
+
+  private plotRect(i: number): Rect {
+    return { x: 220 + (i % 3) * 300, y: 392 + Math.floor(i / 3) * 112, w: 240, h: 96 };
+  }
+
+  private seasonCrops(): Crop[] {
+    const season = seasonOf(this.p.day).id;
+    return CROPS.filter((c) => c.season === season);
+  }
+
+  private seedRect(i: number): Rect {
+    return { x: 380 + i * 180, y: 260, w: 160, h: 250 };
+  }
+
+  private pressPlot(i: number): void {
+    const p = this.p;
+    const plot = p.garden[i];
+    const c = cropById(plot.crop);
+    if (!c) {
+      this.seedPlot = i;
+      this.overlay = "seeds";
+      this.host.audio.play("click");
+      return;
+    }
+    const r = this.plotRect(i);
+    if (isReady(plot)) {
+      p.coins += c.value;
+      plot.crop = null;
+      plot.grown = 0;
+      plot.watered = 0;
+      p.save();
+      this.host.audio.play("gift");
+      this.floats.push({ x: r.x + r.w / 2, y: r.y - 10, age: 0, text: `+$${c.value}` });
+      this.say(`Harvested the ${c.title.toLowerCase()}! +$${c.value}`);
+      return;
+    }
+    if (plot.watered === p.day) {
+      this.say(`The ${c.title.toLowerCase()} are watered. They'll grow tonight.`);
+      return;
+    }
+    this.water(i);
+    this.say(`Watered the ${c.title.toLowerCase()}. ${c.days - plot.grown} more night${c.days - plot.grown > 1 ? "s" : ""} to go.`);
+  }
+
+  private water(i: number): void {
+    const plot = this.p.garden[i];
+    plot.watered = this.p.day;
+    this.p.save();
+    this.host.audio.play("pour");
+    const r = this.plotRect(i);
+    this.drops.push({ x: r.x + r.w / 2, y: r.y, age: 0 });
+  }
+
+  private waterAll(): void {
+    const p = this.p;
+    let n = 0;
+    p.garden.forEach((plot, i) => {
+      if (plot.crop && !isReady(plot) && plot.watered !== p.day) {
+        this.water(i);
+        n++;
+      }
+    });
+    this.say(n > 0 ? `Watered ${n} plant${n > 1 ? "s" : ""}. They'll grow overnight.` : "Nothing needs water right now.");
+  }
+
+  private plant(c: Crop): void {
+    const p = this.p;
+    if (p.coins < c.cost) {
+      this.nope(`You need $${c.cost} for ${c.title.toLowerCase()} seeds.`);
+      return;
+    }
+    p.coins -= c.cost;
+    const plot = p.garden[this.seedPlot];
+    plot.crop = c.id;
+    plot.grown = 0;
+    plot.watered = 0;
+    this.overlay = "none";
+    this.water(this.seedPlot);
+    this.host.audio.play("place");
+    this.say(`Planted ${c.title.toLowerCase()} and gave them a drink. Ready in ${c.days} night${c.days > 1 ? "s" : ""}.`);
+  }
+
+  private drawGarden(g: G, t: number): void {
+    const season = seasonOf(this.p.day).id;
+    const sky: Record<string, [Color, Color]> = {
+      spring: [rgb(120, 130, 200), rgb(250, 196, 190)], summer: [rgb(90, 110, 190), rgb(250, 190, 140)],
+      autumn: [rgb(90, 80, 140), rgb(240, 160, 110)], winter: [rgb(70, 86, 130), rgb(190, 200, 226)],
+    };
+    const grass: Record<string, Color> = {
+      spring: rgb(130, 190, 110), summer: rgb(110, 176, 90), autumn: rgb(170, 160, 90), winter: rgb(200, 214, 220),
+    };
+    const [top, bottom] = sky[season];
+    fillRect(g, 0, 56, W, H, rgb(110, 78, 54));
+    gradientRect(g, 30, 62, 1220, 270, 62, top, 332, bottom);
+    // evening stars and moon
+    for (let i = 0; i < 14; i++) fillEllipse(g, 50 + ((i * 89) % 1180), 76 + ((i * 47) % 120), 3, 3, rgb(255, 250, 220, 200));
+    fillEllipse(g, 1080, 90, 46, 46, rgb(255, 240, 200));
+    // trees in the back
+    for (let i = 0; i < 7; i++) {
+      const tx = 90 + i * 180 + (i % 2) * 40;
+      const th = 120 + (i % 3) * 24;
+      fillRect(g, tx - 7, 332 - th * 0.45, 14, th * 0.45, rgb(110, 80, 60));
+      const leaf = season === "spring" ? (i % 2 ? rgb(246, 186, 206) : rgb(130, 186, 120))
+        : season === "summer" ? rgb(90, 160, 90) : season === "autumn" ? (i % 2 ? rgb(220, 120, 50) : rgb(236, 176, 60)) : null;
+      if (leaf) {
+        fillEllipse(g, tx - 46, 332 - th, 92, th * 0.7, leaf);
+        fillEllipse(g, tx - 32, 332 - th - 16, 64, th * 0.45, mix(leaf, WHITE, 0.12));
+      } else {
+        setStroke(g, rgb(110, 80, 60), 4);
+        for (const a of [-0.6, 0, 0.6]) {
+          g.beginPath();
+          g.moveTo(tx, 332 - th * 0.45);
+          g.lineTo(tx + Math.sin(a) * 40, 332 - th * 0.9);
+          g.stroke();
+        }
+        fillEllipse(g, tx - 30, 332 - th * 0.95, 60, 12, rgb(250, 252, 255));
+      }
+    }
+    // the fence and the lawn
+    fillRect(g, 30, 332, 1220, 288, grass[season]);
+    setFill(g, rgb(246, 236, 220));
+    for (let x = 40; x < 1250; x += 34) fillRRect(g, x, 286, 22, 62, 6);
+    fillRect(g, 30, 302, 1220, 8, rgb(236, 222, 200));
+    fillRect(g, 30, 326, 1220, 8, rgb(236, 222, 200));
+    drawGroundCover(g, season, 30, 344, 1220, 276);
+    // plots
+    const p = this.p;
+    const mx = this.host.mouseX, my = this.host.mouseY;
+    for (let i = 0; i < PLOTS; i++) {
+      const r = this.plotRect(i);
+      const plot = p.garden[i];
+      const c = cropById(plot.crop);
+      const over = this.overlay === "none" && contains(r, mx, my);
+      const wet = plot.watered === p.day;
+      fillRRect(g, r.x, r.y + 30, r.w, r.h - 30, 18, mix(rgb(120, 84, 58), BLACK, wet ? 0.25 : 0));
+      setStroke(g, over ? WHITE : rgb(90, 62, 44), over ? 3 : 2, false);
+      strokeRRect(g, r.x, r.y + 30, r.w, r.h - 30, 18);
+      setFill(g, rgb(96, 66, 46));
+      for (let k = 0; k < 5; k++) fillRRect(g, r.x + 20 + k * 44, r.y + 48, 22, 4, 2);
+      if (c) {
+        const ready = isReady(plot);
+        const tGrow = ready ? 1 : plot.grown / c.days;
+        for (const dx of [-70, 0, 70]) {
+          g.save();
+          g.translate(r.x + r.w / 2 + dx, r.y + 62);
+          drawPlant(g, c, tGrow, t + dx);
+          g.restore();
+        }
+        const label = ready ? `${c.title}: ready!` : wet ? `${c.title}: watered` : `${c.title}: needs water`;
+        const w = textWidth(g, label, BOLD_11) + 18;
+        fillRRect(g, r.x + r.w / 2 - w / 2, r.y + r.h + 4, w, 20, 20, ready ? GREEN : wet ? rgb(110, 150, 200) : ORANGE);
+        centered(g, label, r.x + r.w / 2, r.y + r.h + 18, BOLD_11, WHITE);
+      } else {
+        centered(g, over ? "Plant seeds" : "Empty plot", r.x + r.w / 2, r.y + 70, BOLD_13, rgb(240, 226, 204));
+      }
+    }
+    // the barista and pet keep you company
+    drawCharacter(g, 110, 600 - FEET_Y * 1.05, 1.05, resolve(p.barista), { time: t, seed: 5 });
+    if (p.pet) drawPet(g, 176, 604, 0.9, p.pet, "sit", 1, t);
+    for (const d of this.drops) {
+      for (let k = 0; k < 6; k++) {
+        const dy = d.age * 120 + k * 9;
+        fillEllipse(g, d.x - 60 + k * 24, d.y + dy % 60, 5, 9, rgb(130, 190, 240, Math.floor(220 * (1 - d.age))));
+      }
+    }
+    drawWeather(g, season, t, 30, 62, 1220, 558, 30, 0.9);
+    for (const f of this.floats) {
+      if (f.age < 0 || !f.text) continue;
+      centered(g, f.text, f.x, f.y - f.age * 40, BOLD_18, alpha(GREEN, 1 - f.age / 1.4));
+    }
+  }
+
+  private drawSeeds(g: G, t: number): void {
+    fillRect(g, 0, 0, W, H, rgb(40, 28, 20, 150));
+    card(g, 340, 170, 600, 440, 28, PAPER, LINE);
+    const season = seasonOf(this.p.day);
+    centered(g, `${season.title} seeds`, 640, 214, H2, INK);
+    centered(g, "Water each evening and they grow overnight. Harvest for coins.", 640, 240, SMALL, SOFT_INK);
+    const mx = this.host.mouseX, my = this.host.mouseY;
+    this.seasonCrops().forEach((c, i) => {
+      const r = this.seedRect(i);
+      const over = contains(r, mx, my);
+      const afford = this.p.coins >= c.cost;
+      fillRRect(g, r.x, r.y, r.w, r.h, 20, over ? rgb(255, 246, 230) : WHITE);
+      setStroke(g, over ? GREEN : LINE, over ? 2.5 : 1.4, false);
+      strokeRRect(g, r.x, r.y, r.w, r.h, 20);
+      fillRRect(g, r.x + 20, r.y + 120, r.w - 40, 22, 10, rgb(120, 84, 58));
+      g.save();
+      g.translate(r.x + r.w / 2, r.y + 128);
+      drawPlant(g, c, 1, t + i);
+      g.restore();
+      centered(g, c.title, r.x + r.w / 2, r.y + 168, BOLD_15, INK);
+      centered(g, `Ready in ${c.days} night${c.days > 1 ? "s" : ""}`, r.x + r.w / 2, r.y + 190, SMALL, SOFT_INK);
+      centered(g, `Sells for $${c.value}`, r.x + r.w / 2, r.y + 208, SMALL, GREEN);
+      fillRRect(g, r.x + r.w / 2 - 40, r.y + 218, 80, 24, 24, afford ? ORANGE : rgb(196, 184, 168));
+      centered(g, `Seeds $${c.cost}`, r.x + r.w / 2, r.y + 235, BOLD_13, WHITE);
+    });
+    const others = SEASONS.filter((s) => s.id !== season.id).map((s) => s.title.toLowerCase()).join(", ");
+    centered(g, `Other seeds come in ${others}.`, 640, 528, TINY, SOFT_INK);
   }
 
   private drawSleepPrompt(g: G): void {

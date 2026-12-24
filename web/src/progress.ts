@@ -1,3 +1,4 @@
+import { Plot, cropById, emptyPlots } from "./garden";
 import { Choice, DEFAULT_BARISTA, OPTIONS, Part, option } from "./character";
 import { MAX_COMFORT, Placed, STARTER_FURNITURE, clampPlacement, furnitureById } from "./furniture";
 import {
@@ -56,6 +57,8 @@ export class Progress {
   goalsDay = 0;
   streak = 0;
   bestStreak = 0;
+  /** The garden plots out back. */
+  garden: Plot[] = emptyPlots();
 
   hearts(id: string): number {
     return heartsFor(this.friends.get(id) ?? 0);
@@ -185,6 +188,7 @@ export class Progress {
       friends: Object.fromEntries(this.friends),
       friendGifts: Object.fromEntries(this.friendGifts),
       regulars: { day: this.regularsDay, today: this.regularsToday },
+      garden: this.garden,
       goals: { day: this.goalsDay, list: this.goals, streak: this.streak, best: this.bestStreak },
       inShift: this.inShift,
       shift: this.inShift ? {
@@ -252,6 +256,7 @@ export class Progress {
       }
       loadHouse(progress, data);
       loadFriends(progress, data);
+      loadGarden(progress, data);
       const pet = data.pet;
       if (pet && SPECIES.some((s) => s.id === pet.species)) {
         progress.pet = {
@@ -371,7 +376,16 @@ function loadHouse(progress: Progress, data: any): void {
   }
 }
 
-const GOAL_KINDS: readonly GoalKind[] = ["serve", "perfect", "tips", "drink", "dessert", "regular", "run", "calm"];
+const GOAL_KINDS: readonly GoalKind[] = ["serve", "perfect", "tips", "drink", "dessert", "regular", "run", "calm", "art", "special"];
+
+function loadGarden(progress: Progress, data: any): void {
+  if (!Array.isArray(data.garden)) return;
+  progress.garden = emptyPlots().map((empty, i) => {
+    const d = data.garden[i];
+    if (!d || !cropById(d.crop)) return empty;
+    return { crop: String(d.crop), grown: Math.max(0, Number(d.grown) || 0), watered: Number(d.watered) || 0 };
+  });
+}
 
 function loadFriends(progress: Progress, data: any): void {
   const known = (id: string) => REGULARS.some((r) => r.id === id);
