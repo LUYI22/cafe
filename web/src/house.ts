@@ -50,22 +50,22 @@ export function styleById(id: string | null): HouseStyle {
 
 export const ROOM_TYPES: readonly { id: RoomType; title: string; cost: number; blurb: string }[] = [
   { id: "bedroom", title: "Bedroom", cost: 0, blurb: "Where every day starts" },
-  { id: "living", title: "Living room", cost: 150, blurb: "Sofas, books and a fireplace" },
-  { id: "kitchen", title: "Kitchen", cost: 220, blurb: "Fridge, stove and a dining table" },
-  { id: "bathroom", title: "Bathroom", cost: 180, blurb: "Bubble baths and fluffy towels" },
-  { id: "study", title: "Study", cost: 260, blurb: "A desk, a globe and a record player" },
-  { id: "playroom", title: "Playroom", cost: 200, blurb: "Toys and climbing for your pet" },
+  { id: "living", title: "Living room", cost: 350, blurb: "Sofas, books and a fireplace" },
+  { id: "kitchen", title: "Kitchen", cost: 450, blurb: "Fridge, stove and a dining table" },
+  { id: "bathroom", title: "Bathroom", cost: 400, blurb: "Bubble baths and fluffy towels" },
+  { id: "study", title: "Study", cost: 550, blurb: "A desk, a globe and a record player" },
+  { id: "playroom", title: "Playroom", cost: 500, blurb: "Toys and climbing for your pet" },
 ];
 
 export function roomTitle(type: RoomType): string {
   return ROOM_TYPES.find((r) => r.id === type)!.title;
 }
 
-export const FLOOR_COSTS = [0, 350, 700];
+export const FLOOR_COSTS = [0, 900, 1800];
 export const FLOOR_NAMES = ["Ground floor", "Upstairs", "Top floor"];
 export const LEVEL_NAMES = ["Cozy", "Roomy", "Spacious"];
 /** What it costs to expand a room to level 2 and level 3. */
-export const EXPAND_COSTS = [0, 120, 260];
+export const EXPAND_COSTS = [0, 300, 650];
 /** Comfort from each room you have built, and from each expansion. */
 export const ROOM_COMFORT = 3;
 export const LEVEL_COMFORT = 2;

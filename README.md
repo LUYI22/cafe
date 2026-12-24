@@ -124,9 +124,9 @@ After the end-of-day screen, **Head home** takes your barista back to their hous
 - **Choose your house.** On your first evening you pick a style: **Cozy cottage**, **City apartment**, **Seaside bungalow** or **Forest cabin**. Each has its own walls, floors and view from the window (a flower garden, rooftops, the sea or a pine forest). You can repaint later for $100.
 - **Grow your house.** Press **+ Rooms** in the bottom panel (or **H**, the **+** next to the room name, or the door in any room) to open the house map, a dollhouse view of your home:
   - You start with one floor and a bedroom.
-  - Add a **living room** ($150), **kitchen** ($220), **bathroom** ($180), **study** ($260) or **playroom** ($200).
-  - Each floor holds two rooms. Build an **upstairs** ($350) and a **top floor** ($700) for more.
-  - Each room can be **expanded** from Cozy to Roomy ($120) to Spacious ($260), which makes it wider.
+  - Add a **living room** ($350), **kitchen** ($450), **bathroom** ($400), **study** ($550) or **playroom** ($500).
+  - Each floor holds two rooms. Build an **upstairs** ($900) and a **top floor** ($1,800) for more.
+  - Each room can be **expanded** from Cozy to Roomy ($300) to Spacious ($650), which makes it wider.
   - Switch rooms with the arrows by the room name, or **←** and **→**.
 - **Furniture.** **Decorate** (**D**) opens the shop, with tabs for bedroom, living room, kitchen, bathroom, study and fun, cozy things, pets and the wall. There are 45 pieces, from beds and wardrobes to a fridge, a steaming stove, a bubble bath, a piano, an aquarium, a TV and an exercise wheel. Buy a piece, then drag it where you like. Floor pieces stay on the floor and wall pieces on the wall. **Flip** (**R**) turns a piece around, and **Put away** (**Delete**) stores it so you can place it again for free. You can own more than one of anything.
 - **Comfort.** Every room adds 3 comfort, every expansion adds 2, and every placed piece adds what its card shows. Comfort makes you well rested, and the next day's tips are that many percent bigger, up to 60%.
