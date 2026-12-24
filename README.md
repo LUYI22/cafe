@@ -166,7 +166,15 @@ After the end-of-day screen, **Head home** takes your barista back to their hous
   - Give them **pats** by clicking them.
 
   Each of these fills their hearts, and a well-loved pet sometimes finds a few coins for you. Pets also wander, come over to say hi, and nap in a pet bed or on a rug.
-- **Sleep** (**Enter**) starts the next day. Some furniture does things when clicked: the record player stops or starts the music, the piano plays, and the rubber duck squeaks.
+- **Sleep** (**Enter**) starts the next day.
+- **Use your furniture.** Hover over a piece to see what it does, then click it:
+  - The **bed** asks if you're ready to sleep and end the evening. It also warns you if your pet hasn't had dinner.
+  - The **wardrobe** or **dresser** opens your wardrobe.
+  - The **pet bed** or **cat tower** sends your pet off for a nap. The **wheel** and **toy box** get them playing, and the **bowl** feeds them.
+  - The **TV**, **fireplace**, **lamp** and **fairy lights** switch on and off. The record player starts or stops the music.
+  - Sofas, armchairs and beanbags: your barista walks over to sit down. The piano plays a tune and the rubber duck squeaks.
+  - Everything else (the stove, fridge, bath, bookshelf, desk, globe, aquarium, plants and more) has its own little moment.
+- **Change your look at home.** Click your picture in the top-left corner (or the wardrobe) to open the wardrobe without leaving the house.
 
 ## Sound
 

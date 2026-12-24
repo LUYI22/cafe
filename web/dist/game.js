@@ -3905,8 +3905,8 @@
       fillRect(g, -42, base, 84, 6, WOOD2);
     }
   }
-  function fireplace(g, time) {
-    glow(g, 0, -50, 120, rgb(255, 170, 80, 70));
+  function fireplace(g, time, on) {
+    if (on) glow(g, 0, -50, 120, rgb(255, 170, 80, 70));
     shadow(g, 176);
     rrect(g, -80, -150, 160, 150, 8, rgb(214, 196, 180));
     setStroke(g, rgb(190, 170, 152), 1.4, false);
@@ -3927,7 +3927,12 @@
     setFill(g, rgb(60, 40, 34));
     g.fill();
     fillRRect(g, -34, -18, 68, 12, 8, rgb(120, 76, 50));
-    for (let i = 0; i < 3; i++) {
+    if (!on) {
+      for (let i = 0; i < 5; i++) {
+        fillEllipse(g, -24 + i * 11, -22, 6, 4, rgb(220, 90, 50, Math.floor(110 + 80 * Math.sin(time * 2 + i))));
+      }
+    }
+    for (let i = 0; on && i < 3; i++) {
       const x = -18 + i * 18;
       const h = 38 + Math.sin(time * 7 + i * 2) * 6 + (i === 1 ? 14 : 0);
       const grad = g.createLinearGradient(0, -18 - h, 0, -16);
@@ -3987,8 +3992,8 @@
       }
     }
   }
-  function lamp(g, time) {
-    glow(g, 0, -140, 110 + Math.sin(time * 1.3) * 3, rgb(255, 214, 140, 90));
+  function lamp(g, time, on) {
+    if (on) glow(g, 0, -140, 110 + Math.sin(time * 1.3) * 3, rgb(255, 214, 140, 90));
     shadow(g, 56);
     fillEllipse(g, -22, -10, 44, 12, WOOD_DARK);
     fillRect(g, -2.5, -150, 5, 144, rgb(120, 100, 84));
@@ -3998,10 +4003,10 @@
     g.lineTo(30, -134);
     g.lineTo(-30, -134);
     g.closePath();
-    setFill(g, rgb(252, 232, 190));
+    setFill(g, on ? rgb(252, 232, 190) : rgb(226, 214, 190));
     g.fill();
     outline2(g);
-    fillEllipse(g, -26, -140, 52, 10, rgb(255, 246, 214));
+    fillEllipse(g, -26, -140, 52, 10, on ? rgb(255, 246, 214) : rgb(206, 196, 178));
   }
   function monstera(g, time) {
     shadow(g, 70);
@@ -4193,7 +4198,7 @@
       outline2(g, 1.2);
     });
   }
-  function fairyLights(g, time) {
+  function fairyLights(g, time, lit) {
     setStroke(g, rgb(110, 90, 80), 1.5);
     g.beginPath();
     g.moveTo(-150, -14);
@@ -4207,10 +4212,10 @@
       const [x0, y0, cx, cy, x1, y1] = half === 0 ? [-150, -14, -75, 22, 0, -6] : [0, -6, 75, 22, 150, -14];
       const x = (1 - u) ** 2 * x0 + 2 * u * (1 - u) * cx + u * u * x1;
       const y = (1 - u) ** 2 * y0 + 2 * u * (1 - u) * cy + u * u * y1;
-      const on = 0.55 + 0.45 * Math.sin(time * 3 + i * 1.7);
+      const on = lit ? 0.55 + 0.45 * Math.sin(time * 3 + i * 1.7) : 0;
       const c = colors[i % colors.length];
-      glow(g, x, y + 6, 14, alpha(c, 0.4 * on));
-      fillEllipse(g, x - 4, y + 1, 8, 11, alpha(c, 0.5 + 0.5 * on));
+      if (lit) glow(g, x, y + 6, 14, alpha(c, 0.4 * on));
+      fillEllipse(g, x - 4, y + 1, 8, 11, lit ? alpha(c, 0.5 + 0.5 * on) : mix(c, rgb(150, 140, 130), 0.6));
     }
   }
   function moonPrint(g, time) {
@@ -4310,13 +4315,25 @@
     g.arc(39, -54, 4, -Math.PI / 2, Math.PI / 2);
     g.stroke();
   }
-  function tv(g, time) {
+  function tv(g, time, on) {
     shadow(g, 144);
     rrect(g, -70, -46, 140, 44, 8, WOOD2);
     rrect(g, -60, -38, 56, 28, 5, WOOD_DARK);
     rrect(g, 4, -38, 56, 28, 5, WOOD_DARK);
     fillRect(g, -8, -60, 16, 14, rgb(70, 70, 80));
     rrect(g, -62, -128, 124, 72, 8, rgb(50, 50, 60));
+    if (!on) {
+      fillRect(g, -56, -122, 112, 60, rgb(34, 36, 44));
+      setFill(g, rgb(255, 255, 255, 30));
+      g.beginPath();
+      g.moveTo(-50, -118);
+      g.lineTo(-20, -118);
+      g.lineTo(-44, -68);
+      g.lineTo(-56, -68);
+      g.closePath();
+      g.fill();
+      return;
+    }
     g.save();
     g.beginPath();
     g.rect(-56, -122, 112, 60);
@@ -5630,6 +5647,34 @@
   }
 
   // src/home.ts
+  var PROFILE = { x: 8, y: 4, w: 48, h: 48 };
+  var WARDROBE_X = 270;
+  var WARDROBE_Y = 172;
+  var FURNITURE_LINES = {
+    nightstand: ["You set an alarm for the morning shift."],
+    coffeetable: ["You put your feet up with a mug of cocoa."],
+    bookshelf: ["You read a chapter of a cozy mystery.", "You find a pressed flower in an old book."],
+    fridge: ["A midnight snack! Strawberry milk.", "There's leftover cake in here!"],
+    stove: ["You cook a little soup. Smells lovely!", "Pancakes for dinner? Why not."],
+    counter: ["You wipe the counter until it shines."],
+    dining: ["You sit down for a quiet dinner."],
+    jars: ["Cookies, tea and sugar, all neatly labelled."],
+    bathtub: ["Bubble bath time! So many bubbles.", "A long, warm soak. Bliss."],
+    basin: ["Splash! Teeth brushed, face washed."],
+    bathmat: ["Soft and fluffy under your feet."],
+    towels: ["Warm, fluffy towels. Lovely."],
+    desk: ["You jot down tomorrow's recipe ideas.", "You doodle a new latte art design."],
+    globe: ["You spin the globe... next holiday: somewhere sunny!"],
+    aquarium: ["You sprinkle some fish food. The fish do a happy dance."],
+    table: ["You set out a board game for later."],
+    monstera: ["You water the monstera. It looks happier already."],
+    cactus: ["The cactus needs no water. It's very independent."],
+    plantshelf: ["You water the plants on the shelf."],
+    rug: ["You wiggle your toes in the rug."],
+    striperug: ["You wiggle your toes in the rug."],
+    photo: ["A photo from the caf\xE9's opening day. Look how far you've come!"],
+    moon: ["The moon print glows softly. Time to wind down."]
+  };
   var H2 = font(24, true, true);
   var BOLD_182 = font(18);
   var BOLD_152 = font(15);
@@ -5649,6 +5694,9 @@
     constructor(host) {
       this.host = host;
       this.overlay = "none";
+      /** Lamps, lights, the TV and the fire that have been switched off this evening. */
+      this.off = /* @__PURE__ */ new Set();
+      this.customizer = new Customizer();
       this.decorating = false;
       this.shelf = "bedroom";
       this.selected = null;
@@ -6175,6 +6223,18 @@
           });
           break;
         }
+        case "sleep":
+          add(452, 452, 200, 52, "Sleep   [Enter]", GREEN2, () => {
+            this.overlay = "none";
+            this.sleep();
+          });
+          add(668, 452, 160, 52, "Not yet", MUTED, () => {
+            this.overlay = "none";
+          });
+          break;
+        case "wardrobe":
+          add(540, 544, 200, 48, "Done   [Esc]", GREEN2, () => this.closeWardrobe());
+          break;
         case "none":
           break;
       }
@@ -6209,28 +6269,19 @@
         this.patPet();
         return;
       }
-      const piece = this.pieceAt(x, y);
-      const id = piece?.item.id;
-      if (id === "bowl" && this.p.pet && this.p.petFedDay !== this.p.day) {
-        this.feed();
-        return;
-      }
-      if (id === "record") {
-        this.host.audio.toggleMusic();
-        this.say(this.host.audio.musicOn ? "The record spins up again." : "You lift the needle. Nice and quiet.");
-        return;
-      }
-      if (id === "piano") {
-        this.host.audio.play("adopt");
-        return;
-      }
-      if (id === "duck") {
-        this.host.audio.play("squeak");
+      if (contains(PROFILE, x, y)) {
+        this.host.audio.play("click");
+        this.openWardrobe();
         return;
       }
       if (contains(this.doorRect(), x, y)) {
         this.host.audio.play("click");
         this.openMap();
+        return;
+      }
+      const piece = y < PANEL_Y ? this.pieceAt(x, y) : null;
+      if (piece) {
+        this.interact(piece);
         return;
       }
       const b = this.bounds;
@@ -6240,6 +6291,14 @@
     }
     pressOverlay(x, y) {
       switch (this.overlay) {
+        case "wardrobe": {
+          const result = this.customizer.press(x, y, WARDROBE_X, WARDROBE_Y, this.p);
+          if (result) {
+            this.host.audio.play(result.sound);
+            if (result.note) this.say(result.note);
+          }
+          return;
+        }
         case "style":
           STYLES.forEach((s, i) => {
             if (contains(this.styleRect(i), x, y)) {
@@ -6347,6 +6406,17 @@
           }
           return false;
         }
+        case "sleep":
+          if (enter) {
+            this.overlay = "none";
+            this.sleep();
+          } else if (k === "Escape") this.overlay = "none";
+          else return false;
+          return true;
+        case "wardrobe":
+          if (k === "Escape" || k === "Enter") this.closeWardrobe();
+          else return false;
+          return true;
         case "none":
           break;
       }
@@ -6403,6 +6473,10 @@
             return STYLES.some((_, i) => contains(this.styleRect(i), mx, my));
           case "adopt":
             return SPECIES.some((_, i) => contains(this.speciesRect(i), mx, my)) || PET_COLORS.some((_, i) => contains(this.colorRect(i), mx, my));
+          case "wardrobe":
+            return this.customizer.wantsHand(mx, my, WARDROBE_X, WARDROBE_Y);
+          case "sleep":
+            return false;
           case "map": {
             const n = this.p.house.floors * SLOTS_PER_FLOOR;
             for (let s = 0; s < n; s++) if (contains(this.cellRect(s), mx, my)) return true;
@@ -6419,9 +6493,8 @@
         }
         return this.pieceAt(mx, my) !== null || this.shelfItems().some((_, i) => contains(this.cardRect(i), mx, my)) || SHELVES.some((_, i) => contains(this.shelfTab(i), mx, my));
       }
-      if (this.petHit(mx, my) || contains(this.doorRect(), mx, my)) return true;
-      const id = this.pieceAt(mx, my)?.item.id;
-      return id === "record" || id === "piano" || id === "duck" || id === "bowl" && this.p.pet !== null && this.p.petFedDay !== this.p.day;
+      if (this.petHit(mx, my) || contains(this.doorRect(), mx, my) || contains(PROFILE, mx, my)) return true;
+      return my < PANEL_Y && this.pieceAt(mx, my) !== null;
     }
     // ===================================================================== update
     update(dt) {
@@ -6532,6 +6605,12 @@
         case "map":
           this.drawMap(g);
           break;
+        case "sleep":
+          this.drawSleepPrompt(g);
+          break;
+        case "wardrobe":
+          this.drawWardrobe(g, t);
+          break;
         case "none":
           break;
       }
@@ -6577,9 +6656,24 @@
         else heart(g, f.x, f.y - f.age * 40, 20, alpha(rgb(236, 110, 130), a));
       }
       if (this.decorating && this.selected) this.drawSelection(g, this.selected);
+      if (!this.decorating && this.overlay === "none" && this.host.mouseY < PANEL_Y && !this.petHit(this.host.mouseX, this.host.mouseY)) {
+        const hovered = this.pieceAt(this.host.mouseX, this.host.mouseY);
+        if (hovered) this.drawActionTag(g, hovered);
+      }
+    }
+    /** A little tag above the piece under the mouse, saying what clicking it does. */
+    drawActionTag(g, piece) {
+      const label = this.actionLabel(piece);
+      const r = placedBounds(piece);
+      const w = textWidth(g, label, BOLD_13) + 24;
+      const x = Math.max(this.bounds.left + 4, Math.min(this.bounds.right - w - 4, piece.x - w / 2));
+      const y = Math.max(62, r.y - 34);
+      fillRRect(g, x, y + 2, w, 26, 26, rgb(40, 28, 20, 60));
+      fillRRect(g, x, y, w, 26, 26, rgb(255, 250, 240));
+      centered(g, label, x + w / 2, y + 18, BOLD_13, INK4);
     }
     drawPiece(g, pl, t) {
-      const full = pl.item.id === "bowl" ? this.bowlFull : pl.item.id === "record" ? this.host.audio.musicOn : true;
+      const full = pl.item.id === "bowl" ? this.bowlFull : pl.item.id === "record" ? this.host.audio.musicOn : !this.off.has(pl);
       drawPlaced(g, pl, t, full);
       if (this.decorating && !this.drag) {
         const hover = this.pieceAt(this.host.mouseX, this.host.mouseY) === pl && this.host.mouseY < PANEL_Y;
@@ -6667,7 +6761,14 @@
       const p = this.p;
       fillRect(g, 0, 0, W, 56, WOOD_DARK2);
       fillRect(g, 0, 52, W, 4, rgb(110, 78, 54));
-      drawPortrait(g, 32, 28, 22, resolve(p.barista), { time: this.host.time, seed: 5, ring: rgb(236, 214, 180), bg: rgb(250, 240, 222) });
+      const overProfile = this.overlay === "none" && !this.decorating && contains(PROFILE, this.host.mouseX, this.host.mouseY);
+      drawPortrait(g, 32, 28, 22, resolve(p.barista), {
+        time: this.host.time,
+        seed: 5,
+        ring: overProfile ? GREEN2 : rgb(236, 214, 180),
+        bg: rgb(250, 240, 222),
+        mood: overProfile ? "delighted" : "normal"
+      });
       const room = this.room;
       const title = roomTitle(room.type);
       const floor = FLOOR_NAMES[Math.floor(this.slot / SLOTS_PER_FLOOR)];
@@ -6830,6 +6931,215 @@
     }
     colorRect(i) {
       return { x: 452 + i * 64, y: 404, w: 48, h: 48 };
+    }
+    drawSleepPrompt(g) {
+      fillRect(g, 0, 0, W, H, rgb(30, 24, 40, 150));
+      card(g, 400, 250, 480, 280, 28, PAPER, LINE2);
+      const p = this.p;
+      centered(g, "Time for bed?", 640, 304, H2, INK4);
+      centered(g, `Sleep now and wake up for Day ${p.day}.`, 640, 338, BODY, SOFT_INK2);
+      const comfort = p.comfort();
+      const line2 = comfort > 0 ? `You'll be well rested: tips +${comfort}% tomorrow.` : "A cozier home makes for bigger tips tomorrow.";
+      centered(g, line2, 640, 362, SMALL, comfort > 0 ? GREEN2 : SOFT_INK2);
+      const pet = p.pet;
+      if (pet && p.petFedDay !== p.day) centered(g, `${pet.name} hasn't had dinner yet!`, 640, 388, BOLD_13, ORANGE2);
+      fillEllipse(g, 812, 272, 40, 40, rgb(255, 232, 160));
+      fillEllipse(g, 826, 266, 36, 36, PAPER);
+    }
+    drawWardrobe(g, t) {
+      fillRect(g, 0, 0, W, H, rgb(40, 28, 20, 150));
+      card(g, 250, 96, 780, 516, 28, PAPER, LINE2);
+      centered(g, "Your wardrobe", 640, 136, H2, INK4);
+      this.customizer.draw(g, WARDROBE_X, WARDROBE_Y, this.p, t, this.host.mouseX, this.host.mouseY);
+    }
+    openWardrobe() {
+      this.overlay = "wardrobe";
+      this.customizer.part = "top";
+    }
+    closeWardrobe() {
+      this.overlay = "none";
+      this.p.save();
+      this.say("Looking good!");
+    }
+    // ===================================================================== furniture
+    isOn(piece) {
+      return !this.off.has(piece);
+    }
+    actionLabel(piece) {
+      const p = this.p;
+      const name = p.pet?.name ?? "your pet";
+      switch (piece.item.id) {
+        case "bed":
+        case "cloudbed":
+          return "Go to sleep";
+        case "wardrobe":
+        case "dresser":
+          return "Change clothes";
+        case "petbed":
+        case "cattower":
+          return p.pet ? `Nap time for ${name}` : piece.item.title;
+        case "wheel":
+          return p.pet ? `${name} can run!` : piece.item.title;
+        case "toybox":
+          return p.pet ? "Play with a toy" : piece.item.title;
+        case "bowl":
+          return p.pet && p.petFedDay !== p.day ? `Feed ${name}` : "Food bowl";
+        case "tv":
+          return this.isOn(piece) ? "Turn off the TV" : "Watch TV";
+        case "fireplace":
+          return this.isOn(piece) ? "Let the fire die down" : "Light the fire";
+        case "lamp":
+        case "fairy":
+          return this.isOn(piece) ? "Switch off" : "Switch on";
+        case "record":
+          return this.host.audio.musicOn ? "Stop the music" : "Play a record";
+        case "piano":
+          return "Play a tune";
+        case "duck":
+          return "Squeak!";
+        case "sofa":
+        case "armchair":
+        case "beanbag":
+          return "Sit down";
+        case "bookshelf":
+          return "Read a book";
+        case "fridge":
+          return "Grab a snack";
+        case "stove":
+          return "Cook dinner";
+        case "bathtub":
+          return "Take a bath";
+        case "basin":
+          return "Brush your teeth";
+        case "desk":
+          return "Write";
+        case "globe":
+          return "Spin the globe";
+        case "aquarium":
+          return "Feed the fish";
+        case "monstera":
+        case "cactus":
+        case "plantshelf":
+          return "Water the plants";
+        default:
+          return piece.item.title;
+      }
+    }
+    /** Clicking a piece of furniture: sleep, dress up, switch things on and off, or a cozy moment. */
+    interact(piece) {
+      const p = this.p;
+      const pet = p.pet;
+      const id = piece.item.id;
+      const pick3 = (lines) => lines[Math.floor(Math.random() * lines.length)];
+      const goTo = (then) => {
+        const b = this.bounds;
+        let x = piece.x;
+        let y = piece.y + 26;
+        if (piece.item.spot === "wall") y = b.floorY + 90;
+        else if (piece.item.spot === "floor") x = piece.x + (this.barista.x < piece.x ? -1 : 1) * (piece.item.w / 2 + 26);
+        x = Math.max(b.left + 40, Math.min(b.right - 40, x));
+        y = Math.max(b.floorY + 70, Math.min(b.bottom - 10, y));
+        this.barista.walkTo(x, y, () => {
+          this.barista.facing = piece.x > this.barista.x ? 1 : -1;
+          then();
+        });
+      };
+      const cozy = (line2) => goTo(() => {
+        this.say(line2);
+        this.host.audio.play("pop");
+        this.hearts(this.barista.x, this.barista.y - 190, 2);
+      });
+      const petGoes = (line2, after) => {
+        if (!pet) {
+          this.say("This is for a pet. Adopt one to share your home!");
+          this.host.audio.play("nope");
+          return;
+        }
+        this.petState = "walk";
+        const y = Math.max(this.petMinY, Math.min(this.petMaxY + 10, piece.y + 2));
+        this.pet.walkTo(piece.x, y, after);
+        this.say(line2);
+        this.host.audio.play("click");
+      };
+      const toggle = (onLine, offLine) => {
+        if (this.off.has(piece)) this.off.delete(piece);
+        else this.off.add(piece);
+        this.host.audio.play("click");
+        this.say(this.isOn(piece) ? onLine : offLine);
+      };
+      switch (id) {
+        case "bed":
+        case "cloudbed":
+          this.host.audio.play("click");
+          this.overlay = "sleep";
+          return;
+        case "wardrobe":
+        case "dresser":
+          this.host.audio.play("click");
+          this.openWardrobe();
+          return;
+        case "petbed":
+        case "cattower":
+          petGoes(`${pet?.name} curls up for a nap.`, () => this.setPet("sleep", 10 + Math.random() * 5));
+          return;
+        case "wheel":
+          petGoes(`${pet?.name} runs and runs on the wheel!`, () => {
+            this.setPet("happy", 3);
+            this.hearts(this.pet.x, this.pet.y - 70, 3);
+            this.host.audio.play("squeak");
+          });
+          return;
+        case "toybox":
+          petGoes(`${pet?.name} digs out a squeaky toy!`, () => {
+            this.setPet("happy", 2);
+            this.hearts(this.pet.x, this.pet.y - 70, 2);
+            this.host.audio.play("squeak");
+          });
+          return;
+        case "bowl":
+          if (pet && p.petFedDay !== p.day) this.feed();
+          else this.say(pet ? `${pet.name} has already had dinner today.` : "An empty food bowl, waiting for a pet.");
+          return;
+        case "record":
+          this.host.audio.toggleMusic();
+          this.say(this.host.audio.musicOn ? "The record spins up again." : "You lift the needle. Nice and quiet.");
+          return;
+        case "piano":
+          this.host.audio.play("adopt");
+          cozy(pick3(["You play a little tune.", "Twinkle, twinkle... nailed it."]));
+          return;
+        case "duck":
+          this.host.audio.play("squeak");
+          return;
+        case "tv":
+          toggle(pick3(["Cartoons are on!", "A baking show. Inspiring!"]), "Click. Peace and quiet.");
+          return;
+        case "fireplace":
+          toggle("The fire crackles back to life. So warm.", "The fire settles into glowing embers.");
+          return;
+        case "lamp":
+          toggle("Warm light fills the room.", "Lamp off. Cozy and dim.");
+          return;
+        case "fairy":
+          toggle("The fairy lights twinkle on.", "Fairy lights off.");
+          return;
+        case "sofa":
+        case "armchair":
+        case "beanbag":
+          cozy(pick3(["You sink into the cushions. Ahh.", "Feet up. You earned it.", "So comfy you could nap right here."]));
+          return;
+        case "corkboard":
+          cozy(p.streak > 0 ? `Pinned up: your ${p.streak}-day goal streak!` : "Pinned up: recipe notes and a caf\xE9 photo.");
+          return;
+        case "clock":
+          cozy(`It's getting late. Day ${p.day} starts in the morning!`);
+          return;
+        default: {
+          const lines = FURNITURE_LINES[id];
+          if (lines) cozy(pick3(lines));
+          else cozy(`Your ${piece.item.title.toLowerCase()} makes the room feel like home.`);
+        }
+      }
     }
     drawAdoption(g, t) {
       fillRect(g, 0, 0, W, H, rgb(40, 28, 20, 150));

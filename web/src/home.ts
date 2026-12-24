@@ -13,6 +13,7 @@ import {
   RoomType, SLOTS_PER_FLOOR, STYLES, StyleId, drawFacade, drawMiniRoom, drawRoomShell, drawView, roomBounds, roomTitle,
   styleById,
 } from "./house";
+import { Customizer } from "./customizer";
 import { PET_COLORS, PET_NAMES, PetData, PetPose, PetWalker, SPECIES, Species, drawPet } from "./pet";
 import { Progress, Room } from "./progress";
 import { H, W } from "./scenery";
@@ -30,6 +31,37 @@ export interface HomeHost {
   goToWork(): void;
   quitToTitle(): void;
 }
+
+/** The portrait in the top bar: click it to open the wardrobe. */
+const PROFILE: Rect = { x: 8, y: 4, w: 48, h: 48 };
+const WARDROBE_X = 270;
+const WARDROBE_Y = 172;
+
+const FURNITURE_LINES: Record<string, string[]> = {
+  nightstand: ["You set an alarm for the morning shift."],
+  coffeetable: ["You put your feet up with a mug of cocoa."],
+  bookshelf: ["You read a chapter of a cozy mystery.", "You find a pressed flower in an old book."],
+  fridge: ["A midnight snack! Strawberry milk.", "There's leftover cake in here!"],
+  stove: ["You cook a little soup. Smells lovely!", "Pancakes for dinner? Why not."],
+  counter: ["You wipe the counter until it shines."],
+  dining: ["You sit down for a quiet dinner."],
+  jars: ["Cookies, tea and sugar, all neatly labelled."],
+  bathtub: ["Bubble bath time! So many bubbles.", "A long, warm soak. Bliss."],
+  basin: ["Splash! Teeth brushed, face washed."],
+  bathmat: ["Soft and fluffy under your feet."],
+  towels: ["Warm, fluffy towels. Lovely."],
+  desk: ["You jot down tomorrow's recipe ideas.", "You doodle a new latte art design."],
+  globe: ["You spin the globe... next holiday: somewhere sunny!"],
+  aquarium: ["You sprinkle some fish food. The fish do a happy dance."],
+  table: ["You set out a board game for later."],
+  monstera: ["You water the monstera. It looks happier already."],
+  cactus: ["The cactus needs no water. It's very independent."],
+  plantshelf: ["You water the plants on the shelf."],
+  rug: ["You wiggle your toes in the rug."],
+  striperug: ["You wiggle your toes in the rug."],
+  photo: ["A photo from the café's opening day. Look how far you've come!"],
+  moon: ["The moon print glows softly. Time to wind down."],
+};
 
 const H2 = font(24, true, true);
 const BOLD_18 = font(18);
@@ -49,7 +81,7 @@ const PATS_PER_DAY = 6;
 const RESTYLE_COST = 100;
 
 type PetState = "idle" | "walk" | "sleep" | "eat" | "chase" | "fetch" | "happy";
-type Overlay = "none" | "style" | "adopt" | "map";
+type Overlay = "none" | "style" | "adopt" | "map" | "sleep" | "wardrobe";
 /** What is picked on the house map: a slot (built or empty), or the next floor to build. */
 type MapPick = { kind: "slot"; slot: number } | { kind: "floor" };
 
@@ -91,6 +123,9 @@ interface Action {
  */
 export class Home {
   overlay: Overlay = "none";
+  /** Lamps, lights, the TV and the fire that have been switched off this evening. */
+  private readonly off = new Set<Placed>();
+  private readonly customizer = new Customizer();
   decorating = false;
   shelf: Shelf = "bedroom";
   selected: Placed | null = null;
@@ -647,6 +682,13 @@ export class Home {
         add(x + 140, 616, 130, 44, "Close   [Esc]", MUTED, () => { this.overlay = "none"; });
         break;
       }
+      case "sleep":
+        add(452, 452, 200, 52, "Sleep   [Enter]", GREEN, () => { this.overlay = "none"; this.sleep(); });
+        add(668, 452, 160, 52, "Not yet", MUTED, () => { this.overlay = "none"; });
+        break;
+      case "wardrobe":
+        add(540, 544, 200, 48, "Done   [Esc]", GREEN, () => this.closeWardrobe());
+        break;
       case "none":
         break;
     }
@@ -683,28 +725,19 @@ export class Home {
       this.patPet();
       return;
     }
-    const piece = this.pieceAt(x, y);
-    const id = piece?.item.id;
-    if (id === "bowl" && this.p.pet && this.p.petFedDay !== this.p.day) {
-      this.feed();
-      return;
-    }
-    if (id === "record") {
-      this.host.audio.toggleMusic();
-      this.say(this.host.audio.musicOn ? "The record spins up again." : "You lift the needle. Nice and quiet.");
-      return;
-    }
-    if (id === "piano") {
-      this.host.audio.play("adopt");
-      return;
-    }
-    if (id === "duck") {
-      this.host.audio.play("squeak");
+    if (contains(PROFILE, x, y)) {
+      this.host.audio.play("click");
+      this.openWardrobe();
       return;
     }
     if (contains(this.doorRect(), x, y)) {
       this.host.audio.play("click");
       this.openMap();
+      return;
+    }
+    const piece = y < PANEL_Y ? this.pieceAt(x, y) : null;
+    if (piece) {
+      this.interact(piece);
       return;
     }
     const b = this.bounds;
@@ -715,6 +748,14 @@ export class Home {
 
   private pressOverlay(x: number, y: number): void {
     switch (this.overlay) {
+      case "wardrobe": {
+        const result = this.customizer.press(x, y, WARDROBE_X, WARDROBE_Y, this.p);
+        if (result) {
+          this.host.audio.play(result.sound);
+          if (result.note) this.say(result.note);
+        }
+        return;
+      }
       case "style":
         STYLES.forEach((s, i) => {
           if (contains(this.styleRect(i), x, y)) {
@@ -825,6 +866,17 @@ export class Home {
         }
         return false;
       }
+      case "sleep":
+        if (enter) {
+          this.overlay = "none";
+          this.sleep();
+        } else if (k === "Escape") this.overlay = "none";
+        else return false;
+        return true;
+      case "wardrobe":
+        if (k === "Escape" || k === "Enter") this.closeWardrobe();
+        else return false;
+        return true;
       case "none":
         break;
     }
@@ -881,6 +933,8 @@ export class Home {
         case "style": return STYLES.some((_, i) => contains(this.styleRect(i), mx, my));
         case "adopt": return SPECIES.some((_, i) => contains(this.speciesRect(i), mx, my))
           || PET_COLORS.some((_, i) => contains(this.colorRect(i), mx, my));
+        case "wardrobe": return this.customizer.wantsHand(mx, my, WARDROBE_X, WARDROBE_Y);
+        case "sleep": return false;
         case "map": {
           const n = this.p.house.floors * SLOTS_PER_FLOOR;
           for (let s = 0; s < n; s++) if (contains(this.cellRect(s), mx, my)) return true;
@@ -898,9 +952,8 @@ export class Home {
       return this.pieceAt(mx, my) !== null || this.shelfItems().some((_, i) => contains(this.cardRect(i), mx, my))
         || SHELVES.some((_, i) => contains(this.shelfTab(i), mx, my));
     }
-    if (this.petHit(mx, my) || contains(this.doorRect(), mx, my)) return true;
-    const id = this.pieceAt(mx, my)?.item.id;
-    return id === "record" || id === "piano" || id === "duck" || (id === "bowl" && this.p.pet !== null && this.p.petFedDay !== this.p.day);
+    if (this.petHit(mx, my) || contains(this.doorRect(), mx, my) || contains(PROFILE, mx, my)) return true;
+    return my < PANEL_Y && this.pieceAt(mx, my) !== null;
   }
 
   // ===================================================================== update
@@ -1013,6 +1066,8 @@ export class Home {
       case "style": this.drawStyleChooser(g, t); break;
       case "adopt": this.drawAdoption(g, t); break;
       case "map": this.drawMap(g); break;
+      case "sleep": this.drawSleepPrompt(g); break;
+      case "wardrobe": this.drawWardrobe(g, t); break;
       case "none": break;
     }
     if (this.overlay !== "none") for (const a of this.overlayActions()) drawButton(g, a.button);
@@ -1059,10 +1114,26 @@ export class Home {
       else heart(g, f.x, f.y - f.age * 40, 20, alpha(rgb(236, 110, 130), a));
     }
     if (this.decorating && this.selected) this.drawSelection(g, this.selected);
+    if (!this.decorating && this.overlay === "none" && this.host.mouseY < PANEL_Y && !this.petHit(this.host.mouseX, this.host.mouseY)) {
+      const hovered = this.pieceAt(this.host.mouseX, this.host.mouseY);
+      if (hovered) this.drawActionTag(g, hovered);
+    }
+  }
+
+  /** A little tag above the piece under the mouse, saying what clicking it does. */
+  private drawActionTag(g: G, piece: Placed): void {
+    const label = this.actionLabel(piece);
+    const r = placedBounds(piece);
+    const w = textWidth(g, label, BOLD_13) + 24;
+    const x = Math.max(this.bounds.left + 4, Math.min(this.bounds.right - w - 4, piece.x - w / 2));
+    const y = Math.max(62, r.y - 34);
+    fillRRect(g, x, y + 2, w, 26, 26, rgb(40, 28, 20, 60));
+    fillRRect(g, x, y, w, 26, 26, rgb(255, 250, 240));
+    centered(g, label, x + w / 2, y + 18, BOLD_13, INK);
   }
 
   private drawPiece(g: G, pl: Placed, t: number): void {
-    const full = pl.item.id === "bowl" ? this.bowlFull : pl.item.id === "record" ? this.host.audio.musicOn : true;
+    const full = pl.item.id === "bowl" ? this.bowlFull : pl.item.id === "record" ? this.host.audio.musicOn : !this.off.has(pl);
     drawPlaced(g, pl, t, full);
     if (this.decorating && !this.drag) {
       const hover = this.pieceAt(this.host.mouseX, this.host.mouseY) === pl && this.host.mouseY < PANEL_Y;
@@ -1148,7 +1219,11 @@ export class Home {
     const p = this.p;
     fillRect(g, 0, 0, W, 56, WOOD_DARK);
     fillRect(g, 0, 52, W, 4, rgb(110, 78, 54));
-    drawPortrait(g, 32, 28, 22, resolve(p.barista), { time: this.host.time, seed: 5, ring: rgb(236, 214, 180), bg: rgb(250, 240, 222) });
+    const overProfile = this.overlay === "none" && !this.decorating && contains(PROFILE, this.host.mouseX, this.host.mouseY);
+    drawPortrait(g, 32, 28, 22, resolve(p.barista), {
+      time: this.host.time, seed: 5, ring: overProfile ? GREEN : rgb(236, 214, 180), bg: rgb(250, 240, 222),
+      mood: overProfile ? "delighted" : "normal",
+    });
     const room = this.room;
     const title = roomTitle(room.type);
     const floor = FLOOR_NAMES[Math.floor(this.slot / SLOTS_PER_FLOOR)];
@@ -1326,6 +1401,193 @@ export class Home {
 
   private colorRect(i: number): Rect {
     return { x: 452 + i * 64, y: 404, w: 48, h: 48 };
+  }
+
+  private drawSleepPrompt(g: G): void {
+    fillRect(g, 0, 0, W, H, rgb(30, 24, 40, 150));
+    card(g, 400, 250, 480, 280, 28, PAPER, LINE);
+    const p = this.p;
+    centered(g, "Time for bed?", 640, 304, H2, INK);
+    centered(g, `Sleep now and wake up for Day ${p.day}.`, 640, 338, BODY, SOFT_INK);
+    const comfort = p.comfort();
+    const line = comfort > 0 ? `You'll be well rested: tips +${comfort}% tomorrow.` : "A cozier home makes for bigger tips tomorrow.";
+    centered(g, line, 640, 362, SMALL, comfort > 0 ? GREEN : SOFT_INK);
+    const pet = p.pet;
+    if (pet && p.petFedDay !== p.day) centered(g, `${pet.name} hasn't had dinner yet!`, 640, 388, BOLD_13, ORANGE);
+    // a sleepy moon
+    fillEllipse(g, 812, 272, 40, 40, rgb(255, 232, 160));
+    fillEllipse(g, 826, 266, 36, 36, PAPER);
+  }
+
+  private drawWardrobe(g: G, t: number): void {
+    fillRect(g, 0, 0, W, H, rgb(40, 28, 20, 150));
+    card(g, 250, 96, 780, 516, 28, PAPER, LINE);
+    centered(g, "Your wardrobe", 640, 136, H2, INK);
+    this.customizer.draw(g, WARDROBE_X, WARDROBE_Y, this.p, t, this.host.mouseX, this.host.mouseY);
+  }
+
+  private openWardrobe(): void {
+    this.overlay = "wardrobe";
+    this.customizer.part = "top";
+  }
+
+  private closeWardrobe(): void {
+    this.overlay = "none";
+    this.p.save();
+    this.say("Looking good!");
+  }
+
+  // ===================================================================== furniture
+
+  private isOn(piece: Placed): boolean {
+    return !this.off.has(piece);
+  }
+
+  private actionLabel(piece: Placed): string {
+    const p = this.p;
+    const name = p.pet?.name ?? "your pet";
+    switch (piece.item.id) {
+      case "bed": case "cloudbed": return "Go to sleep";
+      case "wardrobe": case "dresser": return "Change clothes";
+      case "petbed": case "cattower": return p.pet ? `Nap time for ${name}` : piece.item.title;
+      case "wheel": return p.pet ? `${name} can run!` : piece.item.title;
+      case "toybox": return p.pet ? "Play with a toy" : piece.item.title;
+      case "bowl": return p.pet && p.petFedDay !== p.day ? `Feed ${name}` : "Food bowl";
+      case "tv": return this.isOn(piece) ? "Turn off the TV" : "Watch TV";
+      case "fireplace": return this.isOn(piece) ? "Let the fire die down" : "Light the fire";
+      case "lamp": case "fairy": return this.isOn(piece) ? "Switch off" : "Switch on";
+      case "record": return this.host.audio.musicOn ? "Stop the music" : "Play a record";
+      case "piano": return "Play a tune";
+      case "duck": return "Squeak!";
+      case "sofa": case "armchair": case "beanbag": return "Sit down";
+      case "bookshelf": return "Read a book";
+      case "fridge": return "Grab a snack";
+      case "stove": return "Cook dinner";
+      case "bathtub": return "Take a bath";
+      case "basin": return "Brush your teeth";
+      case "desk": return "Write";
+      case "globe": return "Spin the globe";
+      case "aquarium": return "Feed the fish";
+      case "monstera": case "cactus": case "plantshelf": return "Water the plants";
+      default: return piece.item.title;
+    }
+  }
+
+  /** Clicking a piece of furniture: sleep, dress up, switch things on and off, or a cozy moment. */
+  private interact(piece: Placed): void {
+    const p = this.p;
+    const pet = p.pet;
+    const id = piece.item.id;
+    const pick = (lines: string[]) => lines[Math.floor(Math.random() * lines.length)];
+    const goTo = (then: () => void) => {
+      const b = this.bounds;
+      let x = piece.x;
+      let y = piece.y + 26;
+      if (piece.item.spot === "wall") y = b.floorY + 90;
+      else if (piece.item.spot === "floor") x = piece.x + (this.barista.x < piece.x ? -1 : 1) * (piece.item.w / 2 + 26);
+      x = Math.max(b.left + 40, Math.min(b.right - 40, x));
+      y = Math.max(b.floorY + 70, Math.min(b.bottom - 10, y));
+      this.barista.walkTo(x, y, () => {
+        this.barista.facing = piece.x > this.barista.x ? 1 : -1;
+        then();
+      });
+    };
+    const cozy = (line: string) => goTo(() => {
+      this.say(line);
+      this.host.audio.play("pop");
+      this.hearts(this.barista.x, this.barista.y - 190, 2);
+    });
+    const petGoes = (line: string, after: () => void) => {
+      if (!pet) {
+        this.say("This is for a pet. Adopt one to share your home!");
+        this.host.audio.play("nope");
+        return;
+      }
+      this.petState = "walk";
+      const y = Math.max(this.petMinY, Math.min(this.petMaxY + 10, piece.y + 2));
+      this.pet.walkTo(piece.x, y, after);
+      this.say(line);
+      this.host.audio.play("click");
+    };
+    const toggle = (onLine: string, offLine: string) => {
+      if (this.off.has(piece)) this.off.delete(piece);
+      else this.off.add(piece);
+      this.host.audio.play("click");
+      this.say(this.isOn(piece) ? onLine : offLine);
+    };
+    switch (id) {
+      case "bed":
+      case "cloudbed":
+        this.host.audio.play("click");
+        this.overlay = "sleep";
+        return;
+      case "wardrobe":
+      case "dresser":
+        this.host.audio.play("click");
+        this.openWardrobe();
+        return;
+      case "petbed":
+      case "cattower":
+        petGoes(`${pet?.name} curls up for a nap.`, () => this.setPet("sleep", 10 + Math.random() * 5));
+        return;
+      case "wheel":
+        petGoes(`${pet?.name} runs and runs on the wheel!`, () => {
+          this.setPet("happy", 3);
+          this.hearts(this.pet.x, this.pet.y - 70, 3);
+          this.host.audio.play("squeak");
+        });
+        return;
+      case "toybox":
+        petGoes(`${pet?.name} digs out a squeaky toy!`, () => {
+          this.setPet("happy", 2);
+          this.hearts(this.pet.x, this.pet.y - 70, 2);
+          this.host.audio.play("squeak");
+        });
+        return;
+      case "bowl":
+        if (pet && p.petFedDay !== p.day) this.feed();
+        else this.say(pet ? `${pet.name} has already had dinner today.` : "An empty food bowl, waiting for a pet.");
+        return;
+      case "record":
+        this.host.audio.toggleMusic();
+        this.say(this.host.audio.musicOn ? "The record spins up again." : "You lift the needle. Nice and quiet.");
+        return;
+      case "piano":
+        this.host.audio.play("adopt");
+        cozy(pick(["You play a little tune.", "Twinkle, twinkle... nailed it."]));
+        return;
+      case "duck":
+        this.host.audio.play("squeak");
+        return;
+      case "tv":
+        toggle(pick(["Cartoons are on!", "A baking show. Inspiring!"]), "Click. Peace and quiet.");
+        return;
+      case "fireplace":
+        toggle("The fire crackles back to life. So warm.", "The fire settles into glowing embers.");
+        return;
+      case "lamp":
+        toggle("Warm light fills the room.", "Lamp off. Cozy and dim.");
+        return;
+      case "fairy":
+        toggle("The fairy lights twinkle on.", "Fairy lights off.");
+        return;
+      case "sofa":
+      case "armchair":
+      case "beanbag":
+        cozy(pick(["You sink into the cushions. Ahh.", "Feet up. You earned it.", "So comfy you could nap right here."]));
+        return;
+      case "corkboard":
+        cozy(p.streak > 0 ? `Pinned up: your ${p.streak}-day goal streak!` : "Pinned up: recipe notes and a café photo.");
+        return;
+      case "clock":
+        cozy(`It's getting late. Day ${p.day} starts in the morning!`);
+        return;
+      default: {
+        const lines = FURNITURE_LINES[id];
+        if (lines) cozy(pick(lines));
+        else cozy(`Your ${piece.item.title.toLowerCase()} makes the room feel like home.`);
+      }
+    }
   }
 
   private drawAdoption(g: G, t: number): void {

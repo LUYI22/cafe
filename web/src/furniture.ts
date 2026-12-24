@@ -231,8 +231,8 @@ function bookshelf(g: G): void {
   }
 }
 
-function fireplace(g: G, time: number): void {
-  glow(g, 0, -50, 120, rgb(255, 170, 80, 70));
+function fireplace(g: G, time: number, on: boolean): void {
+  if (on) glow(g, 0, -50, 120, rgb(255, 170, 80, 70));
   shadow(g, 176);
   rrect(g, -80, -150, 160, 150, 8, rgb(214, 196, 180));
   setStroke(g, rgb(190, 170, 152), 1.4, false);
@@ -254,8 +254,13 @@ function fireplace(g: G, time: number): void {
   setFill(g, rgb(60, 40, 34));
   g.fill();
   fillRRect(g, -34, -18, 68, 12, 8, rgb(120, 76, 50));
-  // flames
-  for (let i = 0; i < 3; i++) {
+  // flames, or glowing embers when the fire is out
+  if (!on) {
+    for (let i = 0; i < 5; i++) {
+      fillEllipse(g, -24 + i * 11, -22, 6, 4, rgb(220, 90, 50, Math.floor(110 + 80 * Math.sin(time * 2 + i))));
+    }
+  }
+  for (let i = 0; on && i < 3; i++) {
     const x = -18 + i * 18;
     const h = 38 + Math.sin(time * 7 + i * 2) * 6 + (i === 1 ? 14 : 0);
     const grad = g.createLinearGradient(0, -18 - h, 0, -16);
@@ -321,8 +326,8 @@ function recordPlayer(g: G, time: number, full: boolean): void {
 
 // ---------------------------------------------------------------- cozy things
 
-function lamp(g: G, time: number): void {
-  glow(g, 0, -140, 110 + Math.sin(time * 1.3) * 3, rgb(255, 214, 140, 90));
+function lamp(g: G, time: number, on: boolean): void {
+  if (on) glow(g, 0, -140, 110 + Math.sin(time * 1.3) * 3, rgb(255, 214, 140, 90));
   shadow(g, 56);
   fillEllipse(g, -22, -10, 44, 12, WOOD_DARK);
   fillRect(g, -2.5, -150, 5, 144, rgb(120, 100, 84));
@@ -332,10 +337,10 @@ function lamp(g: G, time: number): void {
   g.lineTo(30, -134);
   g.lineTo(-30, -134);
   g.closePath();
-  setFill(g, rgb(252, 232, 190));
+  setFill(g, on ? rgb(252, 232, 190) : rgb(226, 214, 190));
   g.fill();
   outline(g);
-  fillEllipse(g, -26, -140, 52, 10, rgb(255, 246, 214));
+  fillEllipse(g, -26, -140, 52, 10, on ? rgb(255, 246, 214) : rgb(206, 196, 178));
 }
 
 function monstera(g: G, time: number): void {
@@ -543,7 +548,7 @@ function plantShelf(g: G, time: number): void {
   });
 }
 
-function fairyLights(g: G, time: number): void {
+function fairyLights(g: G, time: number, lit: boolean): void {
   setStroke(g, rgb(110, 90, 80), 1.5);
   g.beginPath();
   g.moveTo(-150, -14);
@@ -558,10 +563,10 @@ function fairyLights(g: G, time: number): void {
     const [x0, y0, cx, cy, x1, y1] = half === 0 ? [-150, -14, -75, 22, 0, -6] : [0, -6, 75, 22, 150, -14];
     const x = (1 - u) ** 2 * x0 + 2 * u * (1 - u) * cx + u * u * x1;
     const y = (1 - u) ** 2 * y0 + 2 * u * (1 - u) * cy + u * u * y1;
-    const on = 0.55 + 0.45 * Math.sin(time * 3 + i * 1.7);
+    const on = lit ? 0.55 + 0.45 * Math.sin(time * 3 + i * 1.7) : 0;
     const c = colors[i % colors.length];
-    glow(g, x, y + 6, 14, alpha(c, 0.4 * on));
-    fillEllipse(g, x - 4, y + 1, 8, 11, alpha(c, 0.5 + 0.5 * on));
+    if (lit) glow(g, x, y + 6, 14, alpha(c, 0.4 * on));
+    fillEllipse(g, x - 4, y + 1, 8, 11, lit ? alpha(c, 0.5 + 0.5 * on) : mix(c, rgb(150, 140, 130), 0.6));
   }
 }
 
@@ -674,13 +679,26 @@ function coffeeTable(g: G): void {
   g.stroke();
 }
 
-function tv(g: G, time: number): void {
+function tv(g: G, time: number, on: boolean): void {
   shadow(g, 144);
   rrect(g, -70, -46, 140, 44, 8, WOOD);
   rrect(g, -60, -38, 56, 28, 5, WOOD_DARK);
   rrect(g, 4, -38, 56, 28, 5, WOOD_DARK);
   fillRect(g, -8, -60, 16, 14, rgb(70, 70, 80));
   rrect(g, -62, -128, 124, 72, 8, rgb(50, 50, 60));
+  if (!on) {
+    // switched off: a dark screen with a soft reflection
+    fillRect(g, -56, -122, 112, 60, rgb(34, 36, 44));
+    setFill(g, rgb(255, 255, 255, 30));
+    g.beginPath();
+    g.moveTo(-50, -118);
+    g.lineTo(-20, -118);
+    g.lineTo(-44, -68);
+    g.lineTo(-56, -68);
+    g.closePath();
+    g.fill();
+    return;
+  }
   // a cartoon on the screen: a hill and a bouncing ball
   g.save();
   g.beginPath();
