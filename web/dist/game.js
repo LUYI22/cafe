@@ -1,5 +1,24 @@
 "use strict";
 (() => {
+  var __defProp = Object.defineProperty;
+  var __export = (target, all) => {
+    for (var name in all)
+      __defProp(target, name, { get: all[name], enumerable: true });
+  };
+
+  // src/character.ts
+  var character_exports = {};
+  __export(character_exports, {
+    DEFAULT_BARISTA: () => DEFAULT_BARISTA,
+    OPTIONS: () => OPTIONS,
+    PARTS: () => PARTS,
+    drawCharacter: () => drawCharacter,
+    drawPortrait: () => drawPortrait,
+    option: () => option,
+    randomGuest: () => randomGuest,
+    resolve: () => resolve
+  });
+
   // src/color.ts
   function rgb(r, g, b, a = 255) {
     return { r, g, b, a };
@@ -20,6 +39,786 @@
   }
   function alpha(c, f) {
     return rgb(c.r, c.g, c.b, Math.round(Math.max(0, Math.min(1, f)) * c.a));
+  }
+
+  // src/gfx.ts
+  var SANS = `"Avenir Next", "Segoe UI", "Helvetica Neue", Roboto, Arial, sans-serif`;
+  var SERIF = `Georgia, "Iowan Old Style", "Times New Roman", serif`;
+  function font(size, bold = true, serif = false) {
+    return `${bold ? "bold " : ""}${size}px ${serif ? SERIF : SANS}`;
+  }
+  function italic(size) {
+    return `italic ${size}px ${SERIF}`;
+  }
+  function setFill(g, c) {
+    g.fillStyle = typeof c === "string" ? c : css(c);
+  }
+  function setStroke(g, c, width = 1, round = true) {
+    g.strokeStyle = typeof c === "string" ? c : css(c);
+    g.lineWidth = width;
+    g.lineCap = round ? "round" : "butt";
+    g.lineJoin = round ? "round" : "miter";
+  }
+  function ellipsePath(g, x, y, w, h) {
+    g.beginPath();
+    g.ellipse(x + w / 2, y + h / 2, Math.abs(w / 2), Math.abs(h / 2), 0, 0, Math.PI * 2);
+  }
+  function fillEllipse(g, x, y, w, h, c) {
+    if (c !== void 0) setFill(g, c);
+    ellipsePath(g, x, y, w, h);
+    g.fill();
+  }
+  function strokeEllipse(g, x, y, w, h) {
+    ellipsePath(g, x, y, w, h);
+    g.stroke();
+  }
+  function fillCircle(g, cx, cy, r, c) {
+    fillEllipse(g, cx - r, cy - r, r * 2, r * 2, c);
+  }
+  function rrectPath(g, x, y, w, h, arc) {
+    const r = Math.max(0, Math.min(arc / 2, Math.abs(w) / 2, Math.abs(h) / 2));
+    g.beginPath();
+    g.moveTo(x + r, y);
+    g.lineTo(x + w - r, y);
+    g.arcTo(x + w, y, x + w, y + r, r);
+    g.lineTo(x + w, y + h - r);
+    g.arcTo(x + w, y + h, x + w - r, y + h, r);
+    g.lineTo(x + r, y + h);
+    g.arcTo(x, y + h, x, y + h - r, r);
+    g.lineTo(x, y + r);
+    g.arcTo(x, y, x + r, y, r);
+    g.closePath();
+  }
+  function fillRRect(g, x, y, w, h, arc, c) {
+    if (c !== void 0) setFill(g, c);
+    rrectPath(g, x, y, w, h, arc);
+    g.fill();
+  }
+  function strokeRRect(g, x, y, w, h, arc) {
+    rrectPath(g, x, y, w, h, arc);
+    g.stroke();
+  }
+  function fillRect(g, x, y, w, h, c) {
+    if (c !== void 0) setFill(g, c);
+    g.fillRect(x, y, w, h);
+  }
+  function line(g, x1, y1, x2, y2) {
+    g.beginPath();
+    g.moveTo(x1, y1);
+    g.lineTo(x2, y2);
+    g.stroke();
+  }
+  function polyPath(g, points, close = false) {
+    g.beginPath();
+    points.forEach(([x, y], i) => i === 0 ? g.moveTo(x, y) : g.lineTo(x, y));
+    if (close) g.closePath();
+  }
+  function strokeArc(g, x, y, w, h, startDeg, extentDeg) {
+    const a0 = -startDeg * Math.PI / 180;
+    const a1 = -(startDeg + extentDeg) * Math.PI / 180;
+    g.beginPath();
+    g.ellipse(x + w / 2, y + h / 2, Math.abs(w / 2), Math.abs(h / 2), 0, a0, a1, extentDeg > 0);
+    g.stroke();
+  }
+  function gradientRect(g, x, y, w, h, y0, a, y1, b) {
+    const grad = g.createLinearGradient(0, y0, 0, y1);
+    grad.addColorStop(0, css(a));
+    grad.addColorStop(1, css(b));
+    g.fillStyle = grad;
+    g.fillRect(x, y, w, h);
+  }
+  function textWidth(g, text2, f) {
+    g.font = f;
+    return g.measureText(text2).width;
+  }
+  function text(g, s, x, y, f, c) {
+    g.font = f;
+    setFill(g, c);
+    g.textAlign = "left";
+    g.fillText(s, x, y);
+  }
+  function centered(g, s, cx, y, f, c) {
+    g.font = f;
+    setFill(g, c);
+    g.textAlign = "center";
+    g.fillText(s, cx, y);
+    g.textAlign = "left";
+  }
+  function rightAligned(g, s, rx, y, f, c) {
+    g.font = f;
+    setFill(g, c);
+    g.textAlign = "right";
+    g.fillText(s, rx, y);
+    g.textAlign = "left";
+  }
+  function fontSize(f) {
+    const m = /(\d+(?:\.\d+)?)px/.exec(f);
+    return m ? Number(m[1]) : 12;
+  }
+  function fit(g, s, f, maxWidth) {
+    let size = fontSize(f);
+    let current = f;
+    while (size > 8 && textWidth(g, s, current) > maxWidth) {
+      size -= 0.5;
+      current = f.replace(/\d+(?:\.\d+)?px/, `${size}px`);
+    }
+    return current;
+  }
+
+  // src/character.ts
+  var PARTS = [
+    { id: "ears", title: "Ears" },
+    { id: "fur", title: "Fur" },
+    { id: "eyes", title: "Eyes" },
+    { id: "hair", title: "Hair" },
+    { id: "hairColor", title: "Hair colour" },
+    { id: "hat", title: "Hat" },
+    { id: "glasses", title: "Glasses" },
+    { id: "outfit", title: "Apron" }
+  ];
+  var opt = (id, label, cost = 0, color) => ({ id, label, cost, color });
+  var OPTIONS = {
+    ears: [opt("bear", "Bear"), opt("cat", "Cat"), opt("bunny", "Bunny"), opt("pup", "Pup"), opt("mouse", "Mouse")],
+    fur: [
+      opt("honey", "Honey", 0, rgb(214, 170, 122)),
+      opt("cocoa", "Cocoa", 0, rgb(150, 108, 80)),
+      opt("cream", "Cream", 0, rgb(240, 214, 182)),
+      opt("ginger", "Ginger", 0, rgb(226, 146, 88)),
+      opt("grey", "Grey", 0, rgb(172, 164, 160)),
+      opt("snow", "Snow", 0, rgb(248, 244, 238)),
+      opt("caramel", "Caramel", 0, rgb(196, 140, 96)),
+      opt("charcoal", "Charcoal", 0, rgb(108, 98, 94))
+    ],
+    eyes: [opt("sparkly", "Sparkly"), opt("round", "Round"), opt("lashes", "Lashes"), opt("happy", "Happy"), opt("sleepy", "Sleepy")],
+    hair: [
+      opt("none", "None"),
+      opt("tuft", "Tuft"),
+      opt("bangs", "Bangs"),
+      opt("swoop", "Swoop"),
+      opt("curls", "Curls"),
+      opt("bun", "Bun"),
+      opt("long", "Long")
+    ],
+    hairColor: [
+      opt("chestnut", "Chestnut", 0, rgb(122, 78, 52)),
+      opt("black", "Black", 0, rgb(52, 44, 44)),
+      opt("blonde", "Blonde", 0, rgb(238, 200, 120)),
+      opt("auburn", "Auburn", 0, rgb(176, 84, 52)),
+      opt("silver", "Silver", 0, rgb(206, 206, 214)),
+      opt("pink", "Pink", 25, rgb(244, 160, 186)),
+      opt("lilac", "Lilac", 25, rgb(188, 162, 232)),
+      opt("mint", "Mint", 25, rgb(142, 210, 184))
+    ],
+    hat: [
+      opt("none", "None"),
+      opt("cap", "Barista cap"),
+      opt("beret", "Beret"),
+      opt("beanie", "Beanie"),
+      opt("bandana", "Bandana"),
+      opt("bow", "Bow"),
+      opt("flowers", "Flower crown", 60),
+      opt("crown", "Golden crown", 150)
+    ],
+    glasses: [opt("none", "None"), opt("round", "Round"), opt("square", "Square"), opt("heart", "Heart shades", 40), opt("star", "Star shades", 40)],
+    outfit: [
+      opt("mint", "Mint", 0, rgb(112, 168, 140)),
+      opt("rose", "Rose", 0, rgb(214, 132, 140)),
+      opt("navy", "Navy", 0, rgb(72, 98, 132)),
+      opt("mustard", "Mustard", 0, rgb(214, 168, 76)),
+      opt("lilac", "Lilac", 0, rgb(150, 128, 176)),
+      opt("teal", "Teal", 0, rgb(80, 150, 150)),
+      opt("coral", "Coral", 0, rgb(234, 128, 100)),
+      opt("charcoal", "Charcoal", 0, rgb(84, 80, 84))
+    ]
+  };
+  var DEFAULT_BARISTA = {
+    ears: "bear",
+    fur: "honey",
+    eyes: "sparkly",
+    hair: "bangs",
+    hairColor: "chestnut",
+    hat: "cap",
+    glasses: "none",
+    outfit: "mint"
+  };
+  function option(part, id) {
+    return OPTIONS[part].find((o) => o.id === id);
+  }
+  function resolve(choice) {
+    const color = (part) => (option(part, choice[part]) ?? OPTIONS[part][0]).color;
+    return {
+      ears: choice.ears,
+      fur: color("fur"),
+      eyes: choice.eyes,
+      hair: choice.hair,
+      hairColor: color("hairColor"),
+      hat: choice.hat,
+      glasses: choice.glasses,
+      outfit: color("outfit")
+    };
+  }
+  function pickFrom(items) {
+    return items[Math.floor(Math.random() * items.length)];
+  }
+  function randomGuest() {
+    const ids = (part) => OPTIONS[part].map((o) => o.id);
+    return resolve({
+      ears: pickFrom(ids("ears")),
+      fur: pickFrom(ids("fur")),
+      eyes: pickFrom(["sparkly", "sparkly", "round", "lashes", "sleepy"]),
+      hair: pickFrom(ids("hair")),
+      hairColor: pickFrom(ids("hairColor")),
+      hat: Math.random() < 0.3 ? pickFrom(["beret", "beanie", "bandana", "bow", "flowers", "cap"]) : "none",
+      glasses: Math.random() < 0.16 ? pickFrom(["round", "square", "heart", "star"]) : "none",
+      outfit: pickFrom(ids("outfit"))
+    });
+  }
+  var INK = rgb(58, 44, 40);
+  var NOSE = rgb(112, 70, 62);
+  var HEAD_Y = 42;
+  function circle(g, cx, cy, r) {
+    g.beginPath();
+    g.arc(cx, cy, r, 0, Math.PI * 2);
+  }
+  function drawCharacter(g, cx, top, scale, look, o = {}) {
+    const mood = o.mood ?? "normal";
+    const time = o.time ?? 0;
+    g.save();
+    g.translate(cx, top);
+    g.scale(scale, scale);
+    g.lineCap = "round";
+    g.lineJoin = "round";
+    backEars(g, look);
+    if (look.hair === "long") longHairBack(g, look.hairColor);
+    body(g, look, o.apron ?? false);
+    head(g, look);
+    const blink = Math.floor(time * 10 + (o.seed ?? 0)) % 37 === 0;
+    face(g, look, mood, blink);
+    hairFront(g, look);
+    if (look.ears === "pup") pupEars(g, look.fur);
+    glasses(g, look.glasses);
+    hat(g, look.hat);
+    g.restore();
+  }
+  function drawPortrait(g, cx, cy, r, look, o = {}) {
+    setFill(g, o.bg ?? rgb(244, 232, 210));
+    circle(g, cx, cy, r);
+    g.fill();
+    g.save();
+    circle(g, cx, cy, r);
+    g.clip();
+    const s = r / 40;
+    drawCharacter(g, cx, cy - 40 * s, s, look, o);
+    g.restore();
+    if (o.ring !== null) {
+      setStroke(g, o.ring ?? rgb(226, 210, 184), Math.max(1.5, r * 0.07));
+      circle(g, cx, cy, r);
+      g.stroke();
+    }
+  }
+  function innerEar(fur) {
+    return mix(fur, rgb(246, 168, 172), 0.55);
+  }
+  function outline(fur) {
+    return alpha(mix(fur, BLACK, 0.38), 0.55);
+  }
+  function backEars(g, look) {
+    const fur = look.fur;
+    const inner = innerEar(fur);
+    setStroke(g, outline(fur), 1.2);
+    for (const s of [-1, 1]) {
+      switch (look.ears) {
+        case "bear":
+          setFill(g, fur);
+          circle(g, s * 20, 21, 11);
+          g.fill();
+          g.stroke();
+          setFill(g, inner);
+          circle(g, s * 20, 22, 6);
+          g.fill();
+          break;
+        case "mouse":
+          setFill(g, fur);
+          circle(g, s * 25, 22, 14);
+          g.fill();
+          g.stroke();
+          setFill(g, inner);
+          circle(g, s * 25, 23, 9);
+          g.fill();
+          break;
+        case "cat":
+          polyPath(g, [[s * 29, 34], [s * 22, 2], [s * 6, 22]], true);
+          setFill(g, fur);
+          g.fill();
+          g.stroke();
+          polyPath(g, [[s * 24.5, 28], [s * 21, 9], [s * 12, 22]], true);
+          setFill(g, inner);
+          g.fill();
+          break;
+        case "bunny":
+          g.save();
+          g.translate(s * 12, 10);
+          g.rotate(s * 0.16);
+          fillEllipse(g, -8.5, -24, 17, 46, fur);
+          ellipsePath(g, -8.5, -24, 17, 46);
+          g.stroke();
+          fillEllipse(g, -4.2, -18, 8.4, 34, inner);
+          g.restore();
+          break;
+      }
+    }
+  }
+  function pupEars(g, fur) {
+    const ear = mix(fur, BLACK, 0.2);
+    for (const s of [-1, 1]) {
+      g.save();
+      g.translate(s * 31, 28);
+      g.rotate(s * 0.2);
+      fillEllipse(g, -8, -4, 16, 34, ear);
+      setStroke(g, outline(fur), 1.2);
+      ellipsePath(g, -8, -4, 16, 34);
+      g.stroke();
+      g.restore();
+    }
+  }
+  function body(g, look, apron) {
+    const o = look.outfit;
+    for (const s of [-1, 1]) {
+      g.save();
+      g.translate(s * 23, 81);
+      g.rotate(s * -0.28);
+      fillEllipse(g, -7.5, -13, 15, 27, mix(o, BLACK, 0.14));
+      g.restore();
+    }
+    g.beginPath();
+    g.moveTo(-18, 60);
+    g.lineTo(18, 60);
+    g.quadraticCurveTo(25, 62, 26, 76);
+    g.lineTo(27, 99);
+    g.quadraticCurveTo(27, 106, 20, 106);
+    g.lineTo(-20, 106);
+    g.quadraticCurveTo(-27, 106, -27, 99);
+    g.lineTo(-26, 76);
+    g.quadraticCurveTo(-25, 62, -18, 60);
+    g.closePath();
+    const grad = g.createLinearGradient(0, 60, 0, 106);
+    grad.addColorStop(0, css(mix(o, WHITE, 0.14)));
+    grad.addColorStop(1, css(mix(o, BLACK, 0.1)));
+    g.fillStyle = grad;
+    g.fill();
+    if (apron) {
+      const cloth = rgb(255, 252, 246);
+      setStroke(g, cloth, 2.6);
+      line(g, -11, 74, -16, 63);
+      line(g, 11, 74, 16, 63);
+      fillRRect(g, -14, 72, 28, 34, 9, cloth);
+      setStroke(g, rgb(222, 208, 188), 1.2);
+      strokeRRect(g, -7, 86, 14, 9, 4);
+    }
+    setFill(g, WHITE);
+    fillEllipse(g, -15, 63, 15, 10);
+    fillEllipse(g, 0, 63, 15, 10);
+    setStroke(g, rgb(226, 214, 200), 1);
+    ellipsePath(g, -15, 63, 15, 10);
+    g.stroke();
+    ellipsePath(g, 0, 63, 15, 10);
+    g.stroke();
+    for (const s of [-1, 1]) {
+      setFill(g, look.fur);
+      circle(g, s * 24, 93, 6.2);
+      g.fill();
+      setStroke(g, outline(look.fur), 1);
+      g.stroke();
+      fillEllipse(g, s * 24 - 2.6, 93, 5.2, 3.2, mix(look.fur, WHITE, 0.35));
+    }
+  }
+  function head(g, look) {
+    const fur = look.fur;
+    const grad = g.createRadialGradient(-9, 30, 3, 0, HEAD_Y, 38);
+    grad.addColorStop(0, css(mix(fur, WHITE, 0.24)));
+    grad.addColorStop(1, css(fur));
+    ellipsePath(g, -30, 15, 60, 54);
+    g.fillStyle = grad;
+    g.fill();
+    setStroke(g, outline(fur), 1.2);
+    g.stroke();
+    fillEllipse(g, -22, 35, 44, 32, mix(fur, rgb(255, 242, 228), 0.72));
+  }
+  function face(g, look, mood, blink) {
+    for (const s of [-1, 1]) {
+      const b = g.createRadialGradient(s * 19, 55, 0, s * 19, 55, 7.5);
+      b.addColorStop(0, `rgba(240,136,140,${mood === "grumpy" ? 0.25 : 0.55})`);
+      b.addColorStop(1, "rgba(240,136,140,0)");
+      g.fillStyle = b;
+      g.fillRect(s * 19 - 8, 47, 16, 16);
+    }
+    const closedHappy = mood === "delighted" || look.eyes === "happy";
+    for (const s of [-1, 1]) eye(g, s * 11, 46, s, look.eyes, closedHappy, blink && !closedHappy);
+    if (mood === "grumpy") {
+      setStroke(g, INK, 1.8);
+      line(g, -17, 35.5, -7, 39);
+      line(g, 17, 35.5, 7, 39);
+    }
+    fillEllipse(g, -3.1, 50.6, 6.2, 4.4, NOSE);
+    fillEllipse(g, -1.4, 51.1, 2, 1.2, rgba(255, 255, 255, 0.5));
+    setStroke(g, NOSE, 1.4);
+    if (mood === "delighted") {
+      g.beginPath();
+      g.moveTo(-4.6, 56);
+      g.quadraticCurveTo(0, 65, 4.6, 56);
+      g.closePath();
+      setFill(g, rgb(150, 66, 72));
+      g.fill();
+      fillEllipse(g, -2.4, 59, 4.8, 3.2, rgb(236, 128, 140));
+    } else if (mood === "grumpy") {
+      g.beginPath();
+      g.arc(0, 62, 3.8, Math.PI * 1.15, Math.PI * 1.85);
+      g.stroke();
+    } else {
+      line(g, 0, 54.6, 0, 56);
+      g.beginPath();
+      g.arc(-2.3, 56, 2.3, 0, Math.PI);
+      g.stroke();
+      g.beginPath();
+      g.arc(2.3, 56, 2.3, 0, Math.PI);
+      g.stroke();
+    }
+  }
+  function rgba(r, gr, b, a) {
+    return rgb(r, gr, b, Math.round(a * 255));
+  }
+  function eye(g, x, y, side, style, happy, blink) {
+    setStroke(g, INK, 1.9);
+    if (happy) {
+      g.beginPath();
+      g.arc(x, y + 2, 4.6, Math.PI * 1.15, Math.PI * 1.85);
+      g.stroke();
+      return;
+    }
+    if (blink) {
+      g.beginPath();
+      g.arc(x, y - 2, 4.6, Math.PI * 0.15, Math.PI * 0.85);
+      g.stroke();
+      return;
+    }
+    const glossy = () => {
+      const grad = g.createLinearGradient(0, y - 6.5, 0, y + 6.5);
+      grad.addColorStop(0, "rgb(34,24,22)");
+      grad.addColorStop(1, "rgb(120,78,54)");
+      ellipsePath(g, x - 5, y - 6.5, 10, 13);
+      g.fillStyle = grad;
+      g.fill();
+      setFill(g, WHITE);
+      circle(g, x - 1.8, y - 2.8, 2.2);
+      g.fill();
+      setFill(g, rgba(255, 255, 255, 0.85));
+      circle(g, x + 2, y + 2.6, 1.1);
+      g.fill();
+    };
+    switch (style) {
+      case "round":
+        fillEllipse(g, x - 3.6, y - 4.4, 7.2, 8.8, INK);
+        setFill(g, WHITE);
+        circle(g, x - 1.2, y - 1.8, 1.4);
+        g.fill();
+        break;
+      case "sleepy":
+        g.save();
+        g.beginPath();
+        g.rect(x - 7, y - 1.5, 14, 10);
+        g.clip();
+        glossy();
+        g.restore();
+        setStroke(g, INK, 1.5);
+        g.beginPath();
+        g.moveTo(x - side * 5.4, y - 1.5);
+        g.quadraticCurveTo(x, y - 2.6, x + side * 5.8, y + 0.2);
+        g.stroke();
+        break;
+      case "lashes":
+        glossy();
+        setStroke(g, INK, 1.4);
+        line(g, x + side * 4, y - 4.5, x + side * 7.6, y - 7);
+        line(g, x + side * 5, y - 1.8, x + side * 8.6, y - 3.4);
+        break;
+      default:
+        glossy();
+    }
+  }
+  function capArc(g) {
+    g.beginPath();
+    g.ellipse(0, HEAD_Y, 31.5, 29, 0, Math.PI, Math.PI * 2);
+  }
+  function scallops(g, points, dip) {
+    for (let i = 1; i < points.length; i++) {
+      const [x0, y0] = points[i - 1];
+      const [x1, y1] = points[i];
+      g.quadraticCurveTo((x0 + x1) / 2, Math.max(y0, y1) + dip, x1, y1);
+    }
+  }
+  function hairShine(g) {
+    setStroke(g, rgba(255, 255, 255, 0.28), 2.4);
+    g.beginPath();
+    g.ellipse(-4, 30, 20, 11, 0, Math.PI * 1.15, Math.PI * 1.55);
+    g.stroke();
+  }
+  function bangs(g, hc) {
+    capArc(g);
+    scallops(g, [[31.5, 42], [26, 33], [16, 35], [5, 32.5], [-6, 35], [-17, 33.5], [-27, 36], [-31.5, 42]], 6);
+    g.closePath();
+    setFill(g, hc);
+    g.fill();
+    setStroke(g, alpha(mix(hc, BLACK, 0.3), 0.6), 1);
+    g.stroke();
+    hairShine(g);
+  }
+  function longHairBack(g, hc) {
+    g.beginPath();
+    g.moveTo(-31, 40);
+    g.bezierCurveTo(-39, 62, -40, 82, -34, 90);
+    g.quadraticCurveTo(-30, 94, -24, 90);
+    g.lineTo(24, 90);
+    g.quadraticCurveTo(30, 94, 34, 90);
+    g.bezierCurveTo(40, 82, 39, 62, 31, 40);
+    g.closePath();
+    setFill(g, mix(hc, BLACK, 0.12));
+    g.fill();
+    setStroke(g, alpha(mix(hc, BLACK, 0.35), 0.5), 1);
+    g.stroke();
+  }
+  function hairFront(g, look) {
+    const hc = look.hairColor;
+    switch (look.hair) {
+      case "tuft":
+        setFill(g, hc);
+        for (const a of [-0.5, 0, 0.5]) {
+          g.save();
+          g.translate(0, 18);
+          g.rotate(a);
+          fillEllipse(g, -3.4, -15, 6.8, 17);
+          g.restore();
+        }
+        break;
+      case "bangs":
+      case "long":
+        bangs(g, hc);
+        break;
+      case "bun":
+        setFill(g, hc);
+        circle(g, 0, 11, 10);
+        g.fill();
+        fillRRect(g, -6, 18, 12, 4, 2, mix(hc, BLACK, 0.25));
+        bangs(g, hc);
+        break;
+      case "swoop":
+        capArc(g);
+        g.lineTo(29, 37);
+        g.quadraticCurveTo(12, 23, -4, 36);
+        g.quadraticCurveTo(-18, 47, -31.5, 43);
+        g.closePath();
+        setFill(g, hc);
+        g.fill();
+        setStroke(g, alpha(mix(hc, BLACK, 0.3), 0.6), 1);
+        g.stroke();
+        hairShine(g);
+        break;
+      case "curls": {
+        setFill(g, hc);
+        for (const a of [-2.75, -2.4, -2.05, -1.72, -1.42, -1.09, -0.74, -0.39]) {
+          circle(g, Math.cos(a) * 26, HEAD_Y + Math.sin(a) * 24, 8.5);
+          g.fill();
+        }
+        for (const [x, y] of [[-14, 30], [-4, 28], [7, 28], [16, 31]]) {
+          circle(g, x, y, 6.5);
+          g.fill();
+        }
+        setStroke(g, alpha(mix(hc, BLACK, 0.3), 0.5), 1);
+        for (const [x, y] of [[-14, 30], [7, 28]]) {
+          g.beginPath();
+          g.arc(x, y, 3.5, 0.5, 3.5);
+          g.stroke();
+        }
+        break;
+      }
+    }
+  }
+  function glasses(g, kind) {
+    if (kind === "none") return;
+    const y = 46;
+    setStroke(g, rgb(60, 48, 44), 1.8);
+    for (const s of [-1, 1]) {
+      const x = s * 11;
+      switch (kind) {
+        case "round":
+          setFill(g, rgba(255, 255, 255, 0.18));
+          circle(g, x, y, 8);
+          g.fill();
+          g.stroke();
+          break;
+        case "square":
+          setFill(g, rgba(255, 255, 255, 0.15));
+          setStroke(g, rgb(44, 38, 36), 2.4);
+          fillRRect(g, x - 9, y - 7, 18, 14, 5);
+          strokeRRect(g, x - 9, y - 7, 18, 14, 5);
+          break;
+        case "heart": {
+          const sz = 1.05;
+          g.beginPath();
+          g.moveTo(x, y + 7 * sz);
+          g.bezierCurveTo(x - 12 * sz, y - 1 * sz, x - 8 * sz, y - 10 * sz, x, y - 4 * sz);
+          g.bezierCurveTo(x + 8 * sz, y - 10 * sz, x + 12 * sz, y - 1 * sz, x, y + 7 * sz);
+          setFill(g, rgba(236, 96, 140, 0.82));
+          g.fill();
+          setStroke(g, rgb(176, 52, 92), 1.4);
+          g.stroke();
+          break;
+        }
+        case "star": {
+          g.beginPath();
+          for (let i = 0; i < 10; i++) {
+            const a = -Math.PI / 2 + i * Math.PI / 5;
+            const r = i % 2 === 0 ? 9.5 : 4.4;
+            const px = x + Math.cos(a) * r;
+            const py = y + 1 + Math.sin(a) * r;
+            if (i === 0) g.moveTo(px, py);
+            else g.lineTo(px, py);
+          }
+          g.closePath();
+          setFill(g, rgba(255, 204, 84, 0.88));
+          g.fill();
+          setStroke(g, rgb(196, 136, 36), 1.3);
+          g.stroke();
+          break;
+        }
+      }
+    }
+    setStroke(g, rgb(60, 48, 44), 1.6);
+    line(g, -3, y - 1, 3, y - 1);
+  }
+  function domeHat(g, cy, rx, ry, color) {
+    g.beginPath();
+    g.ellipse(0, cy, rx, ry, 0, Math.PI, Math.PI * 2);
+    g.closePath();
+    setFill(g, color);
+    g.fill();
+  }
+  function hat(g, kind) {
+    switch (kind) {
+      case "cap": {
+        const c = rgb(96, 66, 50);
+        domeHat(g, 30, 27, 19, c);
+        fillRRect(g, -27.5, 26, 55, 6, 4, mix(c, BLACK, 0.2));
+        fillEllipse(g, -12, 27.5, 46, 8, mix(c, BLACK, 0.3));
+        fillEllipse(g, -4, 15, 8, 10, rgb(246, 226, 196));
+        setStroke(g, mix(c, BLACK, 0.1), 1.2);
+        g.beginPath();
+        g.moveTo(0, 16);
+        g.quadraticCurveTo(-1.6, 20, 0, 24);
+        g.stroke();
+        break;
+      }
+      case "beret": {
+        const c = rgb(184, 64, 76);
+        g.save();
+        g.translate(-4, 21);
+        g.rotate(-0.18);
+        fillEllipse(g, -29, -10, 58, 19, c);
+        fillEllipse(g, -18, -9, 26, 7, mix(c, WHITE, 0.18));
+        fillRRect(g, -1.6, -15, 3.2, 7, 2, mix(c, BLACK, 0.2));
+        g.restore();
+        break;
+      }
+      case "beanie": {
+        const c = rgb(232, 180, 82);
+        domeHat(g, 31, 30, 22, c);
+        fillRRect(g, -30.5, 26, 61, 10, 5, mix(c, BLACK, 0.12));
+        setStroke(g, mix(c, BLACK, 0.22), 1);
+        for (let x = -26; x <= 26; x += 6.5) line(g, x, 28, x, 34);
+        setFill(g, mix(c, WHITE, 0.3));
+        circle(g, 0, 8, 7);
+        g.fill();
+        break;
+      }
+      case "bandana": {
+        const c = rgb(214, 84, 88);
+        g.beginPath();
+        g.ellipse(0, 36, 31.5, 23, 0, Math.PI, Math.PI * 2);
+        g.closePath();
+        setFill(g, c);
+        g.fill();
+        setFill(g, rgba(255, 255, 255, 0.85));
+        for (const [x, y] of [[-18, 30], [-6, 22], [8, 24], [20, 31], [-2, 32], [12, 33], [-14, 22]]) {
+          circle(g, x, y, 1.6);
+          g.fill();
+        }
+        polyPath(g, [[29, 32], [39, 26], [37, 37]], true);
+        setFill(g, c);
+        g.fill();
+        polyPath(g, [[29, 34], [37, 42], [31, 44]], true);
+        g.fill();
+        break;
+      }
+      case "bow": {
+        const c = rgb(236, 100, 128);
+        g.save();
+        g.translate(18, 19);
+        g.rotate(0.25);
+        polyPath(g, [[0, 0], [-12, -8], [-12, 8]], true);
+        setFill(g, c);
+        g.fill();
+        polyPath(g, [[0, 0], [12, -8], [12, 8]], true);
+        g.fill();
+        setFill(g, mix(c, BLACK, 0.15));
+        circle(g, 0, 0, 3.6);
+        g.fill();
+        g.restore();
+        break;
+      }
+      case "flowers": {
+        const petals = [rgb(246, 172, 192), rgb(255, 250, 244), rgb(198, 170, 236)];
+        for (let i = 0; i < 7; i++) {
+          const a = -2.78 + i * 2.4 / 6;
+          const px = Math.cos(a) * 28;
+          const py = HEAD_Y + Math.sin(a) * 26;
+          if (i < 6) {
+            const b = a + 0.2;
+            g.save();
+            g.translate(Math.cos(b) * 29, HEAD_Y + Math.sin(b) * 27);
+            g.rotate(b + Math.PI / 2);
+            fillEllipse(g, -4, -2, 8, 4, rgb(110, 168, 98));
+            g.restore();
+          }
+          setFill(g, petals[i % petals.length]);
+          for (let k = 0; k < 5; k++) {
+            const pa = k * Math.PI * 2 / 5;
+            circle(g, px + Math.cos(pa) * 3.6, py + Math.sin(pa) * 3.6, 3.3);
+            g.fill();
+          }
+          setFill(g, rgb(250, 206, 92));
+          circle(g, px, py, 2.4);
+          g.fill();
+        }
+        break;
+      }
+      case "crown": {
+        const gold = rgb(242, 196, 82);
+        polyPath(g, [[-15, 24], [-16, 8], [-8, 16], [0, 4], [8, 16], [16, 8], [15, 24]], true);
+        setFill(g, gold);
+        g.fill();
+        setStroke(g, rgb(198, 146, 40), 1.4);
+        g.stroke();
+        fillRRect(g, -15, 20, 30, 5, 2, mix(gold, BLACK, 0.12));
+        setFill(g, rgb(214, 70, 92));
+        circle(g, 0, 15, 2.6);
+        g.fill();
+        setFill(g, rgb(90, 150, 220));
+        circle(g, -9, 18.5, 1.8);
+        g.fill();
+        circle(g, 9, 18.5, 1.8);
+        g.fill();
+        break;
+      }
+    }
   }
 
   // src/data.ts
@@ -233,130 +1032,6 @@
     };
   }
 
-  // src/gfx.ts
-  var SANS = `"Avenir Next", "Segoe UI", "Helvetica Neue", Roboto, Arial, sans-serif`;
-  var SERIF = `Georgia, "Iowan Old Style", "Times New Roman", serif`;
-  function font(size, bold = true, serif = false) {
-    return `${bold ? "bold " : ""}${size}px ${serif ? SERIF : SANS}`;
-  }
-  function italic(size) {
-    return `italic ${size}px ${SERIF}`;
-  }
-  function setFill(g, c) {
-    g.fillStyle = typeof c === "string" ? c : css(c);
-  }
-  function setStroke(g, c, width = 1, round = true) {
-    g.strokeStyle = typeof c === "string" ? c : css(c);
-    g.lineWidth = width;
-    g.lineCap = round ? "round" : "butt";
-    g.lineJoin = round ? "round" : "miter";
-  }
-  function ellipsePath(g, x, y, w, h) {
-    g.beginPath();
-    g.ellipse(x + w / 2, y + h / 2, Math.abs(w / 2), Math.abs(h / 2), 0, 0, Math.PI * 2);
-  }
-  function fillEllipse(g, x, y, w, h, c) {
-    if (c !== void 0) setFill(g, c);
-    ellipsePath(g, x, y, w, h);
-    g.fill();
-  }
-  function strokeEllipse(g, x, y, w, h) {
-    ellipsePath(g, x, y, w, h);
-    g.stroke();
-  }
-  function fillCircle(g, cx, cy, r, c) {
-    fillEllipse(g, cx - r, cy - r, r * 2, r * 2, c);
-  }
-  function rrectPath(g, x, y, w, h, arc) {
-    const r = Math.max(0, Math.min(arc / 2, Math.abs(w) / 2, Math.abs(h) / 2));
-    g.beginPath();
-    g.moveTo(x + r, y);
-    g.lineTo(x + w - r, y);
-    g.arcTo(x + w, y, x + w, y + r, r);
-    g.lineTo(x + w, y + h - r);
-    g.arcTo(x + w, y + h, x + w - r, y + h, r);
-    g.lineTo(x + r, y + h);
-    g.arcTo(x, y + h, x, y + h - r, r);
-    g.lineTo(x, y + r);
-    g.arcTo(x, y, x + r, y, r);
-    g.closePath();
-  }
-  function fillRRect(g, x, y, w, h, arc, c) {
-    if (c !== void 0) setFill(g, c);
-    rrectPath(g, x, y, w, h, arc);
-    g.fill();
-  }
-  function strokeRRect(g, x, y, w, h, arc) {
-    rrectPath(g, x, y, w, h, arc);
-    g.stroke();
-  }
-  function fillRect(g, x, y, w, h, c) {
-    if (c !== void 0) setFill(g, c);
-    g.fillRect(x, y, w, h);
-  }
-  function line(g, x1, y1, x2, y2) {
-    g.beginPath();
-    g.moveTo(x1, y1);
-    g.lineTo(x2, y2);
-    g.stroke();
-  }
-  function polyPath(g, points, close = false) {
-    g.beginPath();
-    points.forEach(([x, y], i) => i === 0 ? g.moveTo(x, y) : g.lineTo(x, y));
-    if (close) g.closePath();
-  }
-  function strokeArc(g, x, y, w, h, startDeg, extentDeg) {
-    const a0 = -startDeg * Math.PI / 180;
-    const a1 = -(startDeg + extentDeg) * Math.PI / 180;
-    g.beginPath();
-    g.ellipse(x + w / 2, y + h / 2, Math.abs(w / 2), Math.abs(h / 2), 0, a0, a1, extentDeg > 0);
-    g.stroke();
-  }
-  function gradientRect(g, x, y, w, h, y0, a, y1, b) {
-    const grad = g.createLinearGradient(0, y0, 0, y1);
-    grad.addColorStop(0, css(a));
-    grad.addColorStop(1, css(b));
-    g.fillStyle = grad;
-    g.fillRect(x, y, w, h);
-  }
-  function textWidth(g, text2, f) {
-    g.font = f;
-    return g.measureText(text2).width;
-  }
-  function text(g, s, x, y, f, c) {
-    g.font = f;
-    setFill(g, c);
-    g.textAlign = "left";
-    g.fillText(s, x, y);
-  }
-  function centered(g, s, cx, y, f, c) {
-    g.font = f;
-    setFill(g, c);
-    g.textAlign = "center";
-    g.fillText(s, cx, y);
-    g.textAlign = "left";
-  }
-  function rightAligned(g, s, rx, y, f, c) {
-    g.font = f;
-    setFill(g, c);
-    g.textAlign = "right";
-    g.fillText(s, rx, y);
-    g.textAlign = "left";
-  }
-  function fontSize(f) {
-    const m = /(\d+(?:\.\d+)?)px/.exec(f);
-    return m ? Number(m[1]) : 12;
-  }
-  function fit(g, s, f, maxWidth) {
-    let size = fontSize(f);
-    let current = f;
-    while (size > 8 && textWidth(g, s, current) > maxWidth) {
-      size -= 0.5;
-      current = f.replace(/\d+(?:\.\d+)?px/, `${size}px`);
-    }
-    return current;
-  }
-
   // src/art.ts
   function easeOut(t) {
     t = Math.max(0, Math.min(1, t));
@@ -466,8 +1141,8 @@
     g.save();
     g.translate(cx, bottom);
     g.scale(scale * pop, scale * pop);
-    const body = glass ? glassBody : mugBody;
-    const inside = glass ? glassInside : mugInside;
+    const body2 = glass ? glassBody : mugBody;
+    const inside2 = glass ? glassInside : mugInside;
     const insideTop = glass ? -166 : -122;
     const insideHeight = -7 - insideTop;
     const capacity = glass ? 3.6 : 4;
@@ -479,13 +1154,13 @@
       strokeEllipse(g, 30, -108, 58, 74);
     }
     setFill(g, rgb(255, 255, 255, 120));
-    body(g);
+    body2(g);
     g.fill();
     const layers = drink.layers;
     const total = layers.reduce((sum, l) => sum + l.ingredient.volume, 0);
     const unit = insideHeight * 0.86 / Math.max(capacity, total);
     g.save();
-    inside(g);
+    inside2(g);
     g.clip();
     let y = -7;
     const blend = drink.blend;
@@ -553,7 +1228,7 @@
     }
     g.restore();
     setStroke(g, rgb(150, 178, 186, 200), 3);
-    body(g);
+    body2(g);
     g.stroke();
     fillRRect(g, -44, insideTop + 14, 8, insideHeight * 0.65, 8, rgb(255, 255, 255, 140));
     setStroke(g, rgb(255, 255, 255, 220), 2, false);
@@ -773,8 +1448,8 @@
     fillCircle(g, cx, cy, r, pale ? rgb(226, 238, 240) : mix(item.color, WHITE, 0.72));
     g.translate(cx, cy);
     g.scale(r / 20, r / 20);
-    const outline = mix(item.color, BLACK, 0.45);
-    setStroke(g, outline, 2);
+    const outline2 = mix(item.color, BLACK, 0.45);
+    setStroke(g, outline2, 2);
     switch (item.id) {
       case "MUG":
         strokeEllipse(g, 5, -6, 10, 12);
@@ -888,12 +1563,251 @@
         g.closePath();
         setFill(g, item.color);
         g.fill();
-        setStroke(g, outline, 2);
+        setStroke(g, outline2, 2);
         g.stroke();
         fillEllipse(g, -6, 2, 5, 7, rgb(255, 255, 255, 150));
     }
     g.restore();
   }
+
+  // src/audio.ts
+  var SETTINGS_KEY = "mallow-mint-cafe-settings";
+  var CHORDS = [[53, 57, 60, 64], [52, 55, 59, 62], [50, 53, 57, 60], [48, 52, 55, 59]];
+  var MELODY = [72, 74, 76, 79, 81, 84];
+  var BEAT = 60 / 76;
+  function hz(note) {
+    return 440 * Math.pow(2, (note - 69) / 12);
+  }
+  function seeded(seed) {
+    let s = seed * 9301 + 49297;
+    return () => {
+      s = (s * 9301 + 49297) % 233280;
+      return s / 233280;
+    };
+  }
+  var GameAudio = class {
+    constructor() {
+      this.musicOn = true;
+      this.soundOn = true;
+      this.ctx = null;
+      this.sfxBus = null;
+      this.musicBus = null;
+      this.noise = null;
+      this.nextBar = 0;
+      this.bar = 0;
+      this.timer = null;
+      try {
+        const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? "{}");
+        this.musicOn = saved.music !== false;
+        this.soundOn = saved.sound !== false;
+      } catch {
+      }
+    }
+    /** Starts audio. Must be called from a click or key press. */
+    unlock() {
+      if (!this.ctx) {
+        const Ctor = window.AudioContext ?? window.webkitAudioContext;
+        if (!Ctor) return;
+        try {
+          this.ctx = new Ctor();
+        } catch {
+          return;
+        }
+        const master = this.ctx.createGain();
+        master.gain.value = 0.9;
+        master.connect(this.ctx.destination);
+        this.sfxBus = this.ctx.createGain();
+        this.sfxBus.gain.value = 0.5;
+        this.sfxBus.connect(master);
+        const warm = this.ctx.createBiquadFilter();
+        warm.type = "lowpass";
+        warm.frequency.value = 2400;
+        warm.connect(master);
+        this.musicBus = this.ctx.createGain();
+        this.musicBus.gain.value = this.musicOn ? 0.16 : 0;
+        this.musicBus.connect(warm);
+        const length = this.ctx.sampleRate;
+        this.noise = this.ctx.createBuffer(1, length, this.ctx.sampleRate);
+        const data = this.noise.getChannelData(0);
+        for (let i = 0; i < length; i++) data[i] = Math.random() * 2 - 1;
+      }
+      if (this.ctx.state === "suspended") void this.ctx.resume();
+      if (this.timer === null) {
+        this.nextBar = this.ctx.currentTime + 0.1;
+        this.timer = window.setInterval(() => this.scheduleMusic(), 200);
+      }
+    }
+    toggleMusic() {
+      this.musicOn = !this.musicOn;
+      if (this.ctx && this.musicBus) {
+        this.musicBus.gain.setTargetAtTime(this.musicOn ? 0.16 : 0, this.ctx.currentTime, 0.2);
+      }
+      this.saveSettings();
+    }
+    toggleSound() {
+      this.soundOn = !this.soundOn;
+      this.saveSettings();
+    }
+    saveSettings() {
+      try {
+        localStorage.setItem(SETTINGS_KEY, JSON.stringify({ music: this.musicOn, sound: this.soundOn }));
+      } catch {
+      }
+    }
+    // ------------------------------------------------------------------ building blocks
+    /** A note with a quick attack and an exponential fade. */
+    tone(freq, at, dur, type, gain, bus, glideTo, attack = 5e-3) {
+      const ctx = this.ctx;
+      const osc = ctx.createOscillator();
+      const env = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, at);
+      if (glideTo) osc.frequency.exponentialRampToValueAtTime(glideTo, at + dur);
+      env.gain.setValueAtTime(1e-4, at);
+      env.gain.exponentialRampToValueAtTime(gain, at + attack);
+      env.gain.exponentialRampToValueAtTime(1e-4, at + dur);
+      osc.connect(env);
+      env.connect(bus);
+      osc.start(at);
+      osc.stop(at + dur + 0.05);
+    }
+    /** Filtered noise: pours, whooshes, thuds and hi-hats. */
+    hiss(at, dur, type, freq, gain, bus, sweepTo, q = 1) {
+      const ctx = this.ctx;
+      const src = ctx.createBufferSource();
+      src.buffer = this.noise;
+      src.loop = true;
+      const filter = ctx.createBiquadFilter();
+      filter.type = type;
+      filter.frequency.setValueAtTime(freq, at);
+      if (sweepTo) filter.frequency.exponentialRampToValueAtTime(sweepTo, at + dur);
+      filter.Q.value = q;
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(1e-4, at);
+      env.gain.exponentialRampToValueAtTime(gain, at + Math.min(0.04, dur / 3));
+      env.gain.exponentialRampToValueAtTime(1e-4, at + dur);
+      src.connect(filter);
+      filter.connect(env);
+      env.connect(bus);
+      src.start(at, Math.random() * 0.5);
+      src.stop(at + dur + 0.05);
+    }
+    chime(notes, at, gap, gain, bus) {
+      notes.forEach((n, i) => {
+        this.tone(hz(n), at + i * gap, 0.7, "sine", gain, bus);
+        this.tone(hz(n) * 2, at + i * gap, 0.3, "triangle", gain * 0.18, bus);
+      });
+    }
+    // ------------------------------------------------------------------ effects
+    play(name) {
+      if (!this.soundOn || !this.ctx || !this.sfxBus || this.ctx.state !== "running") return;
+      const t = this.ctx.currentTime + 0.01;
+      const bus = this.sfxBus;
+      switch (name) {
+        case "click":
+          this.tone(1200, t, 0.05, "sine", 0.12, bus);
+          break;
+        case "cup":
+          this.tone(440, t, 0.12, "sine", 0.35, bus, 300);
+          this.hiss(t, 0.03, "highpass", 3e3, 0.08, bus);
+          break;
+        case "plate":
+          this.tone(920, t, 0.3, "triangle", 0.16, bus);
+          this.tone(1380, t, 0.22, "sine", 0.1, bus);
+          break;
+        case "pour":
+          this.hiss(t, 0.42, "bandpass", 650, 0.32, bus, 1150, 1.4);
+          break;
+        case "ice":
+          for (let i = 0; i < 3; i++) this.tone(2300 + Math.random() * 1200, t + i * 0.065, 0.14, "triangle", 0.12, bus);
+          break;
+        case "sprinkle":
+          for (let i = 0; i < 5; i++) this.tone(3e3 + Math.random() * 2200, t + i * 0.04, 0.09, "sine", 0.05, bus);
+          break;
+        case "oven":
+          this.hiss(t, 0.55, "lowpass", 300, 0.3, bus, 1400);
+          this.tone(170, t, 0.5, "sine", 0.12, bus);
+          break;
+        case "trash":
+          this.hiss(t, 0.2, "lowpass", 500, 0.4, bus);
+          this.tone(95, t, 0.18, "sine", 0.4, bus, 60);
+          break;
+        case "nope":
+          this.tone(240, t, 0.12, "triangle", 0.18, bus, 200);
+          break;
+        case "perfect":
+          this.chime([84, 88, 91, 96], t, 0.07, 0.2, bus);
+          this.coin(t + 0.3);
+          break;
+        case "good":
+          this.chime([88, 91], t, 0.08, 0.16, bus);
+          this.coin(t + 0.18);
+          break;
+        case "wrong":
+          this.tone(330, t, 0.16, "triangle", 0.22, bus);
+          this.tone(247, t + 0.14, 0.26, "triangle", 0.22, bus);
+          break;
+        case "door":
+          this.tone(1568, t, 1.1, "sine", 0.1, bus);
+          this.tone(2093, t, 0.6, "sine", 0.04, bus);
+          this.tone(1319, t + 0.16, 1.2, "sine", 0.09, bus);
+          break;
+        case "walkout":
+          this.tone(220, t, 0.4, "sawtooth", 0.06, bus, 130);
+          break;
+        case "buy":
+          this.hiss(t, 0.07, "bandpass", 3200, 0.2, bus, void 0, 3);
+          this.coin(t + 0.05);
+          this.coin(t + 0.16);
+          break;
+        case "equip":
+          this.chime([91, 96], t, 0.06, 0.1, bus);
+          for (let i = 0; i < 4; i++) this.tone(3600 + Math.random() * 1600, t + 0.08 + i * 0.04, 0.08, "sine", 0.04, bus);
+          break;
+        case "close":
+          this.chime([79, 76, 72, 67], t, 0.22, 0.16, bus);
+          break;
+      }
+    }
+    coin(at) {
+      this.tone(988, at, 0.07, "square", 0.05, this.sfxBus);
+      this.tone(1319, at + 0.07, 0.32, "square", 0.05, this.sfxBus);
+    }
+    // ------------------------------------------------------------------ music
+    /** Keeps about a second of music queued ahead of the clock. */
+    scheduleMusic() {
+      const ctx = this.ctx;
+      if (!ctx || !this.musicBus || ctx.state !== "running") return;
+      if (this.nextBar < ctx.currentTime - 0.5) this.nextBar = ctx.currentTime + 0.1;
+      while (this.nextBar < ctx.currentTime + 1.2) {
+        if (this.musicOn) this.scheduleBar(this.nextBar, this.bar);
+        this.nextBar += BEAT * 4;
+        this.bar++;
+      }
+    }
+    scheduleBar(at, bar) {
+      const bus = this.musicBus;
+      const chord = CHORDS[bar % CHORDS.length];
+      for (const [beat, level] of [[0, 0.09], [1.5, 0.05]]) {
+        for (const n of chord) {
+          this.tone(hz(n), at + beat * BEAT, 2.2, "sine", level, bus, void 0, 0.02);
+          this.tone(hz(n) * 2, at + beat * BEAT, 0.8, "triangle", level * 0.15, bus, void 0, 0.02);
+        }
+      }
+      this.tone(hz(chord[0] - 12), at, BEAT * 1.8, "sine", 0.22, bus, void 0, 0.03);
+      this.tone(hz(chord[0] - 12), at + BEAT * 2.5, BEAT * 1.2, "sine", 0.16, bus, void 0, 0.03);
+      const rand = seeded(bar);
+      for (let step = 0; step < 8; step++) {
+        if (rand() < (bar % 8 < 4 ? 0.22 : 0.34)) {
+          const n = MELODY[Math.floor(rand() * MELODY.length)];
+          this.tone(hz(n), at + step * BEAT * 0.5, 0.9, "sine", 0.05, bus, void 0, 0.01);
+        }
+      }
+      for (const beat of [0, 2.5]) this.tone(110, at + beat * BEAT, 0.25, "sine", 0.3, bus, 45);
+      for (const beat of [1, 3]) this.hiss(at + beat * BEAT, 0.16, "bandpass", 1800, 0.06, bus, void 0, 0.8);
+      for (let e = 0; e < 8; e++) this.hiss(at + e * BEAT * 0.5, 0.05, "highpass", 7e3, e % 2 ? 0.02 : 0.012, bus);
+    }
+  };
 
   // src/customer.ts
   var COUNTER_SCALE = 1.25;
@@ -901,24 +1815,6 @@
   var COUNTER_TOP = 168;
   var SEATED_TOP = 182;
   var OFFSTAGE_X = 1390;
-  var FUR_COLORS = [
-    rgb(190, 141, 103),
-    rgb(214, 174, 133),
-    rgb(154, 119, 91),
-    rgb(177, 154, 139),
-    rgb(221, 179, 147),
-    rgb(145, 127, 102),
-    rgb(236, 226, 214),
-    rgb(120, 104, 96)
-  ];
-  var OUTFIT_COLORS = [
-    rgb(112, 153, 113),
-    rgb(198, 132, 116),
-    rgb(108, 139, 165),
-    rgb(198, 157, 91),
-    rgb(145, 123, 164),
-    rgb(93, 145, 138)
-  ];
   var NAMES = [
     "Pip",
     "Mochi",
@@ -957,9 +1853,8 @@
       this.name = pick(NAMES);
       /** What was delivered to a seated guest, drawn on their table while they enjoy it. */
       this.tableItems = [];
-      this.fur = pick(FUR_COLORS);
-      this.outfit = pick(OUTFIT_COLORS);
-      this.earStyle = randInt(3);
+      /** Ears, fur, hair, hat and so on, picked at random so every guest looks different. */
+      this.look = randomGuest();
       this.x = OFFSTAGE_X + randInt(60);
       this.state = "entering";
       this.shake = 0;
@@ -1062,86 +1957,154 @@
     draw(g, time) {
       const grumpy = this.emote === "storm" || this.state === "waiting" && this.patienceFraction() < 0.3;
       const delighted = this.emote === "heart" && this.state !== "waiting";
-      drawAnimal(
+      drawCharacter(
         g,
         this.x + this.jitter(time),
         this.topY() + this.bob(),
         this.scale(),
-        this.fur,
-        this.outfit,
-        this.earStyle,
-        grumpy,
-        delighted,
-        time,
-        this.x
+        this.look,
+        { mood: grumpy ? "grumpy" : delighted ? "delighted" : "normal", time, seed: this.x }
       );
     }
   };
-  function drawAnimal(g, cx, top, scale, fur, outfit, earStyle, grumpy, delighted, time, seed) {
-    g.save();
-    g.translate(cx, top);
-    g.scale(scale, scale);
-    setFill(g, rgb(73, 62, 51));
-    if (earStyle === 0) {
-      fillEllipse(g, -31, 5, 24, 34);
-      fillEllipse(g, 7, 5, 24, 34);
-    } else if (earStyle === 1) {
-      polyPath(g, [[-29, 30], [-23, -1], [-8, 28]], true);
-      g.fill();
-      polyPath(g, [[29, 30], [23, -1], [8, 28]], true);
-      g.fill();
-    } else {
-      fillRRect(g, -32, 7, 24, 28, 12);
-      fillRRect(g, 8, 7, 24, 28, 12);
-    }
-    setFill(g, fur);
-    if (earStyle === 1) {
-      polyPath(g, [[-26, 25], [-23, 6], [-13, 27]], true);
-      g.fill();
-      polyPath(g, [[26, 25], [23, 6], [13, 27]], true);
-      g.fill();
-    } else {
-      fillEllipse(g, -27, 11, 16, 19);
-      fillEllipse(g, 11, 11, 16, 19);
-    }
-    fillRRect(g, -25, 56, 50, 49, 18, outfit);
-    fillEllipse(g, -26, 25, 52, 48, rgb(255, 233, 207));
-    fillEllipse(g, -29, 14, 58, 52, fur);
-    fillEllipse(g, -23, 29, 46, 39, rgb(255, 233, 207));
-    const ink = rgb(71, 58, 49);
-    setStroke(g, ink, 1.9);
-    setFill(g, ink);
-    if (delighted) {
-      strokeArc(g, -15, 42, 7, 6, 0, 180);
-      strokeArc(g, 8, 42, 7, 6, 0, 180);
-    } else {
-      const blink = Math.floor(time * 10 + seed) % 37 === 0;
-      if (blink) {
-        line(g, -15, 45, -9, 45);
-        line(g, 9, 45, 15, 45);
-      } else {
-        fillEllipse(g, -14, 42, 5, 7);
-        fillEllipse(g, 9, 42, 5, 7);
-      }
-    }
-    setFill(g, rgb(226, 145, 130, grumpy ? 90 : 180));
-    fillEllipse(g, -22, 52, 9, 5);
-    fillEllipse(g, 13, 52, 9, 5);
-    const mouth = rgb(128, 74, 68);
-    fillEllipse(g, -3, 54, 6, 4, mouth);
-    setStroke(g, mouth, 1.7);
-    if (grumpy) {
-      strokeArc(g, -5, 60, 10, 6, 0, 180);
-    } else {
-      strokeArc(g, -6, 56, 12, 8, 0, -180);
-    }
-    fillRRect(g, -8, 65, 16, 17, 7, rgb(255, 234, 207));
-    fillEllipse(g, -5, 68, 10, 4, rgb(109, 77, 55));
-    setStroke(g, rgb(249, 242, 222), 1.7);
-    line(g, -17, 89, -12, 98);
-    line(g, 17, 89, 12, 98);
-    g.restore();
+
+  // src/customizer.ts
+  function inside(r, px, py) {
+    return px >= r.x && px < r.x + r.w && py >= r.y && py < r.y + r.h;
   }
+  var INK2 = rgb(69, 61, 52);
+  var SOFT_INK = rgb(128, 112, 94);
+  var LINE = rgb(226, 210, 184);
+  var GREEN = rgb(88, 140, 98);
+  var ORANGE = rgb(220, 146, 70);
+  var WOOD = rgb(86, 60, 42);
+  var Customizer = class {
+    constructor() {
+      this.part = "ears";
+    }
+    tab(i, ox, oy) {
+      return { x: ox + 270 + i % 4 * 114, y: oy + Math.floor(i / 4) * 42, w: 106, h: 34 };
+    }
+    chip(j, ox, oy) {
+      return { x: ox + 270 + j % 5 * 92, y: oy + 96 + Math.floor(j / 5) * 92, w: 84, h: 84 };
+    }
+    surprise(ox, oy) {
+      return { x: ox + 40, y: oy + 272, w: 170, h: 40 };
+    }
+    chipAt(px, py, ox, oy) {
+      const options = OPTIONS[this.part];
+      for (let j = 0; j < options.length; j++) {
+        if (inside(this.chip(j, ox, oy), px, py)) return options[j];
+      }
+      return null;
+    }
+    wantsHand(px, py, ox, oy) {
+      return this.chipAt(px, py, ox, oy) !== null || inside(this.surprise(ox, oy), px, py) || PARTS.some((_, i) => inside(this.tab(i, ox, oy), px, py));
+    }
+    press(px, py, ox, oy, p) {
+      for (let i = 0; i < PARTS.length; i++) {
+        if (inside(this.tab(i, ox, oy), px, py)) {
+          this.part = PARTS[i].id;
+          return { sound: "click" };
+        }
+      }
+      if (inside(this.surprise(ox, oy), px, py)) {
+        for (const { id: part } of PARTS) {
+          const owned = OPTIONS[part].filter((o) => p.ownsOption(part, o.id));
+          p.barista[part] = owned[Math.floor(Math.random() * owned.length)].id;
+        }
+        p.save();
+        return { sound: "equip" };
+      }
+      const picked = this.chipAt(px, py, ox, oy);
+      if (!picked) return null;
+      if (p.barista[this.part] === picked.id) return { sound: "click" };
+      if (!p.ownsOption(this.part, picked.id)) {
+        if (p.coins < picked.cost) {
+          return { sound: "nope", note: `You need $${picked.cost} for the ${picked.label.toLowerCase()}.` };
+        }
+        p.coins -= picked.cost;
+        p.wardrobe.add(`${this.part}:${picked.id}`);
+        p.barista[this.part] = picked.id;
+        p.save();
+        return { sound: "buy", note: `Bought the ${picked.label.toLowerCase()}! Looking good.` };
+      }
+      p.barista[this.part] = picked.id;
+      p.save();
+      return { sound: "equip" };
+    }
+    draw(g, ox, oy, p, time, mx, my) {
+      const hovered = this.chipAt(mx, my, ox, oy);
+      const tryOn = { ...p.barista };
+      if (hovered) tryOn[this.part] = hovered.id;
+      drawPortrait(g, ox + 125, oy + 132, 112, resolve(tryOn), {
+        time,
+        seed: 5,
+        apron: true,
+        bg: rgb(250, 240, 222),
+        ring: LINE,
+        mood: hovered && !p.ownsOption(this.part, hovered.id) ? "delighted" : "normal"
+      });
+      if (hovered && !p.ownsOption(this.part, hovered.id)) {
+        fillRRect(g, ox + 75, oy + 14, 100, 24, 24, rgb(60, 40, 28, 170));
+        centered(g, "Trying on", ox + 125, oy + 31, font(11), WHITE);
+      }
+      const s = this.surprise(ox, oy);
+      const over = inside(s, mx, my);
+      fillRRect(g, s.x, s.y + 3, s.w, s.h, 26, mix(ORANGE, BLACK, 0.28));
+      fillRRect(g, s.x, s.y - (over ? 2 : 0), s.w, s.h, 26, over ? mix(ORANGE, WHITE, 0.12) : ORANGE);
+      centered(g, "Surprise me!", s.x + s.w / 2, s.y + 26 - (over ? 2 : 0), font(15), WHITE);
+      PARTS.forEach((part, i) => {
+        const r = this.tab(i, ox, oy);
+        const active = part.id === this.part;
+        const hover = inside(r, mx, my);
+        fillRRect(g, r.x, r.y, r.w, r.h, 18, active ? WOOD : hover ? rgb(226, 206, 178) : rgb(240, 226, 204));
+        centered(g, part.title, r.x + r.w / 2, r.y + 22, font(13), active ? WHITE : INK2);
+      });
+      OPTIONS[this.part].forEach((o, j) => {
+        const r = this.chip(j, ox, oy);
+        const using = p.barista[this.part] === o.id;
+        const owned2 = p.ownsOption(this.part, o.id);
+        const hover = hovered === o;
+        fillRRect(g, r.x, r.y + 3, r.w, r.h, 18, rgb(60, 40, 25, 30));
+        fillRRect(g, r.x, r.y - (hover ? 2 : 0), r.w, r.h, 18, hover ? rgb(255, 246, 230) : WHITE);
+        const look = resolve({ ...p.barista, [this.part]: o.id });
+        g.save();
+        if (!owned2 && p.coins < o.cost) g.globalAlpha *= 0.6;
+        drawPortrait(g, r.x + r.w / 2, r.y + r.h / 2 - (hover ? 2 : 0), 34, look, { time, seed: j * 7, apron: true, ring: null });
+        g.restore();
+        if (o.color) this.swatch(g, r.x + 12, r.y + 12, o.color);
+        setStroke(g, using ? GREEN : LINE, using ? 3 : 1.4, false);
+        strokeRRect(g, r.x, r.y - (hover ? 2 : 0), r.w, r.h, 18);
+        if (using) {
+          fillEllipse(g, r.x + r.w - 20, r.y + 4, 16, 16, GREEN);
+          setStroke(g, WHITE, 2);
+          g.beginPath();
+          g.moveTo(r.x + r.w - 16, r.y + 12);
+          g.lineTo(r.x + r.w - 13, r.y + 15);
+          g.lineTo(r.x + r.w - 8, r.y + 9);
+          g.stroke();
+        } else if (!owned2) {
+          const affordable = p.coins >= o.cost;
+          fillRRect(g, r.x + r.w / 2 - 22, r.y + r.h - 20, 44, 18, 18, affordable ? ORANGE : rgb(196, 184, 168));
+          centered(g, `$${o.cost}`, r.x + r.w / 2, r.y + r.h - 7, font(11), WHITE);
+        }
+      });
+      const info = hovered ?? OPTIONS[this.part].find((o) => o.id === p.barista[this.part]);
+      const owned = p.ownsOption(this.part, info.id);
+      const status = p.barista[this.part] === info.id ? "wearing it" : owned ? "click to wear" : p.coins >= info.cost ? `$${info.cost} \xB7 click to buy` : `$${info.cost} \xB7 keep saving!`;
+      const line2 = `${info.label}  \xB7  ${status}`;
+      text(g, line2, ox + 270, oy + 300, fit(g, line2, font(14), 450), owned ? INK2 : SOFT_INK);
+      text(g, `You have $${p.coins} to spend on outfits`, ox + 270, oy + 322, font(12, false), SOFT_INK);
+    }
+    swatch(g, cx, cy, c) {
+      fillEllipse(g, cx - 7, cy - 7, 14, 14, c);
+      setStroke(g, alpha(mix(c, BLACK, 0.4), 0.6), 1.2, false);
+      g.beginPath();
+      g.arc(cx, cy, 7, 0, Math.PI * 2);
+      g.stroke();
+    }
+  };
 
   // src/drink.ts
   var POUR_SECONDS = 0.32;
@@ -1275,6 +2238,10 @@
       /** Decorations bought (free ones are always owned) and the one shown in each category. */
       this.decor = /* @__PURE__ */ new Set();
       this.look = defaultLook();
+      /** How the player's barista looks, one option id per part. */
+      this.barista = { ...DEFAULT_BARISTA };
+      /** Paid outfit pieces the player owns, as "part:id". */
+      this.wardrobe = /* @__PURE__ */ new Set();
       /** A shift that was saved part-way through, so Continue can pick it back up. */
       this.inShift = false;
       this.shiftTime = 0;
@@ -1304,6 +2271,10 @@
     menu() {
       return RECIPES.filter((r) => this.canMake(r));
     }
+    ownsOption(part, id) {
+      const o = option(part, id);
+      return o !== void 0 && (o.cost === 0 || this.wardrobe.has(`${part}:${id}`));
+    }
     ownsDecor(d) {
       return d.cost === 0 || this.decor.has(d);
     }
@@ -1313,7 +2284,7 @@
       return Math.min(MAX_COZINESS, total);
     }
     isFresh() {
-      return this.day <= 1 && this.totalServed === 0 && this.coins === 0 && this.owned.size === 0 && !this.inShift && !this.waitress && this.decor.size === 0;
+      return this.day <= 1 && this.totalServed === 0 && this.coins === 0 && this.owned.size === 0 && !this.inShift && !this.waitress && this.decor.size === 0 && this.wardrobe.size === 0;
     }
     save() {
       const data = {
@@ -1325,6 +2296,8 @@
         waitress: this.waitress,
         decor: [...this.decor].map((d) => d.id),
         look: Object.values(this.look).map((d) => d.id),
+        barista: this.barista,
+        wardrobe: [...this.wardrobe],
         inShift: this.inShift,
         shift: this.inShift ? {
           time: this.shiftTime,
@@ -1372,6 +2345,14 @@
         for (const id of data.look ?? []) {
           const d = decorById(id);
           if (d && progress.ownsDecor(d)) progress.look[d.category] = d;
+        }
+        for (const key of data.wardrobe ?? []) {
+          const [part, id] = String(key).split(":");
+          if (part in OPTIONS && option(part, id)) progress.wardrobe.add(`${part}:${id}`);
+        }
+        for (const part of Object.keys(OPTIONS)) {
+          const id = data.barista?.[part];
+          if (typeof id === "string" && progress.ownsOption(part, id)) progress.barista[part] = id;
         }
         if (data.inShift && data.shift) {
           progress.inShift = true;
@@ -1761,8 +2742,16 @@
   // src/waitress.ts
   var WAITRESS_HOME_X = 866;
   var TOP = 174;
-  var FUR = rgb(238, 204, 166);
-  var OUTFIT = rgb(72, 98, 124);
+  var LOOK = resolve({
+    ears: "pup",
+    fur: "cream",
+    eyes: "lashes",
+    hair: "bangs",
+    hairColor: "chestnut",
+    hat: "bow",
+    glasses: "none",
+    outfit: "navy"
+  });
   var Waitress = class {
     constructor() {
       this.queue = [];
@@ -1815,20 +2804,10 @@
     }
   };
   function drawWaitress(g, cx, top, scale, time, tray) {
-    drawAnimal(g, cx, top, scale, FUR, OUTFIT, 2, false, false, time, 3);
+    drawCharacter(g, cx, top, scale, LOOK, { time, seed: 3, apron: true });
     g.save();
     g.translate(cx, top);
     g.scale(scale, scale);
-    fillRRect(g, -17, 74, 34, 32, 10, rgb(255, 252, 246));
-    setStroke(g, rgb(220, 206, 186), 1.5, false);
-    strokeRRect(g, -17, 74, 34, 32, 10);
-    fillRRect(g, -9, 86, 18, 9, 4, rgb(220, 206, 186));
-    setFill(g, rgb(214, 92, 98));
-    polyPath(g, [[0, 13], [-11, 6], [-11, 20]], true);
-    g.fill();
-    polyPath(g, [[0, 13], [11, 6], [11, 20]], true);
-    g.fill();
-    fillEllipse(g, -3.5, 9.5, 7, 7);
     if (tray && tray.length > 0) {
       fillEllipse(g, 18, 66, 46, 10, rgb(176, 180, 184));
       fillEllipse(g, 18, 64, 46, 9, rgb(210, 214, 218));
@@ -1853,13 +2832,13 @@
   }
   var DRINK_TAB = { x: 826, y: 374, w: 208, h: 30 };
   var DESSERT_TAB = { x: 1042, y: 374, w: 208, h: 30 };
-  var INK = rgb(69, 61, 52);
-  var SOFT_INK = rgb(128, 112, 94);
+  var INK3 = rgb(69, 61, 52);
+  var SOFT_INK2 = rgb(128, 112, 94);
   var CREAM = rgb(255, 249, 236);
   var PAPER = rgb(255, 252, 245);
-  var LINE = rgb(226, 210, 184);
-  var GREEN = rgb(88, 140, 98);
-  var ORANGE = rgb(220, 146, 70);
+  var LINE2 = rgb(226, 210, 184);
+  var GREEN2 = rgb(88, 140, 98);
+  var ORANGE2 = rgb(220, 146, 70);
   var RED = rgb(198, 90, 76);
   var GOLD = rgb(236, 186, 76);
   var MUTED = rgb(150, 128, 104);
@@ -1886,11 +2865,24 @@
       this.action = action;
       this.enabled = true;
       this.visible = true;
+      /** Drawn by its screen rather than by drawButton. */
+      this.custom = false;
       this.hover = 0;
     }
     hit(mx, my) {
       return this.visible && this.enabled && contains(this, mx, my);
     }
+  };
+  var INGREDIENT_SOUND = {
+    cup: "cup",
+    plate: "plate",
+    liquid: "pour",
+    foam: "pour",
+    ice: "ice",
+    topping: "sprinkle",
+    garnish: "sprinkle",
+    pastry: "plate",
+    warm: "oven"
   };
   function tileRect(item) {
     const col = item.position % 4;
@@ -1932,6 +2924,8 @@
   var Game = class {
     constructor() {
       this.progress = Progress.load();
+      this.audio = new GameAudio();
+      this.customizer = new Customizer();
       this.scene = "title";
       this.time = 0;
       this.fadeIn = 1;
@@ -1969,7 +2963,7 @@
       this.pauseNote = "";
       this.pauseNoteTime = 0;
       this.message = "";
-      this.messageColor = INK;
+      this.messageColor = INK3;
       this.messageTime = 0;
       this.bannerTitle = "";
       this.bannerText = "";
@@ -1983,10 +2977,18 @@
       this.floats = [];
       this.flying = [];
       this.previews = /* @__PURE__ */ new Map();
+      /** "new" opens the café when done; "edit" goes back to the title. */
+      this.baristaMode = "new";
+      this.baristaMood = "normal";
+      this.baristaMoodTime = 0;
+      this.baristaHop = 0;
+      this.baristaSweat = 0;
       this.titleButtons = [];
       this.playButtons = [];
       this.pauseButtons = [];
       this.summaryButtons = [];
+      this.baristaButtons = [];
+      this.toggleButtons = [];
       this.buyButtons = /* @__PURE__ */ new Map();
       this.tabButtons = /* @__PURE__ */ new Map();
       this.displayCoins = this.progress.coins;
@@ -1997,51 +2999,63 @@
     // Setup
     // =====================================================================================
     buildButtons() {
-      this.continueButton = new Button(440, 548, 400, 56, "", GREEN, () => this.continueGame());
+      this.continueButton = new Button(440, 548, 400, 56, "", GREEN2, () => this.continueGame());
       this.newButton = new Button(440, 616, 400, 50, "New caf\xE9", MUTED, () => this.newGame());
-      this.titleButtons.push(this.continueButton, this.newButton);
+      this.myBaristaButton = new Button(1078, 14, 186, 56, "My barista", WOOD_DARK, () => this.openBarista("edit"));
+      this.myBaristaButton.custom = true;
+      this.titleButtons.push(this.continueButton, this.newButton, this.myBaristaButton);
+      this.baristaDoneButton = new Button(470, 560, 340, 54, "", GREEN2, () => this.finishBarista());
+      this.baristaBackButton = new Button(470, 626, 340, 44, "Back to title   [Esc]", MUTED, () => this.goTo(() => this.showTitle()));
+      this.baristaButtons.push(this.baristaDoneButton, this.baristaBackButton);
       this.trashButton = new Button(352, 726, 150, 50, "Trash", MUTED, () => this.trash());
-      this.serveButton = new Button(516, 726, 248, 50, "Serve", GREEN, () => this.serve());
+      this.serveButton = new Button(516, 726, 248, 50, "Serve", GREEN2, () => this.serve());
       this.playButtons.push(
         this.trashButton,
         this.serveButton,
         new Button(1180, 10, 84, 36, "Menu", rgb(120, 88, 64), () => this.openMenu())
       );
-      this.pauseButtons.push(new Button(490, 334, 300, 50, "Resume   [Esc]", GREEN, () => {
+      this.pauseButtons.push(new Button(490, 298, 300, 50, "Resume   [Esc]", GREEN2, () => {
         this.paused = false;
       }));
-      this.pauseButtons.push(new Button(490, 396, 300, 50, "Save game", rgb(96, 132, 160), () => {
+      this.pauseButtons.push(new Button(490, 360, 300, 50, "Save game", rgb(96, 132, 160), () => {
         this.saveShift();
         this.pauseNote = "Game saved! You can pick up right here later.";
         this.pauseNoteTime = 3;
       }));
-      this.closeEarlyButton = new Button(490, 458, 300, 50, "Close up early", ORANGE, () => this.closeEarly());
+      this.closeEarlyButton = new Button(490, 422, 300, 50, "Close up early", ORANGE2, () => this.closeEarly());
       this.pauseButtons.push(this.closeEarlyButton);
-      this.pauseButtons.push(new Button(490, 520, 300, 50, "Save & quit to title", MUTED, () => {
+      this.pauseButtons.push(new Button(490, 484, 300, 50, "Save & quit to title", MUTED, () => {
         this.saveShift();
         this.paused = false;
         this.goTo(() => this.showTitle());
       }));
+      const music = new Button(16, 14, 118, 34, "", MUTED, () => this.audio.toggleMusic());
+      const sound = new Button(142, 14, 118, 34, "", MUTED, () => this.audio.toggleSound());
+      this.titleButtons.push(music, sound);
+      const pauseMusic = new Button(490, 556, 145, 40, "", MUTED, () => this.audio.toggleMusic());
+      const pauseSound = new Button(645, 556, 145, 40, "", MUTED, () => this.audio.toggleSound());
+      this.pauseButtons.push(pauseMusic, pauseSound);
+      this.toggleButtons.push(music, pauseMusic, sound, pauseSound);
       let tabX = 530;
-      const tabs = [["upgrades", "Upgrades"], ["staff", "Staff"], ["decor", "Decorate"]];
+      const tabs = [["upgrades", "Upgrades"], ["staff", "Staff"], ["decor", "Decorate"], ["barista", "Barista"]];
       for (const [tab, label] of tabs) {
-        const button = new Button(tabX, 114, 150, 36, label, MUTED, () => {
+        const button = new Button(tabX, 114, 160, 36, label, MUTED, () => {
           this.shopTab = tab;
         });
         this.tabButtons.set(tab, button);
         this.summaryButtons.push(button);
-        tabX += 160;
+        tabX += 170;
       }
       let rowY = 164;
       for (const upgrade2 of UPGRADES) {
-        const buy = new Button(1104, rowY + 5, 108, 34, "", ORANGE, () => this.buy(upgrade2));
+        const buy = new Button(1104, rowY + 5, 108, 34, "", ORANGE2, () => this.buy(upgrade2));
         this.buyButtons.set(upgrade2, buy);
         this.summaryButtons.push(buy);
         rowY += 46;
       }
-      this.hireButton = new Button(760, 340, 250, 48, "", GREEN, () => this.toggleWaitress());
+      this.hireButton = new Button(760, 340, 250, 48, "", GREEN2, () => this.toggleWaitress());
       this.summaryButtons.push(this.hireButton);
-      this.openDayButton = new Button(72, 668, 366, 54, "", GREEN, () => this.goTo(() => this.startDay()));
+      this.openDayButton = new Button(72, 668, 366, 54, "", GREEN2, () => this.goTo(() => this.startDay()));
       this.summaryButtons.push(this.openDayButton);
       this.summaryButtons.push(new Button(
         72,
@@ -2107,6 +3121,10 @@
       this.messageTime -= dt;
       this.shopNoteTime -= dt;
       this.pauseNoteTime -= dt;
+      this.baristaMoodTime -= dt;
+      if (this.baristaMoodTime <= 0) this.baristaMood = "normal";
+      this.baristaHop = Math.max(0, this.baristaHop - dt * 2.2);
+      this.baristaSweat = Math.max(0, this.baristaSweat - dt * 0.8);
       this.cupHintFlash = Math.max(0, this.cupHintFlash - dt);
       this.plateHintFlash = Math.max(0, this.plateHintFlash - dt);
       for (const f of this.floats) f.age += dt;
@@ -2201,6 +3219,7 @@
       const spot = sit ? seat : slot;
       const spotX = sit ? SEAT_X[seat] : SLOT_X[slot];
       this.customers.push(new Customer(sit, spot, spotX, drinkOrder, dessertOrder, patience));
+      this.audio.play("door");
     }
     autoSelect() {
       let best = null;
@@ -2214,7 +3233,8 @@
     // =====================================================================================
     busyCarrying() {
       if (this.carrying > 0) {
-        this.say("Hang on, you're carrying an order to a table!", SOFT_INK);
+        this.say("Hang on, you're carrying an order to a table!", SOFT_INK2);
+        this.audio.play("nope");
         return true;
       }
       return false;
@@ -2225,35 +3245,39 @@
       if (this.busyCarrying()) return;
       if (!this.progress.isUnlocked(item)) {
         const from = unlockerOf(item);
-        this.say(`${item.label} comes with the ${from ? from.title : "next upgrade"}.`, SOFT_INK);
+        this.say(`${item.label} comes with the ${from ? from.title : "next upgrade"}.`, SOFT_INK2);
+        this.audio.play("nope");
         return;
       }
       const dessert = item.station === "desserts";
       const target = dessert ? this.plate : this.drink;
       if (isBase(item)) {
         if (target.hasCup) {
-          this.say(dessert ? "You already have a plate out. Trash it to start over." : "You're already holding a cup. Trash it to start over.", SOFT_INK);
+          this.say(dessert ? "You already have a plate out. Trash it to start over." : "You're already holding a cup. Trash it to start over.", SOFT_INK2);
           this.flash(dessert);
           return;
         }
         target.setCup(item);
         this.lastTouched = target;
+        this.audio.play(dessert ? "plate" : "cup");
         return;
       }
       if (!target.hasCup) {
-        this.say(dessert ? "Grab a plate first (5)." : "Grab a cup first: Mug (1) or Glass (2).", ORANGE);
+        this.say(dessert ? "Grab a plate first (5)." : "Grab a cup first: Mug (1) or Glass (2).", ORANGE2);
         this.flash(dessert);
         return;
       }
       if (target.isFull) {
-        this.say(dessert ? "That plate is full!" : "That cup is full!", ORANGE);
+        this.say(dessert ? "That plate is full!" : "That cup is full!", ORANGE2);
         this.flash(dessert);
         return;
       }
       target.add(item);
       this.lastTouched = target;
+      this.audio.play(INGREDIENT_SOUND[item.kind]);
     }
     flash(dessert) {
+      this.audio.play("nope");
       if (dessert) this.plateHintFlash = 1.2;
       else this.cupHintFlash = 1.2;
     }
@@ -2267,7 +3291,8 @@
       const target = this.trashTarget();
       if (!target) return;
       const isPlate = target === this.plate;
-      this.addFloat("Tossed", isPlate ? PLATE_X : CUP_X, ITEM_BOTTOM - 150, SOFT_INK, 15);
+      this.audio.play("trash");
+      this.addFloat("Tossed", isPlate ? PLATE_X : CUP_X, ITEM_BOTTOM - 150, SOFT_INK2, 15);
       if (isPlate) {
         this.plate = new Drink();
         this.lastTouched = this.drink;
@@ -2280,18 +3305,21 @@
       if (this.busyCarrying()) return;
       const guest = this.selected;
       if (!guest) {
-        this.say(this.customers.length === 0 ? "No one is waiting yet." : "Click a guest to choose who this is for.", SOFT_INK);
+        this.say(this.customers.length === 0 ? "No one is waiting yet." : "Click a guest to choose who this is for.", SOFT_INK2);
+        this.audio.play("nope");
         return;
       }
       const wantsDrink = guest.drinkOrder !== null;
       const wantsDessert = guest.dessertOrder !== null;
       if (guest.drinkOrder && !this.drink.hasCup) {
-        this.say(`Make ${guest.name}'s ${guest.drinkOrder.title} first.`, SOFT_INK);
+        this.say(`Make ${guest.name}'s ${guest.drinkOrder.title} first.`, SOFT_INK2);
+        this.audio.play("nope");
         this.cupHintFlash = 1.2;
         return;
       }
       if (guest.dessertOrder && !this.plate.hasCup) {
-        this.say(`${guest.name} is still waiting on the ${guest.dessertOrder.title}.`, SOFT_INK);
+        this.say(`${guest.name} is still waiting on the ${guest.dessertOrder.title}.`, SOFT_INK2);
+        this.audio.play("nope");
         this.plateHintFlash = 1.2;
         return;
       }
@@ -2312,6 +3340,8 @@
         }
         this.say(`"That's not what I ordered!"  ${problems.join(" / ")}`, RED);
         this.addFloat("Wrong order", guest.x, bubbleY, RED, 18);
+        this.audio.play("wrong");
+        this.baristaSweat = 1.6;
         return;
       }
       const allPerfect = drinkVerdict === "perfect" && dessertVerdict === "perfect";
@@ -2322,11 +3352,15 @@
         const bonus = (this.progress.has(upgradeById("TIP_JAR")) ? 1.5 : 1) * (guest.seated && this.progress.waitress ? 1.2 : 1);
         tip = Math.round(price * hurry * bonus);
         this.perfect++;
-        this.addFloat(`Perfect!  +$${price + tip}`, guest.x, bubbleY, GREEN, 18);
-        this.say(`${guest.name} loves it! $${price} + $${tip} tip`, GREEN);
+        this.addFloat(`Perfect!  +$${price + tip}`, guest.x, bubbleY, GREEN2, 18);
+        this.say(`${guest.name} loves it! $${price} + $${tip} tip`, GREEN2);
+        this.audio.play("perfect");
+        this.setBaristaMood("delighted");
       } else {
-        this.addFloat(`+$${price}`, guest.x, bubbleY, INK, 18);
-        this.say("Right order, but some steps were out of order, so no tip.", SOFT_INK);
+        this.addFloat(`+$${price}`, guest.x, bubbleY, INK3, 18);
+        this.say("Right order, but some steps were out of order, so no tip.", SOFT_INK2);
+        this.audio.play("good");
+        this.baristaHop = 1;
       }
       const reaction = allPerfect ? "heart" : "smile";
       this.served++;
@@ -2364,7 +3398,7 @@
           guest.tableItems.push(...items);
           guest.serve(reaction, 3.5);
         });
-        this.addFloat(`${WAITRESS_NAME} will take it over`, WAITRESS_HOME_X, 196, SOFT_INK, 13);
+        this.addFloat(`${WAITRESS_NAME} will take it over`, WAITRESS_HOME_X, 196, SOFT_INK2, 13);
       } else {
         guest.awaitDelivery();
         this.carrying = CARRY_SECONDS;
@@ -2385,8 +3419,15 @@
       this.walkouts++;
       this.addFloat("Left unhappy", c.x, c.seated ? 104 : 110, RED, 15);
       this.say(`${c.name} got tired of waiting.`, RED);
+      this.audio.play("walkout");
+      this.setBaristaMood("grumpy");
       if (this.selected === c) this.selected = null;
       this.saveShift();
+    }
+    setBaristaMood(mood) {
+      this.baristaMood = mood;
+      this.baristaMoodTime = 1.4;
+      if (mood === "delighted") this.baristaHop = 1;
     }
     say(message, color) {
       this.message = message;
@@ -2418,7 +3459,22 @@
       this.progress = new Progress();
       this.progress.save();
       this.displayCoins = 0;
-      this.goTo(() => this.startDay());
+      this.openBarista("new");
+    }
+    /** The barista creator: "new" before the first shift, "edit" from the title. */
+    openBarista(mode) {
+      this.baristaMode = mode;
+      this.customizer.part = "ears";
+      this.shopNote = "";
+      this.shopNoteTime = 0;
+      this.goTo(() => {
+        this.scene = "barista";
+      });
+    }
+    finishBarista() {
+      this.progress.save();
+      if (this.baristaMode === "new") this.goTo(() => this.startDay());
+      else this.goTo(() => this.showTitle());
     }
     startDay() {
       this.scene = "playing";
@@ -2511,7 +3567,7 @@
       this.drink = new Drink();
       this.plate = new Drink();
       this.lastTouched = this.drink;
-      this.say("Closed early. Tidying up the counter...", SOFT_INK);
+      this.say("Closed early. Tidying up the counter...", SOFT_INK2);
     }
     endDay() {
       const p = this.progress;
@@ -2527,6 +3583,7 @@
       p.save();
       this.shopNote = "";
       this.shopTab = "upgrades";
+      this.audio.play("close");
       this.goTo(() => {
         this.floats = [];
         this.scene = "summary";
@@ -2548,6 +3605,7 @@
       p.owned.add(upgrade2);
       p.fresh.add(upgrade2);
       p.save();
+      this.audio.play("buy");
       const titles = recipesNeeding(upgrade2).filter((r) => p.canMake(r)).map((r) => r.title);
       this.note(titles.length === 0 ? `${upgrade2.title} installed!` : `New recipes: ${titles.join(", ")}`);
     }
@@ -2561,11 +3619,13 @@
       }
       if (p.coins < WAITRESS_COST) {
         this.note(`You need $${WAITRESS_COST} to hire ${WAITRESS_NAME}.`);
+        this.audio.play("nope");
         return;
       }
       p.coins -= WAITRESS_COST;
       p.waitress = true;
       p.save();
+      this.audio.play("buy");
       this.note(`${WAITRESS_NAME} joins the team! She'll serve your seated guests.`);
     }
     buyOrUseDecor(item) {
@@ -2574,13 +3634,16 @@
       if (!p.ownsDecor(item)) {
         if (p.coins < item.cost) {
           this.note(`You need $${item.cost} for the ${item.title}.`);
+          this.audio.play("nope");
           return;
         }
         p.coins -= item.cost;
         p.decor.add(item);
         this.note(`Bought the ${item.title}! Your caf\xE9 feels cozier.`);
+        this.audio.play("buy");
       } else {
         this.note(`Now using: ${item.title}`);
+        this.audio.play("equip");
       }
       p.look[item.category] = item;
       p.save();
@@ -2596,6 +3659,7 @@
     // =====================================================================================
     activeButtons() {
       if (this.scene === "title") return this.titleButtons;
+      if (this.scene === "barista") return this.baristaButtons;
       if (this.scene === "summary") return this.summaryButtons;
       return this.paused ? this.pauseButtons : this.playButtons;
     }
@@ -2611,9 +3675,19 @@
       this.refreshButtons();
       for (const button of this.activeButtons()) {
         if (button.hit(x, y)) {
+          this.audio.play("click");
           button.action();
           return;
         }
+      }
+      const origin = this.customizerOrigin();
+      if (origin) {
+        const result = this.customizer.press(x, y, origin[0], origin[1], this.progress);
+        if (result) {
+          this.audio.play(result.sound);
+          if (result.note) this.note(result.note);
+        }
+        return;
       }
       if (this.scene === "summary" && this.shopTab === "decor") {
         const item = this.decorAt(x, y);
@@ -2622,10 +3696,12 @@
       }
       if (this.scene !== "playing" || this.paused) return;
       if (contains(DRINK_TAB, x, y)) {
+        if (this.stationTab !== "drinks") this.audio.play("click");
         this.stationTab = "drinks";
         return;
       }
       if (contains(DESSERT_TAB, x, y)) {
+        if (this.stationTab !== "desserts") this.audio.play("click");
         this.stationTab = "desserts";
         return;
       }
@@ -2636,7 +3712,16 @@
         }
       }
       const guest = this.guestAt(x, y);
-      if (guest) this.selected = guest;
+      if (guest) {
+        if (guest !== this.selected) this.audio.play("click");
+        this.selected = guest;
+      }
+    }
+    /** Where the barista creator is drawn on this screen, or null when it isn't shown. */
+    customizerOrigin() {
+      if (this.scene === "barista") return [270, 150];
+      if (this.scene === "summary" && this.shopTab === "barista") return [505, 172];
+      return null;
     }
     guestAt(x, y) {
       for (const c of this.customers) {
@@ -2650,7 +3735,22 @@
     key(key) {
       if (this.transition) return false;
       const enter = key === "Enter" || key === " ";
+      if (key === "m" || key === "M") {
+        this.audio.toggleMusic();
+        return true;
+      }
       switch (this.scene) {
+        case "barista":
+          if (enter) {
+            this.audio.play("click");
+            this.finishBarista();
+            return true;
+          }
+          if (key === "Escape") {
+            this.goTo(() => this.showTitle());
+            return true;
+          }
+          return false;
         case "title":
           if (enter) {
             if (this.progress.isFresh()) this.newGame();
@@ -2704,6 +3804,8 @@
         }
         if (this.guestAt(mx, my) || contains(DRINK_TAB, mx, my) || contains(DESSERT_TAB, mx, my)) return true;
       }
+      const origin = this.customizerOrigin();
+      if (origin) return this.customizer.wantsHand(mx, my, origin[0], origin[1]);
       return this.scene === "summary" && this.shopTab === "decor" && this.decorAt(mx, my) !== null;
     }
     decorAt(x, y) {
@@ -2726,11 +3828,22 @@
       this.hireButton.visible = this.shopTab === "staff";
       this.hireButton.enabled = p.waitress || p.coins >= WAITRESS_COST;
       this.hireButton.label = p.waitress ? "Let her go" : `Hire for $${WAITRESS_COST}`;
-      this.hireButton.color = p.waitress ? MUTED : GREEN;
+      this.hireButton.color = p.waitress ? MUTED : GREEN2;
       for (const [tab, button] of this.tabButtons) {
         button.color = tab === this.shopTab ? WOOD_DARK : rgb(200, 180, 154);
       }
       this.openDayButton.label = `Open Day ${p.day}   [Enter]`;
+      const [music, pauseMusic, sound, pauseSound] = this.toggleButtons;
+      for (const b of [music, pauseMusic]) {
+        b.label = `Music ${this.audio.musicOn ? "on" : "off"}`;
+        b.color = this.audio.musicOn ? rgb(120, 150, 170) : MUTED;
+      }
+      for (const b of [sound, pauseSound]) {
+        b.label = `Sound ${this.audio.soundOn ? "on" : "off"}`;
+        b.color = this.audio.soundOn ? rgb(120, 150, 170) : MUTED;
+      }
+      this.baristaDoneButton.label = this.baristaMode === "new" ? "Open the caf\xE9   [Enter]" : "Done   [Enter]";
+      this.baristaBackButton.visible = this.baristaMode === "new";
       if (p.isFresh()) {
         this.continueButton.label = "Start your first shift";
         this.newButton.visible = false;
@@ -2746,7 +3859,7 @@
       this.trashButton.enabled = toss !== null && this.carrying <= 0;
       this.serveButton.enabled = this.carrying <= 0;
       this.closeEarlyButton.label = this.confirmClose ? "Close now? Click again" : "Close up early";
-      this.closeEarlyButton.color = this.confirmClose ? RED : ORANGE;
+      this.closeEarlyButton.color = this.confirmClose ? RED : ORANGE2;
     }
     // =====================================================================================
     // Rendering
@@ -2756,6 +3869,9 @@
       switch (this.scene) {
         case "title":
           this.drawTitle(g);
+          break;
+        case "barista":
+          this.drawBaristaScene(g);
           break;
         case "playing":
           this.drawPlaying(g);
@@ -2805,21 +3921,22 @@
       }
       worktop(g);
       fillRect(g, 0, 366, W, H - 366, rgb(40, 28, 20, 90));
-      card(g, 340, 384, 600, 390, 32, PAPER, LINE);
-      centered(g, "Mallow & Mint", 640, 456, TITLE, INK);
+      card(g, 340, 384, 600, 390, 32, PAPER, LINE2);
+      centered(g, "Mallow & Mint", 640, 456, TITLE, INK3);
       centered(g, "C A F \xC9", 640, 490, BOLD_15, rgb(108, 140, 98));
-      centered(g, "Put on your apron. The neighbourhood is hungry and thirsty.", 640, 524, SCRIPT, SOFT_INK);
+      centered(g, "Put on your apron. The neighbourhood is hungry and thirsty.", 640, 524, SCRIPT, SOFT_INK2);
       for (const button of this.titleButtons) this.drawButton(g, button);
+      this.drawMyBarista(g);
       if (this.progress.isFresh()) {
-        centered(g, "Take orders  \xB7  follow the recipes  \xB7  hire staff  \xB7  decorate your caf\xE9", 640, 650, BODY, SOFT_INK);
+        centered(g, "Take orders  \xB7  follow the recipes  \xB7  hire staff  \xB7  decorate your caf\xE9", 640, 650, BODY, SOFT_INK2);
       }
       centered(
         g,
-        "Drinks 1-4 / Q-R / A-F / Z-V  \xB7  Desserts 5-8 / T-I / G-K  \xB7  Space serves  \xB7  Esc menu",
+        "Drinks 1-4 / Q-R / A-F / Z-V  \xB7  Desserts 5-8 / T-I / G-K  \xB7  Space serves  \xB7  Esc menu  \xB7  M music",
         640,
         742,
         TINY,
-        SOFT_INK
+        SOFT_INK2
       );
     }
     // ---------------------------------------------------------------- playing
@@ -2857,8 +3974,9 @@
     drawHud(g, open) {
       fillRect(g, 0, 0, W, 56, WOOD_DARK);
       fillRect(g, 0, 52, W, 4, rgb(110, 78, 54));
-      text(g, `Day ${this.progress.day}`, 24, 36, H2, CREAM);
-      text(g, "Mallow & Mint Caf\xE9", 120, 35, SCRIPT, rgb(226, 204, 170));
+      this.drawHudBarista(g);
+      text(g, `Day ${this.progress.day}`, 66, 36, H2, CREAM);
+      text(g, "Mallow & Mint Caf\xE9", 162, 35, SCRIPT, rgb(226, 204, 170));
       const left = Math.max(0, DAY_LENGTH - this.dayTime);
       const secs = Math.floor(left);
       const label = open ? `Open  \xB7  closes in ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}` : "Closing time  \xB7  serve the last guests";
@@ -2880,16 +3998,16 @@
         drawDrink(g, this.preview(c.drinkOrder), x + 19, y + h - 16, 0.27, this.time);
         drawDrink(g, this.preview(c.dessertOrder), x + 37, y + h - 10, 0.23, this.time);
         const first = c.drinkOrder.base?.title ?? c.drinkOrder.title;
-        text(g, first, textX, y + 21, fit(g, first, BOLD_13, textW), INK);
+        text(g, first, textX, y + 21, fit(g, first, BOLD_13, textW), INK3);
         const second = `+ ${c.dessertOrder.title}`;
-        text(g, second, textX, y + 37, fit(g, second, BOLD_13, textW), INK);
-        text(g, `${c.name}  \xB7  $${c.price()}`, textX, y + 53, TINY, SOFT_INK);
+        text(g, second, textX, y + 37, fit(g, second, BOLD_13, textW), INK3);
+        text(g, `${c.name}  \xB7  $${c.price()}`, textX, y + 53, TINY, SOFT_INK2);
       } else {
         const only = c.drinkOrder ?? c.dessertOrder;
         drawDrink(g, this.preview(only), x + (only.dessert ? 28 : 25), y + h - 12, only.dessert ? 0.28 : 0.31, this.time);
         const title = only.base?.title ?? only.title;
-        text(g, title, textX, y + 26, fit(g, title, BOLD_15, textW), INK);
-        text(g, `${c.name}  \xB7  $${c.price()}`, textX, y + 46, SMALL, SOFT_INK);
+        text(g, title, textX, y + 26, fit(g, title, BOLD_15, textW), INK3);
+        text(g, `${c.name}  \xB7  $${c.price()}`, textX, y + 46, SMALL, SOFT_INK2);
       }
       this.drawPatienceBar(g, c, textX, y + 62, textW - 4, 9);
       if (c.drinkOrder?.base) this.drawShotBadge(g, x + 4, y + 5);
@@ -2917,12 +4035,12 @@
       fillRRect(g, x, y, w, h, 18, PAPER);
       polyPath(g, [[cx - 8, y + h - 2], [cx + 8, y + h - 2], [cx, y + h + 10]], true);
       g.fill();
-      setStroke(g, selected ? ORANGE : LINE, selected ? 3 : 1.5, false);
+      setStroke(g, selected ? ORANGE2 : LINE2, selected ? 3 : 1.5, false);
       strokeRRect(g, x, y, w, h, 18);
     }
     drawPatienceBar(g, c, x, y, w, h) {
       const frac = c.patienceFraction();
-      const bar = frac > 0.5 ? GREEN : frac > 0.25 ? ORANGE : RED;
+      const bar = frac > 0.5 ? GREEN2 : frac > 0.25 ? ORANGE2 : RED;
       fillRRect(g, x, y, w, h, h, rgb(236, 226, 210));
       fillRRect(g, x, y, Math.max(h, w * frac), h, h, bar);
     }
@@ -2932,7 +4050,7 @@
       centered(g, "+1 shot", x + 21, y + 12, font(10), WHITE);
     }
     drawMakingTag(g, cx, y) {
-      fillRRect(g, cx - 32, y, 64, 20, 20, ORANGE);
+      fillRRect(g, cx - 32, y, 64, 20, 20, ORANGE2);
       centered(g, "MAKING", cx, y + 14, BOLD_11, WHITE);
     }
     drawEmote(g, c) {
@@ -2946,7 +4064,7 @@
       const fade = lingering ? Math.min(1, (1.4 - c.emoteAge) * 3) : 1;
       const size = (c.seated ? 13 : 16) + easeOutBack(Math.min(1, c.emoteAge / 0.3)) * 6;
       fillEllipse(g, cx - size, cy - size, size * 2, size * 2, alpha(WHITE, fade));
-      setStroke(g, alpha(LINE, fade), 1.5, false);
+      setStroke(g, alpha(LINE2, fade), 1.5, false);
       strokeEllipse(g, cx - size, cy - size, size * 2, size * 2);
       switch (c.emote) {
         case "heart":
@@ -2954,9 +4072,9 @@
           break;
         case "smile":
           fillEllipse(g, cx - 10, cy - 10, 20, 20, rgb(240, 190, 80));
-          fillEllipse(g, cx - 5, cy - 4, 3, 4, INK);
+          fillEllipse(g, cx - 5, cy - 4, 3, 4, INK3);
           fillEllipse(g, cx + 2, cy - 4, 3, 4);
-          setStroke(g, INK, 1.6);
+          setStroke(g, INK3, 1.6);
           strokeArc(g, Math.floor(cx) - 5, Math.floor(cy) - 2, 10, 7, 0, -180);
           break;
         case "confused":
@@ -2986,36 +4104,36 @@
     // ---------------------------------------------------------------- order ticket
     drawTicket(g) {
       const x = 24, y = 380, w = 280, h = 396;
-      card(g, x, y, w, h, 22, PAPER, LINE);
+      card(g, x, y, w, h, 22, PAPER, LINE2);
       setFill(g, rgb(176, 124, 84));
       for (let i = 0; i < 9; i++) fillEllipse(g, x + 22 + i * 28, y - 5, 10, 10);
-      text(g, "ORDER TICKET", x + 22, y + 30, BOLD_11, SOFT_INK);
+      text(g, "ORDER TICKET", x + 22, y + 30, BOLD_11, SOFT_INK2);
       const guest = this.selected;
       if (!guest) {
         const l = this.customers.length === 0 ? "Waiting for guests..." : "Click a guest to take their order";
-        centered(g, l, x + w / 2, y + h / 2, BODY, SOFT_INK);
+        centered(g, l, x + w / 2, y + h / 2, BODY, SOFT_INK2);
         return;
       }
       const where = guest.seated ? `Table ${Math.floor(guest.spot / 2) + 1}` : "Counter";
-      rightAligned(g, `${guest.name}  \xB7  ${where}`, x + w - 22, y + 30, SMALL, SOFT_INK);
+      rightAligned(g, `${guest.name}  \xB7  ${where}`, x + w - 22, y + 30, SMALL, SOFT_INK2);
       const both = guest.drinkOrder !== null && guest.dessertOrder !== null;
       const extraShot = guest.drinkOrder?.base !== void 0;
       const title = both && extraShot ? `${guest.drinkOrder.base.title} + ${guest.dessertOrder.title}` : guest.orderTitle();
-      text(g, title, x + 22, y + 64, fit(g, title, H2, w - 44), INK);
-      text(g, `$${guest.price()} + tip if made exactly in order`, x + 22, y + 86, SMALL, SOFT_INK);
-      fillRect(g, x + 22, y + 98, w - 44, 1.5, LINE);
+      text(g, title, x + 22, y + 64, fit(g, title, H2, w - 44), INK3);
+      text(g, `$${guest.price()} + tip if made exactly in order`, x + 22, y + 86, SMALL, SOFT_INK2);
+      fillRect(g, x + 22, y + 98, w - 44, 1.5, LINE2);
       const rows = guest.stepCount();
       const headers = both ? 2 * 18 : 0;
       const rowH = Math.min(40, (h - 108 - 44 - headers) / rows);
       let rowY = y + 106;
       let footer = null;
-      let footerColor = SOFT_INK;
+      let footerColor = SOFT_INK2;
       let allDone = true;
       const parts = [[guest.drinkOrder, this.drink], [guest.dessertOrder, this.plate]];
       parts.forEach(([recipe2, builder], p) => {
         if (!recipe2) return;
         if (both) {
-          text(g, p === 0 ? "DRINK" : "DESSERT", x + 22, rowY + 13, BOLD_11, SOFT_INK);
+          text(g, p === 0 ? "DRINK" : "DESSERT", x + 22, rowY + 13, BOLD_11, SOFT_INK2);
           if (p === 0 && extraShot) text(g, "+1 extra shot", x + 70, rowY + 13, BOLD_11, rgb(150, 90, 50));
           rowY += 18;
         }
@@ -3057,7 +4175,7 @@
       });
       if (allDone) {
         footer = "Ready! Press Space to serve";
-        footerColor = GREEN;
+        footerColor = GREEN2;
       }
       centered(g, footer ?? "", x + w / 2, y + h - 22, BOLD_13, footerColor);
     }
@@ -3070,7 +4188,7 @@
       }
       const cx = x + 36;
       if (done) {
-        fillEllipse(g, cx - r, cy - r, r * 2, r * 2, GREEN);
+        fillEllipse(g, cx - r, cy - r, r * 2, r * 2, GREEN2);
         setStroke(g, WHITE, 2.4);
         polyPath(g, [[cx - r * 0.5, cy], [cx - r * 0.12, cy + r * 0.38], [cx + r * 0.5, cy - r * 0.42]]);
         g.stroke();
@@ -3080,11 +4198,11 @@
         line(g, cx - r * 0.4, cy - r * 0.4, cx + r * 0.4, cy + r * 0.4);
         line(g, cx + r * 0.4, cy - r * 0.4, cx - r * 0.4, cy + r * 0.4);
       } else {
-        fillEllipse(g, cx - r, cy - r, r * 2, r * 2, current ? ORANGE : rgb(236, 226, 210));
-        centered(g, String(index + 1), cx, cy + 4.5, rowH < 30 ? BOLD_11 : BOLD_13, current ? WHITE : SOFT_INK);
+        fillEllipse(g, cx - r, cy - r, r * 2, r * 2, current ? ORANGE2 : rgb(236, 226, 210));
+        centered(g, String(index + 1), cx, cy + 4.5, rowH < 30 ? BOLD_11 : BOLD_13, current ? WHITE : SOFT_INK2);
       }
       drawIcon(g, step, x + 64, cy, Math.min(12, rowH * 0.34), true);
-      text(g, step.label, x + 84, cy + 5, rowH < 30 ? BOLD_13 : BOLD_15, done ? SOFT_INK : INK);
+      text(g, step.label, x + 84, cy + 5, rowH < 30 ? BOLD_13 : BOLD_15, done ? SOFT_INK2 : INK3);
       const capH = Math.min(21, rowH - 3);
       this.drawKeyCap(g, step.key, x + w - 42, cy - capH / 2, capH);
     }
@@ -3092,9 +4210,9 @@
     drawKeyCap(g, key, x, y, h = 21) {
       fillRRect(g, x, y + 2, 24, h + 1, 7, rgb(236, 226, 210));
       fillRRect(g, x, y, 24, h, 7, WHITE);
-      setStroke(g, LINE, 1, false);
+      setStroke(g, LINE2, 1, false);
       strokeRRect(g, x, y, 24, h, 7);
-      centered(g, key, x + 12, y + h / 2 + 4, h < 18 ? font(10) : BOLD_11, SOFT_INK);
+      centered(g, key, x + 12, y + h / 2 + 4, h < 18 ? font(10) : BOLD_11, SOFT_INK2);
     }
     // ---------------------------------------------------------------- build stations
     drawDrinkStation(g) {
@@ -3151,8 +4269,8 @@
           }
         }
       } else {
-        centered(g, "Pastry Case", cx, 404, BOLD_11, SOFT_INK);
-        centered(g, "unlock to serve desserts", cx, 420, TINY, SOFT_INK);
+        centered(g, "Pastry Case", cx, 404, BOLD_11, SOFT_INK2);
+        centered(g, "unlock to serve desserts", cx, 420, TINY, SOFT_INK2);
       }
       this.drawMat(g, PLATE_X);
       if (!unlocked) return;
@@ -3183,11 +4301,11 @@
     drawCarrying(g) {
       const t = 1 - this.carrying / CARRY_SECONDS;
       fillRRect(g, 322, 372, 482, 420, 24, rgb(60, 40, 28, 120));
-      card(g, 392, 520, 342, 110, 22, PAPER, LINE);
-      centered(g, "Carrying it to the table...", 563, 556, BOLD_15, INK);
+      card(g, 392, 520, 342, 110, 22, PAPER, LINE2);
+      centered(g, "Carrying it to the table...", 563, 556, BOLD_15, INK3);
       fillRRect(g, 422, 572, 282, 10, 10, rgb(236, 226, 210));
-      fillRRect(g, 422, 572, Math.max(10, 282 * t), 10, 10, ORANGE);
-      centered(g, "Hire a waitress to stay at the counter", 563, 608, SMALL, SOFT_INK);
+      fillRRect(g, 422, 572, Math.max(10, 282 * t), 10, 10, ORANGE2);
+      centered(g, "Hire a waitress to stay at the counter", 563, 608, SMALL, SOFT_INK2);
     }
     // ---------------------------------------------------------------- stations
     nextNeeded(recipe2, builder) {
@@ -3222,11 +4340,11 @@
     }
     drawTab(g, r, label, active, open, needed) {
       fillRRect(g, r.x, r.y, r.w, r.h, 16, active ? PAPER : rgb(150, 106, 72));
-      const color = active ? INK : open ? CREAM : rgb(210, 186, 160);
+      const color = active ? INK3 : open ? CREAM : rgb(210, 186, 160);
       centered(g, open ? label : `${label} (locked)`, r.x + r.w / 2, r.y + 20, BOLD_13, color);
       if (needed) {
         const pulse = 0.6 + 0.4 * Math.sin(this.time * 6);
-        fillEllipse(g, r.x + r.w - 22, r.y + 9, 12, 12, alpha(ORANGE, pulse));
+        fillEllipse(g, r.x + r.w - 22, r.y + 9, 12, 12, alpha(ORANGE2, pulse));
       }
     }
     drawTiles(g) {
@@ -3254,22 +4372,22 @@
         const glow = unlocked && (item === next && coach || isBase(item) && baseFlash > 0);
         if (glow) {
           const pulse = 0.5 + 0.5 * Math.sin(this.time * 6);
-          setStroke(g, alpha(ORANGE, 0.45 + 0.45 * pulse), 3.5, false);
+          setStroke(g, alpha(ORANGE2, 0.45 + 0.45 * pulse), 3.5, false);
           strokeRRect(g, 1.5, 1.5, r.w - 3, r.h - 3, 17);
         } else {
-          setStroke(g, unlocked ? LINE : rgb(206, 188, 164), 1.5, false);
+          setStroke(g, unlocked ? LINE2 : rgb(206, 188, 164), 1.5, false);
           strokeRRect(g, 0.75, 0.75, r.w - 1.5, r.h - 1.5, 18);
         }
         drawIcon(g, item, r.w / 2, 31, 19, unlocked);
         if (unlocked) {
-          centered(g, item.label, r.w / 2, 68, fit(g, item.label, BOLD_11, r.w - 10), INK);
+          centered(g, item.label, r.w / 2, 68, fit(g, item.label, BOLD_11, r.w - 10), INK3);
           fillRRect(g, 6, 6, 18, 17, 6, rgb(240, 230, 214));
-          centered(g, item.key, 15, 19, BOLD_11, SOFT_INK);
+          centered(g, item.key, 15, 19, BOLD_11, SOFT_INK2);
         } else {
           this.drawLock(g, r.w / 2, 31);
           const from = unlockerOf(item);
           const label = from ? from.title : "Locked";
-          centered(g, label, r.w / 2, 68, fit(g, label, TINY, r.w - 10), SOFT_INK);
+          centered(g, label, r.w / 2, 68, fit(g, label, TINY, r.w - 10), SOFT_INK2);
         }
         g.restore();
       });
@@ -3281,7 +4399,7 @@
       fillEllipse(g, cx - 2.5, cy - 1, 5, 5, rgb(222, 206, 184));
     }
     drawButton(g, b) {
-      if (!b.visible) return;
+      if (!b.visible || b.custom) return;
       const lift = b.enabled ? b.hover * 2 : 0;
       const base = b.enabled ? mix(b.color, WHITE, b.hover * 0.12) : rgb(196, 184, 168);
       const arc = Math.min(b.h, 26);
@@ -3310,14 +4428,14 @@
       const y = -90 + 160 * inT - 160 * outT;
       const f = fit(g, this.bannerText, BODY, 560);
       const w = Math.max(320, textWidth(g, this.bannerText, f) + 70);
-      card(g, 640 - w / 2, y, w, 78, 24, PAPER, ORANGE);
-      centered(g, this.bannerTitle, 640, y + 36, H2, INK);
-      centered(g, this.bannerText, 640, y + 60, f, this.newRecipes.length === 0 ? SOFT_INK : GREEN);
+      card(g, 640 - w / 2, y, w, 78, 24, PAPER, ORANGE2);
+      centered(g, this.bannerTitle, 640, y + 36, H2, INK3);
+      centered(g, this.bannerText, 640, y + 60, f, this.newRecipes.length === 0 ? SOFT_INK2 : GREEN2);
     }
     drawTutorial(g) {
       fillRect(g, 0, 0, W, H, rgb(40, 28, 20, 140));
-      card(g, 330, 150, 620, 480, 30, PAPER, LINE);
-      centered(g, "How to work the counter", 640, 206, H1, INK);
+      card(g, 330, 150, 620, 480, 30, PAPER, LINE2);
+      centered(g, "How to work the counter", 640, 206, H1, INK3);
       const steps = [
         ["1", "Guests order at the counter or take a seat.", "Click or tap a guest to put their order on the ticket."],
         ["2", "Grab a cup (or plate), then add each step in order.", "Click a station or press its key."],
@@ -3326,26 +4444,28 @@
         ["5", "Between days: upgrades, staff and decorating.", "New stations bring new drinks and desserts."]
       ];
       let y = 240;
-      for (const [n, head, sub] of steps) {
-        fillEllipse(g, 380, y, 34, 34, ORANGE);
+      for (const [n, head2, sub] of steps) {
+        fillEllipse(g, 380, y, 34, 34, ORANGE2);
         centered(g, n, 397, y + 23, BOLD_15, WHITE);
-        text(g, head, 432, y + 15, BOLD_15, INK);
-        text(g, sub, 432, y + 35, SMALL, SOFT_INK);
+        text(g, head2, 432, y + 15, BOLD_15, INK3);
+        text(g, sub, 432, y + 35, SMALL, SOFT_INK2);
         y += 64;
       }
       const pulse = 0.6 + 0.4 * Math.sin(this.time * 4);
-      centered(g, "Click anywhere or press any key to open the doors", 640, 600, BOLD_13, alpha(GREEN, pulse));
+      centered(g, "Click anywhere or press any key to open the doors", 640, 600, BOLD_13, alpha(GREEN2, pulse));
     }
     drawPause(g) {
       fillRect(g, 0, 0, W, H, rgb(40, 28, 20, 150));
-      card(g, 440, 236, 400, 384, 28, PAPER, LINE);
-      centered(g, "Taking a break", 640, 288, H1, INK);
-      centered(g, "Progress also saves automatically after every guest.", 640, 314, SMALL, SOFT_INK);
+      card(g, 440, 200, 400, 460, 28, PAPER, LINE2);
+      centered(g, "Taking a break", 640, 252, H1, INK3);
+      centered(g, "Progress also saves automatically after every guest.", 640, 278, SMALL, SOFT_INK2);
       for (const button of this.pauseButtons) this.drawButton(g, button);
       if (this.pauseNoteTime > 0) {
-        centered(g, this.pauseNote, 640, 600, BOLD_13, alpha(GREEN, Math.min(1, this.pauseNoteTime * 2)));
+        centered(g, this.pauseNote, 640, 628, BOLD_13, alpha(GREEN2, Math.min(1, this.pauseNoteTime * 2)));
       } else if (this.confirmClose) {
-        centered(g, "Waiting guests will head home and the day ends.", 640, 600, SMALL, SOFT_INK);
+        centered(g, "Waiting guests will head home and the day ends.", 640, 628, SMALL, SOFT_INK2);
+      } else {
+        centered(g, "M turns the music on or off any time", 640, 628, SMALL, SOFT_INK2);
       }
     }
     // ---------------------------------------------------------------- end of day
@@ -3353,9 +4473,9 @@
       gradientRect(g, 0, 0, W, H, 0, rgb(250, 240, 222), H, rgb(232, 212, 182));
       setFill(g, rgb(236, 220, 194, 120));
       for (let x = 0; x < W; x += 48) g.fillRect(x, 0, 24, H);
-      centered(g, `Closing up \xB7 Day ${this.completedDay}`, 640, 66, H1, INK);
+      centered(g, `Closing up \xB7 Day ${this.completedDay}`, 640, 66, H1, INK3);
       this.drawResults(g);
-      card(g, 500, 100, 740, 640, 28, PAPER, LINE);
+      card(g, 500, 100, 740, 640, 28, PAPER, LINE2);
       switch (this.shopTab) {
         case "upgrades":
           this.drawUpgradesTab(g);
@@ -3366,21 +4486,99 @@
         case "decor":
           this.drawDecorTab(g);
           break;
+        case "barista":
+          this.drawBaristaTab(g);
+          break;
       }
       for (const button of this.summaryButtons) this.drawButton(g, button);
-      if (this.shopNoteTime > 0 && this.shopNote) {
-        const a = Math.min(1, this.shopNoteTime * 2);
-        const pop = easeOutBack(Math.min(1, (4 - this.shopNoteTime) / 0.3));
-        const f = fit(g, this.shopNote, BOLD_15, 680);
-        const w = textWidth(g, this.shopNote, f) + 48;
-        const ny = 752 + (1 - pop) * 20;
-        fillRRect(g, 870 - w / 2, ny, w, 36, 36, alpha(GREEN, a));
-        centered(g, this.shopNote, 870, ny + 24, f, alpha(WHITE, a));
+      this.drawShopNote(g, 870, 752);
+    }
+    drawShopNote(g, cx, y) {
+      if (this.shopNoteTime <= 0 || !this.shopNote) return;
+      const a = Math.min(1, this.shopNoteTime * 2);
+      const pop = easeOutBack(Math.min(1, (4 - this.shopNoteTime) / 0.3));
+      const f = fit(g, this.shopNote, BOLD_15, 680);
+      const w = textWidth(g, this.shopNote, f) + 48;
+      const ny = y + (1 - pop) * 20;
+      fillRRect(g, cx - w / 2, ny, w, 36, 36, alpha(GREEN2, a));
+      centered(g, this.shopNote, cx, ny + 24, f, alpha(WHITE, a));
+    }
+    drawBaristaTab(g) {
+      const [ox, oy] = this.customizerOrigin();
+      this.customizer.draw(g, ox, oy, this.progress, this.time, this.mouseX, this.mouseY);
+      const lines = [
+        "Your barista shows up in the corner of the caf\xE9 while you work.",
+        "Basic looks are free. Fancy hair colours, hats and glasses cost coins."
+      ];
+      lines.forEach((l, i) => centered(g, l, 870, 560 + i * 22, BODY, SOFT_INK2));
+    }
+    // ---------------------------------------------------------------- your barista
+    baristaLook() {
+      return resolve(this.progress.barista);
+    }
+    drawBaristaScene(g) {
+      gradientRect(g, 0, 0, W, H, 0, rgb(250, 240, 222), H, rgb(232, 212, 182));
+      setFill(g, rgb(236, 220, 194, 120));
+      for (let x = 0; x < W; x += 48) g.fillRect(x, 0, 24, H);
+      const fresh = this.baristaMode === "new";
+      centered(g, fresh ? "Make your barista" : "Your barista", 640, 70, H1, INK3);
+      centered(g, fresh ? "This is you behind the counter. You can change it any time from the title or after a shift." : "Try things on. Pieces you've bought stay in your wardrobe.", 640, 100, BODY, SOFT_INK2);
+      card(g, 250, 125, 780, 400, 28, PAPER, LINE2);
+      const [ox, oy] = this.customizerOrigin();
+      this.customizer.draw(g, ox, oy, this.progress, this.time, this.mouseX, this.mouseY);
+      for (const button of this.baristaButtons) this.drawButton(g, button);
+      this.drawShopNote(g, 640, 700);
+    }
+    /** The "My barista" chip on the title screen: a little portrait you can click. */
+    drawMyBarista(g) {
+      const b = this.myBaristaButton;
+      const lift = b.hover * 2;
+      fillRRect(g, b.x, b.y + 4, b.w, b.h, b.h, rgb(40, 28, 20, 110));
+      fillRRect(g, b.x, b.y - lift, b.w, b.h, b.h, mix(PAPER, WHITE, b.hover * 0.4));
+      setStroke(g, LINE2, 1.5, false);
+      strokeRRect(g, b.x, b.y - lift, b.w, b.h, b.h);
+      drawPortrait(g, b.x + 28, b.y + 28 - lift, 22, this.baristaLook(), {
+        time: this.time,
+        seed: 5,
+        apron: true,
+        mood: b.hover > 0.5 ? "delighted" : "normal",
+        ring: GREEN2
+      });
+      text(g, "My barista", b.x + 58, b.y + 26 - lift, BOLD_15, INK3);
+      text(g, "Change your look", b.x + 58, b.y + 43 - lift, SMALL, SOFT_INK2);
+    }
+    /** Your barista in the top bar: hops on a good order, sweats on a wrong one. */
+    drawHudBarista(g) {
+      const hop = Math.sin(Math.PI * this.baristaHop) * 6;
+      drawPortrait(g, 32, 28 - hop, 22, this.baristaLook(), {
+        time: this.time,
+        seed: 5,
+        apron: true,
+        mood: this.baristaMood,
+        ring: rgb(236, 214, 180),
+        bg: rgb(250, 240, 222)
+      });
+      if (this.baristaSweat > 0) {
+        const a = Math.min(1, this.baristaSweat);
+        const dy = (1.6 - this.baristaSweat) * 6;
+        setFill(g, rgb(120, 190, 236, Math.floor(255 * a)));
+        g.beginPath();
+        g.moveTo(50, 12 + dy);
+        g.quadraticCurveTo(56, 22 + dy, 50, 25 + dy);
+        g.quadraticCurveTo(44, 22 + dy, 50, 12 + dy);
+        g.fill();
       }
     }
     drawResults(g) {
-      card(g, 40, 100, 430, 640, 28, PAPER, LINE);
-      centered(g, "Today's shift", 255, 148, H2, INK);
+      card(g, 40, 100, 430, 640, 28, PAPER, LINE2);
+      drawPortrait(g, 86, 146, 30, this.baristaLook(), {
+        time: this.time,
+        seed: 5,
+        apron: true,
+        ring: LINE2,
+        mood: this.stars >= 4 ? "delighted" : this.stars <= 1 && this.served + this.walkouts > 0 ? "grumpy" : "normal"
+      });
+      centered(g, "Today's shift", 255, 148, H2, INK3);
       for (let i = 0; i < 5; i++) star(g, 175 + i * 40, 190, 16, i < this.stars);
       const rows = [
         ["Guests served", String(this.served)],
@@ -3392,29 +4590,28 @@
       if (this.wages > 0) rows.push([`${WAITRESS_NAME}'s wage`, `-$${this.wages}`]);
       let y = 240;
       for (const [label, value] of rows) {
-        text(g, label, 80, y, BODY, SOFT_INK);
-        rightAligned(g, value, 430, y, BOLD_15, value.startsWith("-") ? RED : INK);
+        text(g, label, 80, y, BODY, SOFT_INK2);
+        rightAligned(g, value, 430, y, BOLD_15, value.startsWith("-") ? RED : INK3);
         fillRect(g, 80, y + 12, 350, 1, rgb(240, 230, 214));
         y += 38;
       }
-      text(g, "Earned today", 80, y + 8, BOLD_15, INK);
-      rightAligned(g, `$${this.earned + this.tips - this.wages}`, 430, y + 8, BOLD_18, GREEN);
+      text(g, "Earned today", 80, y + 8, BOLD_15, INK3);
+      rightAligned(g, `$${this.earned + this.tips - this.wages}`, 430, y + 8, BOLD_18, GREEN2);
       y += 52;
       coin(g, 92, y - 6, 14);
-      text(g, "In the till", 116, y, BODY, SOFT_INK);
-      rightAligned(g, `$${Math.round(this.displayCoins)}`, 430, y, H2, INK);
+      text(g, "In the till", 116, y, BODY, SOFT_INK2);
+      rightAligned(g, `$${Math.round(this.displayCoins)}`, 430, y, H2, INK3);
       const flavour = this.stars >= 5 ? "The whole neighbourhood is talking about you!" : this.stars >= 3 ? "A lovely day. Regulars are forming." : this.served === 0 ? "A quiet day. Tomorrow will be busier!" : "Practice makes perfect. Keep at it!";
-      centered(g, flavour, 255, 580, SCRIPT, SOFT_INK);
+      centered(g, flavour, 255, 580, SCRIPT, SOFT_INK2);
     }
     drawUpgradesTab(g) {
       const p = this.progress;
-      rightAligned(g, "New stations add new recipes", 1212, 138, SMALL, SOFT_INK);
       let rowY = 164;
       for (const upgrade2 of UPGRADES) {
         if (p.has(upgrade2)) fillRRect(g, 516, rowY, 708, 42, 14, rgb(236, 244, 230));
         this.drawUpgradeIcon(g, upgrade2, 544, rowY + 21);
-        text(g, upgrade2.title, 572, rowY + 18, BOLD_13, INK);
-        text(g, upgrade2.description, 572 + textWidth(g, upgrade2.title, BOLD_13) + 10, rowY + 18, TINY, SOFT_INK);
+        text(g, upgrade2.title, 572, rowY + 18, BOLD_13, INK3);
+        text(g, upgrade2.description, 572 + textWidth(g, upgrade2.title, BOLD_13) + 10, rowY + 18, TINY, SOFT_INK2);
         const recipes = recipesNeeding(upgrade2);
         let unlocks;
         if (recipes.length === 0) {
@@ -3432,8 +4629,8 @@
           unlocks = now.length === 0 ? "Unlocks recipes when combined with other upgrades" : `Unlocks: ${now.slice(0, shown).join(", ")}`;
           if (now.length > 0 && hidden > 0) unlocks += `  (+${hidden} more)`;
         }
-        text(g, unlocks, 572, rowY + 35, fit(g, unlocks, TINY, 515), recipes.length === 0 ? SOFT_INK : GREEN);
-        if (p.has(upgrade2)) centered(g, "Installed", 1158, rowY + 26, BOLD_13, GREEN);
+        text(g, unlocks, 572, rowY + 35, fit(g, unlocks, TINY, 515), recipes.length === 0 ? SOFT_INK2 : GREEN2);
+        if (p.has(upgrade2)) centered(g, "Installed", 1158, rowY + 26, BOLD_13, GREEN2);
         rowY += 46;
       }
     }
@@ -3441,8 +4638,8 @@
       const hired = this.progress.waitress;
       fillEllipse(g, 560, 176, 170, 170, rgb(244, 232, 210));
       drawWaitress(g, 645, 186, 1.35, this.time, [this.preview(recipeById("LATTE"))]);
-      text(g, WAITRESS_NAME, 760, 204, H2, INK);
-      text(g, hired ? "Waitress  \xB7  on your team" : "Waitress  \xB7  looking for work", 760, 226, SMALL, hired ? GREEN : SOFT_INK);
+      text(g, WAITRESS_NAME, 760, 204, H2, INK3);
+      text(g, hired ? "Waitress  \xB7  on your team" : "Waitress  \xB7  looking for work", 760, 226, SMALL, hired ? GREEN2 : SOFT_INK2);
       const lines = [
         "Carries finished orders to seated guests.",
         "You stay at the counter and keep making orders.",
@@ -3451,12 +4648,12 @@
       ];
       let y = 258;
       for (const l of lines) {
-        fillEllipse(g, 762, y - 8, 7, 7, ORANGE);
-        text(g, l, 778, y, SMALL, INK);
+        fillEllipse(g, 762, y - 8, 7, 7, ORANGE2);
+        text(g, l, 778, y, SMALL, INK3);
         y += 20;
       }
-      card(g, 530, 420, 680, 290, 22, rgb(250, 244, 232), LINE);
-      text(g, "How seating works", 556, 456, BOLD_15, INK);
+      card(g, 530, 420, 680, 290, 22, rgb(250, 244, 232), LINE2);
+      text(g, "How seating works", 556, 456, BOLD_15, INK3);
       const info = [
         "Some guests sit at one of the four seats by the window instead of the counter.",
         "Click a seated guest (or their small bubble) to make their order, just like at the counter.",
@@ -3466,7 +4663,7 @@
       ];
       y = 488;
       for (const l of info) {
-        text(g, l, 556, y, fit(g, l, SMALL, 630), SOFT_INK);
+        text(g, l, 556, y, fit(g, l, SMALL, 630), SOFT_INK2);
         y += 28;
       }
     }
@@ -3483,7 +4680,7 @@
       g.scale(scale, scale);
       this.drawRoom(g, look, true, this.titleGuests, p.waitress);
       g.restore();
-      setStroke(g, LINE, 2, false);
+      setStroke(g, LINE2, 2, false);
       strokeRRect(g, px, py, 680, ph, 18);
       if (hovered && !p.ownsDecor(hovered)) {
         fillRRect(g, px + 10, py + 10, 120, 24, 12, rgb(60, 40, 28, 170));
@@ -3491,12 +4688,12 @@
       }
       const coziness = p.coziness();
       heart(g, 540, 374, 18, rgb(226, 110, 110));
-      text(g, `Coziness ${coziness}  \xB7  guests wait ${coziness}% longer (max ${MAX_COZINESS}%)`, 556, 380, BOLD_13, INK);
-      rightAligned(g, "Hover to preview \xB7 click to buy or use", 1212, 380, SMALL, SOFT_INK);
+      text(g, `Coziness ${coziness}  \xB7  guests wait ${coziness}% longer (max ${MAX_COZINESS}%)`, 556, 380, BOLD_13, INK3);
+      rightAligned(g, "Hover to preview \xB7 click to buy or use", 1212, 380, SMALL, SOFT_INK2);
       DECOR_CATEGORIES.forEach((category, c) => {
-        text(g, category.title, 530, 410 + c * 62, BOLD_11, SOFT_INK);
-        decorOptions(category.id).forEach((option, o) => {
-          this.drawDecorChip(g, option, decorChip(c, o), option === hovered);
+        text(g, category.title, 530, 410 + c * 62, BOLD_11, SOFT_INK2);
+        decorOptions(category.id).forEach((option2, o) => {
+          this.drawDecorChip(g, option2, decorChip(c, o), option2 === hovered);
         });
       });
     }
@@ -3505,16 +4702,16 @@
       const using = p.look[item.category] === item;
       const owned = p.ownsDecor(item);
       const affordable = p.coins >= item.cost;
-      let fill = using ? GREEN : owned ? WHITE : affordable ? rgb(255, 244, 226) : rgb(238, 230, 218);
+      let fill = using ? GREEN2 : owned ? WHITE : affordable ? rgb(255, 244, 226) : rgb(238, 230, 218);
       if (hover && !using) fill = mix(fill, rgb(255, 226, 180), 0.5);
       fillRRect(g, r.x, r.y + 3, r.w, r.h, 14, rgb(60, 40, 25, 30));
       fillRRect(g, r.x, r.y, r.w, r.h, 14, fill);
-      setStroke(g, using ? rgb(62, 98, 69) : LINE, 1.4, false);
+      setStroke(g, using ? rgb(62, 98, 69) : LINE2, 1.4, false);
       strokeRRect(g, r.x, r.y, r.w, r.h, 14);
-      const color = using ? WHITE : owned || affordable ? INK : SOFT_INK;
+      const color = using ? WHITE : owned || affordable ? INK3 : SOFT_INK2;
       centered(g, item.title, r.x + r.w / 2, r.y + 15, fit(g, item.title, BOLD_11, r.w - 10), color);
       const status = using ? "In use" : owned ? "Owned \xB7 use" : `$${item.cost}  \xB7  +${item.cozy} cozy`;
-      const statusColor = using ? rgb(226, 244, 228) : owned ? GREEN : affordable ? ORANGE : SOFT_INK;
+      const statusColor = using ? rgb(226, 244, 228) : owned ? GREEN2 : affordable ? ORANGE2 : SOFT_INK2;
       centered(g, status, r.x + r.w / 2, r.y + 28, TINY, statusColor);
     }
     drawUpgradeIcon(g, upgrade2, cx, cy) {
@@ -3648,6 +4845,7 @@
     }
     canvas2.addEventListener("pointerdown", (e) => {
       canvas2.focus();
+      game2.audio.unlock();
       const [x, y] = toStage(e);
       game2.press(x, y);
       e.preventDefault();
@@ -3670,6 +4868,7 @@
     });
     window.addEventListener("keydown", (e) => {
       if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+      game2.audio.unlock();
       if (game2.key(e.key)) e.preventDefault();
     });
     window.addEventListener("resize", resize);
@@ -3686,6 +4885,7 @@
   var game = start(canvas);
   window.cafe = {
     game,
+    characters: character_exports,
     draw: () => game.render(canvas.getContext("2d"))
   };
 })();

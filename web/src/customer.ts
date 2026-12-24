@@ -1,7 +1,7 @@
-import { Color, rgb } from "./color";
+import { Look, drawCharacter, randomGuest } from "./character";
 import { Recipe } from "./data";
 import { Drink } from "./drink";
-import { G, fillEllipse, fillRRect, line, polyPath, setFill, setStroke, strokeArc } from "./gfx";
+import { G } from "./gfx";
 
 export type CustomerState = "entering" | "waiting" | "awaitingDelivery" | "served" | "leaving";
 export type Emote = "none" | "heart" | "smile" | "confused" | "storm";
@@ -12,14 +12,6 @@ export const COUNTER_TOP = 168;
 export const SEATED_TOP = 182;
 export const OFFSTAGE_X = 1390;
 
-const FUR_COLORS = [
-  rgb(190, 141, 103), rgb(214, 174, 133), rgb(154, 119, 91), rgb(177, 154, 139),
-  rgb(221, 179, 147), rgb(145, 127, 102), rgb(236, 226, 214), rgb(120, 104, 96),
-];
-const OUTFIT_COLORS = [
-  rgb(112, 153, 113), rgb(198, 132, 116), rgb(108, 139, 165),
-  rgb(198, 157, 91), rgb(145, 123, 164), rgb(93, 145, 138),
-];
 const NAMES = [
   "Pip", "Mochi", "Clover", "Biscuit", "Maple", "Bean", "Miso", "Sunny", "Pudding", "Olive",
   "Noodle", "Peach", "Chai", "Waffle", "Hazel", "Juniper", "Toffee", "Basil", "Fig", "Poppy",
@@ -42,9 +34,8 @@ export class Customer {
   readonly maxPatience: number;
   /** What was delivered to a seated guest, drawn on their table while they enjoy it. */
   readonly tableItems: Drink[] = [];
-  private readonly fur: Color = pick(FUR_COLORS);
-  private readonly outfit: Color = pick(OUTFIT_COLORS);
-  private readonly earStyle = randInt(3);
+  /** Ears, fur, hair, hat and so on, picked at random so every guest looks different. */
+  readonly look: Look = randomGuest();
 
   x = OFFSTAGE_X + randInt(60);
   state: CustomerState = "entering";
@@ -174,79 +165,7 @@ export class Customer {
   draw(g: G, time: number): void {
     const grumpy = this.emote === "storm" || (this.state === "waiting" && this.patienceFraction() < 0.3);
     const delighted = this.emote === "heart" && this.state !== "waiting";
-    drawAnimal(g, this.x + this.jitter(time), this.topY() + this.bob(), this.scale(), this.fur, this.outfit,
-      this.earStyle, grumpy, delighted, time, this.x);
+    drawCharacter(g, this.x + this.jitter(time), this.topY() + this.bob(), this.scale(), this.look,
+      { mood: grumpy ? "grumpy" : delighted ? "delighted" : "normal", time, seed: this.x });
   }
-}
-
-/** Draws one of the café's animal neighbours, centred on cx with the top of the ears at top. */
-export function drawAnimal(g: G, cx: number, top: number, scale: number, fur: Color, outfit: Color,
-  earStyle: number, grumpy: boolean, delighted: boolean, time: number, seed: number): void {
-  g.save();
-  g.translate(cx, top);
-  g.scale(scale, scale);
-
-  setFill(g, rgb(73, 62, 51));
-  if (earStyle === 0) {
-    fillEllipse(g, -31, 5, 24, 34);
-    fillEllipse(g, 7, 5, 24, 34);
-  } else if (earStyle === 1) {
-    polyPath(g, [[-29, 30], [-23, -1], [-8, 28]], true);
-    g.fill();
-    polyPath(g, [[29, 30], [23, -1], [8, 28]], true);
-    g.fill();
-  } else {
-    fillRRect(g, -32, 7, 24, 28, 12);
-    fillRRect(g, 8, 7, 24, 28, 12);
-  }
-
-  setFill(g, fur);
-  if (earStyle === 1) {
-    polyPath(g, [[-26, 25], [-23, 6], [-13, 27]], true);
-    g.fill();
-    polyPath(g, [[26, 25], [23, 6], [13, 27]], true);
-    g.fill();
-  } else {
-    fillEllipse(g, -27, 11, 16, 19);
-    fillEllipse(g, 11, 11, 16, 19);
-  }
-  fillRRect(g, -25, 56, 50, 49, 18, outfit);
-  fillEllipse(g, -26, 25, 52, 48, rgb(255, 233, 207));
-  fillEllipse(g, -29, 14, 58, 52, fur);
-  fillEllipse(g, -23, 29, 46, 39, rgb(255, 233, 207));
-
-  const ink = rgb(71, 58, 49);
-  setStroke(g, ink, 1.9);
-  setFill(g, ink);
-  if (delighted) {
-    strokeArc(g, -15, 42, 7, 6, 0, 180);
-    strokeArc(g, 8, 42, 7, 6, 0, 180);
-  } else {
-    const blink = Math.floor(time * 10 + seed) % 37 === 0;
-    if (blink) {
-      line(g, -15, 45, -9, 45);
-      line(g, 9, 45, 15, 45);
-    } else {
-      fillEllipse(g, -14, 42, 5, 7);
-      fillEllipse(g, 9, 42, 5, 7);
-    }
-  }
-  setFill(g, rgb(226, 145, 130, grumpy ? 90 : 180));
-  fillEllipse(g, -22, 52, 9, 5);
-  fillEllipse(g, 13, 52, 9, 5);
-  const mouth = rgb(128, 74, 68);
-  fillEllipse(g, -3, 54, 6, 4, mouth);
-  setStroke(g, mouth, 1.7);
-  if (grumpy) {
-    strokeArc(g, -5, 60, 10, 6, 0, 180);
-  } else {
-    strokeArc(g, -6, 56, 12, 8, 0, -180);
-  }
-
-  fillRRect(g, -8, 65, 16, 17, 7, rgb(255, 234, 207));
-  fillEllipse(g, -5, 68, 10, 4, rgb(109, 77, 55));
-  setStroke(g, rgb(249, 242, 222), 1.7);
-  line(g, -17, 89, -12, 98);
-  line(g, 17, 89, 12, 98);
-  g.restore();
 }

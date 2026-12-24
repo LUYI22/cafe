@@ -1,13 +1,14 @@
 import { drawDrink } from "./art";
 import { rgb } from "./color";
-import { drawAnimal } from "./customer";
+import { drawCharacter, resolve } from "./character";
 import { Drink } from "./drink";
-import { G, fillEllipse, fillRRect, polyPath, setFill, setStroke, strokeRRect } from "./gfx";
+import { G, fillEllipse } from "./gfx";
 
 export const WAITRESS_HOME_X = 866;
 const TOP = 174;
-const FUR = rgb(238, 204, 166);
-const OUTFIT = rgb(72, 98, 124);
+const LOOK = resolve({
+  ears: "pup", fur: "cream", eyes: "lashes", hair: "bangs", hairColor: "chestnut", hat: "bow", glasses: "none", outfit: "navy",
+});
 
 interface Delivery {
   readonly items: Drink[];
@@ -73,22 +74,10 @@ export class Waitress {
 
 /** Draws the waitress (also used as her portrait on the staff screen). */
 export function drawWaitress(g: G, cx: number, top: number, scale: number, time: number, tray: Drink[] | null): void {
-  drawAnimal(g, cx, top, scale, FUR, OUTFIT, 2, false, false, time, 3);
+  drawCharacter(g, cx, top, scale, LOOK, { time, seed: 3, apron: true });
   g.save();
   g.translate(cx, top);
   g.scale(scale, scale);
-  // apron
-  fillRRect(g, -17, 74, 34, 32, 10, rgb(255, 252, 246));
-  setStroke(g, rgb(220, 206, 186), 1.5, false);
-  strokeRRect(g, -17, 74, 34, 32, 10);
-  fillRRect(g, -9, 86, 18, 9, 4, rgb(220, 206, 186));
-  // bow
-  setFill(g, rgb(214, 92, 98));
-  polyPath(g, [[0, 13], [-11, 6], [-11, 20]], true);
-  g.fill();
-  polyPath(g, [[0, 13], [11, 6], [11, 20]], true);
-  g.fill();
-  fillEllipse(g, -3.5, 9.5, 7, 7);
   // tray held out to the side
   if (tray && tray.length > 0) {
     fillEllipse(g, 18, 66, 46, 10, rgb(176, 180, 184));

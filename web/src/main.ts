@@ -1,3 +1,4 @@
+import * as characters from "./character";
 import { Game } from "./game";
 import { H, W } from "./scenery";
 
@@ -54,6 +55,7 @@ function start(canvas: HTMLCanvasElement): Game {
 
   canvas.addEventListener("pointerdown", (e) => {
     canvas.focus();
+    game.audio.unlock();
     const [x, y] = toStage(e);
     game.press(x, y);
     e.preventDefault();
@@ -77,6 +79,7 @@ function start(canvas: HTMLCanvasElement): Game {
   });
   window.addEventListener("keydown", (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+    game.audio.unlock();
     if (game.key(e.key)) e.preventDefault();
   });
   window.addEventListener("resize", resize);
@@ -94,7 +97,8 @@ function start(canvas: HTMLCanvasElement): Game {
 const canvas = document.getElementById("game") as HTMLCanvasElement;
 const game = start(canvas);
 // Exposed for the automated browser checks.
-(window as unknown as { cafe: { game: Game; draw: () => void } }).cafe = {
+(window as unknown as { cafe: object }).cafe = {
   game,
+  characters,
   draw: () => game.render(canvas.getContext("2d")!),
 };

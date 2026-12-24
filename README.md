@@ -1,6 +1,6 @@
 # Mallow & Mint Café
 
-A cozy barista game that runs in the browser. You work the counter of a little neighbourhood café. Guests order at the counter or sit at a table, and you make each drink and dessert by following its recipe ticket. Perfect orders earn tips. Between days you spend your coins on new equipment (and so new recipes), hire a waitress to serve your seated guests, and decorate the shop.
+A cozy barista game that runs in the browser. You work the counter of a little neighbourhood café. Guests order at the counter or sit at a table, and you make each drink and dessert by following its recipe ticket. Perfect orders earn tips. Between days you spend your coins on new equipment (and so new recipes), hire a waitress to serve your seated guests, decorate the shop, and dress up your own barista.
 
 ## Run the game
 
@@ -18,6 +18,9 @@ npm run serve      # optional: serves the game at http://localhost:8000
 
 ## How to play
 
+When you start a new café, you first **make your barista**. Pick ears, fur, eyes, hair, a hair colour, a hat, glasses and an apron colour. Your barista sits in the corner of the top bar during each shift, hops when you nail an order, and sweats when you get one wrong.
+
+
 1. **Take an order.** Guests either walk up to the counter or sit at one of the four seats by the window. Each one shows their order (a drink, a dessert, or both) in a speech bubble. The guest you're serving is marked **MAKING**, and their recipe appears on the order ticket at the left. Click another guest to switch.
 2. **Make it.** Drinks go in a cup and desserts go on a plate, and each has its own spot on the counter. Grab the cup or plate first, then add each step in order. Click a station or press the key shown on it. **Tab** switches between the Drinks and Desserts station panels, and pressing any station's key switches for you. The ticket ticks off each correct step, and the next one is highlighted. Liquids swirl together as you pour, so milk and espresso blend into a latte colour. Foam and toppings stay on top. Serving finishes the stirring, so even a quick serve arrives fully mixed.
 3. **Serve it** with the Serve button or **Space**.
@@ -26,7 +29,7 @@ npm run serve      # optional: serves the game at http://localhost:8000
    - **Wrong order:** the guest hands back whatever was wrong and loses some patience. Use **Trash** (**Backspace**) to start over. It throws away whichever of the cup or plate you touched last.
 4. **Seated guests** need their order carried to the table. Without a waitress you carry it yourself, and the counter pauses for a moment. Seated guests wait 25% longer and stay a little while to enjoy their order.
 5. **Watch the patience bars.** Guests who wait too long walk out.
-6. **Close up.** Each day lasts about 100 seconds. Then you get a summary with a star rating, and the end-of-day screen with three tabs: **Upgrades**, **Staff** and **Decorate**.
+6. **Close up.** Each day lasts about 100 seconds. Then you get a summary with a star rating, and the end-of-day screen with four tabs: **Upgrades**, **Staff**, **Decorate** and **Barista**.
 
 ### Saving and closing early
 
@@ -35,6 +38,7 @@ Press **Esc** (or the **Menu** button) to open the break menu:
 - **Save game** saves right now, mid-shift. Choosing **Continue** from the title screen picks the shift back up with the same clock, coins and stats.
 - **Close up early** ends the day immediately. Waiting guests head home without counting as walk-outs, and you go straight to the summary and upgrade shop. You click it twice to confirm.
 - **Save & quit to title** saves the shift and returns to the title screen.
+- **Music** and **Sound** switch the background music and the sound effects on or off. **M** toggles the music from anywhere, and the title screen has the same two switches.
 - On the end-of-day screen, **Save & quit to title** (or **Esc**) saves and leaves. **Continue** later opens the next day, and the recipes you just unlocked are still marked ⭐ as new.
 
 The game also saves automatically after every guest, at the end of each day, and when you close or switch away from the tab (the break menu opens so guests aren't left waiting). The browser keeps your save in its local storage for the page, so it stays in that browser on that computer.
@@ -82,6 +86,23 @@ Some combinations unlock more recipes, such as Iced Caramel Latte (Syrup Shelf +
 
 The Decorate tab shows a live preview of your café. Hover over an option to see it, and click to buy it or switch back to one you own. You can change five things: wallpaper, counter finish, lighting, wall art and a plant on the counter. Each decoration adds **coziness**, and every point makes guests willing to wait 1% longer, up to 40%.
 
+## Your barista
+
+Open **My barista** from the top-right corner of the title screen, or the **Barista** tab at the end of a day. Each option is shown on your barista, and hovering over one tries it on. Most looks are free. Some cost coins and stay in your wardrobe once bought:
+
+| Item | Cost |
+| --- | --- |
+| Pink, lilac or mint hair | $25 each |
+| Heart or star shades | $40 each |
+| Flower crown | $60 |
+| Golden crown | $150 |
+
+**Surprise me!** puts together a random outfit from what you own. Guests use the same parts, so every one looks a little different.
+
+## Sound
+
+The music and sound effects are made in the browser as the game plays, so there are no audio files. Browsers only allow sound after the first click or key press, so the game stays quiet until then.
+
 ## Code layout
 
 The game's source lives in `web/src`:
@@ -89,13 +110,16 @@ The game's source lives in `web/src`:
 | File | What it holds |
 | --- | --- |
 | `main.ts` | Sets up the canvas: scaling to the window, sharp drawing on high-resolution screens, the animation loop, and mouse, touch and keyboard input |
-| `game.ts` | The game itself: screens (title, shift, end of day), orders, serving, the shop and all the screen drawing |
+| `game.ts` | The game itself: screens (title, barista creator, shift, end of day), orders, serving, the shop and all the screen drawing |
 | `data.ts` | Game data: stations, recipes, upgrades and decorations |
 | `drink.ts` | The cup or plate being built, layer by layer, and how liquids blend |
-| `customer.ts` | Guests: walking, sitting, patience, reactions and drawing |
+| `character.ts` | The character parts (ears, fur, eyes, hair, hats, glasses, aprons) and how to draw a character or a round portrait |
+| `customizer.ts` | The barista creator screen and wardrobe purchases |
+| `audio.ts` | Sound effects and the background music, made with the Web Audio API |
+| `customer.ts` | Guests: walking, sitting, patience and reactions |
 | `waitress.ts` | The waitress and her deliveries |
 | `scenery.ts` | The room: wall, decorations, menu boards, tables and counter |
-| `progress.ts` | Coins, day, upgrades, staff, decorations and the save |
+| `progress.ts` | Coins, day, upgrades, staff, decorations, your barista and the save |
 | `art.ts` | Drawing for cups, plates, desserts, station icons, coins and stars |
 | `gfx.ts`, `color.ts` | Small canvas and colour helpers |
 

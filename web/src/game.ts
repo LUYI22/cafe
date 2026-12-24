@@ -1,10 +1,13 @@
 import { card, coin, drawDrink, drawIcon, easeOut, easeOutBack, heart, star } from "./art";
+import { GameAudio, SoundName } from "./audio";
+import { Mood, drawPortrait, resolve } from "./character";
 import { BLACK, Color, WHITE, alpha, mix, rgb } from "./color";
 import { Customer, Emote, randInt } from "./customer";
 import {
-  DECOR_CATEGORIES, Decor, INGREDIENTS, Ingredient, Look, MAX_COZINESS, RECIPES, Recipe, Station, UPGRADES, Upgrade,
+  DECOR_CATEGORIES, Decor, INGREDIENTS, Ingredient, Kind, Look, MAX_COZINESS, RECIPES, Recipe, Station, UPGRADES, Upgrade,
   canAddShot, decorOptions, ing, ingredientForKey, isBase, recipeById, withExtraShot, recipesNeeding, requiredUpgrades, unlockerOf, upgradeById,
 } from "./data";
+import { Customizer } from "./customizer";
 import { Drink } from "./drink";
 import {
   G, centered, fillEllipse, fillRRect, fillRect, fit, font, gradientRect, italic, line, polyPath, rightAligned,
@@ -55,14 +58,16 @@ const SMALL = font(12, false);
 const TINY = font(11, false);
 const SCRIPT = italic(17);
 
-export type Scene = "title" | "playing" | "summary";
-export type ShopTab = "upgrades" | "staff" | "decor";
+export type Scene = "title" | "barista" | "playing" | "summary";
+export type ShopTab = "upgrades" | "staff" | "decor" | "barista";
 type Verdict = "perfect" | "good" | "wrong";
 
 /** A clickable rounded button drawn on the stage. */
 class Button implements Rect {
   enabled = true;
   visible = true;
+  /** Drawn by its screen rather than by drawButton. */
+  custom = false;
   hover = 0;
 
   constructor(
@@ -95,6 +100,11 @@ interface FlyingItem {
   onArrive: (() => void) | null;
   age: number;
 }
+
+const INGREDIENT_SOUND: Record<Kind, SoundName> = {
+  cup: "cup", plate: "plate", liquid: "pour", foam: "pour", ice: "ice",
+  topping: "sprinkle", garnish: "sprinkle", pastry: "plate", warm: "oven",
+};
 
 function tileRect(item: Ingredient): Rect {
   const col = item.position % 4;
@@ -146,6 +156,8 @@ function difference(made: Ingredient[], wanted: readonly Ingredient[]): string {
  */
 export class Game {
   progress = Progress.load();
+  readonly audio = new GameAudio();
+  private readonly customizer = new Customizer();
   scene: Scene = "title";
   time = 0;
   private fadeIn = 1;
@@ -198,11 +210,22 @@ export class Game {
   private floats: FloatText[] = [];
   private flying: FlyingItem[] = [];
   private readonly previews = new Map<Recipe, Drink>();
+  /** "new" opens the café when done; "edit" goes back to the title. */
+  private baristaMode: "new" | "edit" = "new";
+  private baristaMood: Mood = "normal";
+  private baristaMoodTime = 0;
+  private baristaHop = 0;
+  private baristaSweat = 0;
 
   private readonly titleButtons: Button[] = [];
   private readonly playButtons: Button[] = [];
   private readonly pauseButtons: Button[] = [];
   private readonly summaryButtons: Button[] = [];
+  private readonly baristaButtons: Button[] = [];
+  private readonly toggleButtons: Button[] = [];
+  private baristaDoneButton!: Button;
+  private baristaBackButton!: Button;
+  private myBaristaButton!: Button;
   private readonly buyButtons = new Map<Upgrade, Button>();
   private readonly tabButtons = new Map<ShopTab, Button>();
   private continueButton!: Button;
@@ -226,34 +249,48 @@ export class Game {
   private buildButtons(): void {
     this.continueButton = new Button(440, 548, 400, 56, "", GREEN, () => this.continueGame());
     this.newButton = new Button(440, 616, 400, 50, "New café", MUTED, () => this.newGame());
-    this.titleButtons.push(this.continueButton, this.newButton);
+    this.myBaristaButton = new Button(1078, 14, 186, 56, "My barista", WOOD_DARK, () => this.openBarista("edit"));
+    this.myBaristaButton.custom = true;
+    this.titleButtons.push(this.continueButton, this.newButton, this.myBaristaButton);
+    this.baristaDoneButton = new Button(470, 560, 340, 54, "", GREEN, () => this.finishBarista());
+    this.baristaBackButton = new Button(470, 626, 340, 44, "Back to title   [Esc]", MUTED, () => this.goTo(() => this.showTitle()));
+    this.baristaButtons.push(this.baristaDoneButton, this.baristaBackButton);
 
     this.trashButton = new Button(352, 726, 150, 50, "Trash", MUTED, () => this.trash());
     this.serveButton = new Button(516, 726, 248, 50, "Serve", GREEN, () => this.serve());
     this.playButtons.push(this.trashButton, this.serveButton,
       new Button(1180, 10, 84, 36, "Menu", rgb(120, 88, 64), () => this.openMenu()));
 
-    this.pauseButtons.push(new Button(490, 334, 300, 50, "Resume   [Esc]", GREEN, () => { this.paused = false; }));
-    this.pauseButtons.push(new Button(490, 396, 300, 50, "Save game", rgb(96, 132, 160), () => {
+    this.pauseButtons.push(new Button(490, 298, 300, 50, "Resume   [Esc]", GREEN, () => { this.paused = false; }));
+    this.pauseButtons.push(new Button(490, 360, 300, 50, "Save game", rgb(96, 132, 160), () => {
       this.saveShift();
       this.pauseNote = "Game saved! You can pick up right here later.";
       this.pauseNoteTime = 3;
     }));
-    this.closeEarlyButton = new Button(490, 458, 300, 50, "Close up early", ORANGE, () => this.closeEarly());
+    this.closeEarlyButton = new Button(490, 422, 300, 50, "Close up early", ORANGE, () => this.closeEarly());
     this.pauseButtons.push(this.closeEarlyButton);
-    this.pauseButtons.push(new Button(490, 520, 300, 50, "Save & quit to title", MUTED, () => {
+    this.pauseButtons.push(new Button(490, 484, 300, 50, "Save & quit to title", MUTED, () => {
       this.saveShift();
       this.paused = false;
       this.goTo(() => this.showTitle());
     }));
 
+    // music and sound switches: on the title and in the break menu
+    const music = new Button(16, 14, 118, 34, "", MUTED, () => this.audio.toggleMusic());
+    const sound = new Button(142, 14, 118, 34, "", MUTED, () => this.audio.toggleSound());
+    this.titleButtons.push(music, sound);
+    const pauseMusic = new Button(490, 556, 145, 40, "", MUTED, () => this.audio.toggleMusic());
+    const pauseSound = new Button(645, 556, 145, 40, "", MUTED, () => this.audio.toggleSound());
+    this.pauseButtons.push(pauseMusic, pauseSound);
+    this.toggleButtons.push(music, pauseMusic, sound, pauseSound);
+
     let tabX = 530;
-    const tabs: [ShopTab, string][] = [["upgrades", "Upgrades"], ["staff", "Staff"], ["decor", "Decorate"]];
+    const tabs: [ShopTab, string][] = [["upgrades", "Upgrades"], ["staff", "Staff"], ["decor", "Decorate"], ["barista", "Barista"]];
     for (const [tab, label] of tabs) {
-      const button = new Button(tabX, 114, 150, 36, label, MUTED, () => { this.shopTab = tab; });
+      const button = new Button(tabX, 114, 160, 36, label, MUTED, () => { this.shopTab = tab; });
       this.tabButtons.set(tab, button);
       this.summaryButtons.push(button);
-      tabX += 160;
+      tabX += 170;
     }
     let rowY = 164;
     for (const upgrade of UPGRADES) {
@@ -329,6 +366,10 @@ export class Game {
     this.messageTime -= dt;
     this.shopNoteTime -= dt;
     this.pauseNoteTime -= dt;
+    this.baristaMoodTime -= dt;
+    if (this.baristaMoodTime <= 0) this.baristaMood = "normal";
+    this.baristaHop = Math.max(0, this.baristaHop - dt * 2.2);
+    this.baristaSweat = Math.max(0, this.baristaSweat - dt * 0.8);
     this.cupHintFlash = Math.max(0, this.cupHintFlash - dt);
     this.plateHintFlash = Math.max(0, this.plateHintFlash - dt);
     for (const f of this.floats) f.age += dt;
@@ -437,6 +478,7 @@ export class Game {
     const spot = sit ? seat : slot;
     const spotX = sit ? SEAT_X[seat] : SLOT_X[slot];
     this.customers.push(new Customer(sit, spot, spotX, drinkOrder, dessertOrder, patience));
+    this.audio.play("door");
   }
 
   private autoSelect(): void {
@@ -454,6 +496,7 @@ export class Game {
   private busyCarrying(): boolean {
     if (this.carrying > 0) {
       this.say("Hang on, you're carrying an order to a table!", SOFT_INK);
+      this.audio.play("nope");
       return true;
     }
     return false;
@@ -466,6 +509,7 @@ export class Game {
     if (!this.progress.isUnlocked(item)) {
       const from = unlockerOf(item);
       this.say(`${item.label} comes with the ${from ? from.title : "next upgrade"}.`, SOFT_INK);
+      this.audio.play("nope");
       return;
     }
     const dessert = item.station === "desserts";
@@ -479,6 +523,7 @@ export class Game {
       }
       target.setCup(item);
       this.lastTouched = target;
+      this.audio.play(dessert ? "plate" : "cup");
       return;
     }
     if (!target.hasCup) {
@@ -493,9 +538,11 @@ export class Game {
     }
     target.add(item);
     this.lastTouched = target;
+    this.audio.play(INGREDIENT_SOUND[item.kind]);
   }
 
   private flash(dessert: boolean): void {
+    this.audio.play("nope");
     if (dessert) this.plateHintFlash = 1.2;
     else this.cupHintFlash = 1.2;
   }
@@ -511,6 +558,7 @@ export class Game {
     const target = this.trashTarget();
     if (!target) return;
     const isPlate = target === this.plate;
+    this.audio.play("trash");
     this.addFloat("Tossed", isPlate ? PLATE_X : CUP_X, ITEM_BOTTOM - 150, SOFT_INK, 15);
     if (isPlate) {
       this.plate = new Drink();
@@ -526,17 +574,20 @@ export class Game {
     const guest = this.selected;
     if (!guest) {
       this.say(this.customers.length === 0 ? "No one is waiting yet." : "Click a guest to choose who this is for.", SOFT_INK);
+      this.audio.play("nope");
       return;
     }
     const wantsDrink = guest.drinkOrder !== null;
     const wantsDessert = guest.dessertOrder !== null;
     if (guest.drinkOrder && !this.drink.hasCup) {
       this.say(`Make ${guest.name}'s ${guest.drinkOrder.title} first.`, SOFT_INK);
+      this.audio.play("nope");
       this.cupHintFlash = 1.2;
       return;
     }
     if (guest.dessertOrder && !this.plate.hasCup) {
       this.say(`${guest.name} is still waiting on the ${guest.dessertOrder.title}.`, SOFT_INK);
+      this.audio.play("nope");
       this.plateHintFlash = 1.2;
       return;
     }
@@ -559,6 +610,8 @@ export class Game {
       }
       this.say(`"That's not what I ordered!"  ${problems.join(" / ")}`, RED);
       this.addFloat("Wrong order", guest.x, bubbleY, RED, 18);
+      this.audio.play("wrong");
+      this.baristaSweat = 1.6;
       return;
     }
 
@@ -573,9 +626,13 @@ export class Game {
       this.perfect++;
       this.addFloat(`Perfect!  +$${price + tip}`, guest.x, bubbleY, GREEN, 18);
       this.say(`${guest.name} loves it! $${price} + $${tip} tip`, GREEN);
+      this.audio.play("perfect");
+      this.setBaristaMood("delighted");
     } else {
       this.addFloat(`+$${price}`, guest.x, bubbleY, INK, 18);
       this.say("Right order, but some steps were out of order, so no tip.", SOFT_INK);
+      this.audio.play("good");
+      this.baristaHop = 1;
     }
     const reaction: Emote = allPerfect ? "heart" : "smile";
     this.served++;
@@ -639,8 +696,16 @@ export class Game {
     this.walkouts++;
     this.addFloat("Left unhappy", c.x, c.seated ? 104 : 110, RED, 15);
     this.say(`${c.name} got tired of waiting.`, RED);
+    this.audio.play("walkout");
+    this.setBaristaMood("grumpy");
     if (this.selected === c) this.selected = null;
     this.saveShift();
+  }
+
+  private setBaristaMood(mood: Mood): void {
+    this.baristaMood = mood;
+    this.baristaMoodTime = 1.4;
+    if (mood === "delighted") this.baristaHop = 1;
   }
 
   private say(message: string, color: Color): void {
@@ -678,7 +743,22 @@ export class Game {
     this.progress = new Progress();
     this.progress.save();
     this.displayCoins = 0;
-    this.goTo(() => this.startDay());
+    this.openBarista("new");
+  }
+
+  /** The barista creator: "new" before the first shift, "edit" from the title. */
+  private openBarista(mode: "new" | "edit"): void {
+    this.baristaMode = mode;
+    this.customizer.part = "ears";
+    this.shopNote = "";
+    this.shopNoteTime = 0;
+    this.goTo(() => { this.scene = "barista"; });
+  }
+
+  private finishBarista(): void {
+    this.progress.save();
+    if (this.baristaMode === "new") this.goTo(() => this.startDay());
+    else this.goTo(() => this.showTitle());
   }
 
   startDay(): void {
@@ -797,6 +877,7 @@ export class Game {
     p.save();
     this.shopNote = "";
     this.shopTab = "upgrades";
+    this.audio.play("close");
     this.goTo(() => {
       this.floats = [];
       this.scene = "summary";
@@ -821,6 +902,7 @@ export class Game {
     p.owned.add(upgrade);
     p.fresh.add(upgrade);
     p.save();
+    this.audio.play("buy");
     const titles = recipesNeeding(upgrade).filter((r) => p.canMake(r)).map((r) => r.title);
     this.note(titles.length === 0 ? `${upgrade.title} installed!` : `New recipes: ${titles.join(", ")}`);
   }
@@ -835,11 +917,13 @@ export class Game {
     }
     if (p.coins < WAITRESS_COST) {
       this.note(`You need $${WAITRESS_COST} to hire ${WAITRESS_NAME}.`);
+      this.audio.play("nope");
       return;
     }
     p.coins -= WAITRESS_COST;
     p.waitress = true;
     p.save();
+    this.audio.play("buy");
     this.note(`${WAITRESS_NAME} joins the team! She'll serve your seated guests.`);
   }
 
@@ -849,13 +933,16 @@ export class Game {
     if (!p.ownsDecor(item)) {
       if (p.coins < item.cost) {
         this.note(`You need $${item.cost} for the ${item.title}.`);
+        this.audio.play("nope");
         return;
       }
       p.coins -= item.cost;
       p.decor.add(item);
       this.note(`Bought the ${item.title}! Your café feels cozier.`);
+      this.audio.play("buy");
     } else {
       this.note(`Now using: ${item.title}`);
+      this.audio.play("equip");
     }
     p.look[item.category] = item;
     p.save();
@@ -874,6 +961,7 @@ export class Game {
 
   private activeButtons(): Button[] {
     if (this.scene === "title") return this.titleButtons;
+    if (this.scene === "barista") return this.baristaButtons;
     if (this.scene === "summary") return this.summaryButtons;
     return this.paused ? this.pauseButtons : this.playButtons;
   }
@@ -890,9 +978,19 @@ export class Game {
     this.refreshButtons();
     for (const button of this.activeButtons()) {
       if (button.hit(x, y)) {
+        this.audio.play("click");
         button.action();
         return;
       }
+    }
+    const origin = this.customizerOrigin();
+    if (origin) {
+      const result = this.customizer.press(x, y, origin[0], origin[1], this.progress);
+      if (result) {
+        this.audio.play(result.sound);
+        if (result.note) this.note(result.note);
+      }
+      return;
     }
     if (this.scene === "summary" && this.shopTab === "decor") {
       const item = this.decorAt(x, y);
@@ -901,10 +999,12 @@ export class Game {
     }
     if (this.scene !== "playing" || this.paused) return;
     if (contains(DRINK_TAB, x, y)) {
+      if (this.stationTab !== "drinks") this.audio.play("click");
       this.stationTab = "drinks";
       return;
     }
     if (contains(DESSERT_TAB, x, y)) {
+      if (this.stationTab !== "desserts") this.audio.play("click");
       this.stationTab = "desserts";
       return;
     }
@@ -915,7 +1015,17 @@ export class Game {
       }
     }
     const guest = this.guestAt(x, y);
-    if (guest) this.selected = guest;
+    if (guest) {
+      if (guest !== this.selected) this.audio.play("click");
+      this.selected = guest;
+    }
+  }
+
+  /** Where the barista creator is drawn on this screen, or null when it isn't shown. */
+  private customizerOrigin(): [number, number] | null {
+    if (this.scene === "barista") return [270, 150];
+    if (this.scene === "summary" && this.shopTab === "barista") return [505, 172];
+    return null;
   }
 
   private guestAt(x: number, y: number): Customer | null {
@@ -933,7 +1043,22 @@ export class Game {
   key(key: string): boolean {
     if (this.transition) return false;
     const enter = key === "Enter" || key === " ";
+    if (key === "m" || key === "M") {
+      this.audio.toggleMusic();
+      return true;
+    }
     switch (this.scene) {
+      case "barista":
+        if (enter) {
+          this.audio.play("click");
+          this.finishBarista();
+          return true;
+        }
+        if (key === "Escape") {
+          this.goTo(() => this.showTitle());
+          return true;
+        }
+        return false;
       case "title":
         if (enter) {
           if (this.progress.isFresh()) this.newGame();
@@ -988,6 +1113,8 @@ export class Game {
       }
       if (this.guestAt(mx, my) || contains(DRINK_TAB, mx, my) || contains(DESSERT_TAB, mx, my)) return true;
     }
+    const origin = this.customizerOrigin();
+    if (origin) return this.customizer.wantsHand(mx, my, origin[0], origin[1]);
     return this.scene === "summary" && this.shopTab === "decor" && this.decorAt(mx, my) !== null;
   }
 
@@ -1017,6 +1144,17 @@ export class Game {
       button.color = tab === this.shopTab ? WOOD_DARK : rgb(200, 180, 154);
     }
     this.openDayButton.label = `Open Day ${p.day}   [Enter]`;
+    const [music, pauseMusic, sound, pauseSound] = this.toggleButtons;
+    for (const b of [music, pauseMusic]) {
+      b.label = `Music ${this.audio.musicOn ? "on" : "off"}`;
+      b.color = this.audio.musicOn ? rgb(120, 150, 170) : MUTED;
+    }
+    for (const b of [sound, pauseSound]) {
+      b.label = `Sound ${this.audio.soundOn ? "on" : "off"}`;
+      b.color = this.audio.soundOn ? rgb(120, 150, 170) : MUTED;
+    }
+    this.baristaDoneButton.label = this.baristaMode === "new" ? "Open the café   [Enter]" : "Done   [Enter]";
+    this.baristaBackButton.visible = this.baristaMode === "new";
 
     if (p.isFresh()) {
       this.continueButton.label = "Start your first shift";
@@ -1046,6 +1184,7 @@ export class Game {
     this.refreshButtons();
     switch (this.scene) {
       case "title": this.drawTitle(g); break;
+      case "barista": this.drawBaristaScene(g); break;
       case "playing": this.drawPlaying(g); break;
       case "summary": this.drawSummary(g); break;
     }
@@ -1096,10 +1235,11 @@ export class Game {
     centered(g, "C A F É", 640, 490, BOLD_15, rgb(108, 140, 98));
     centered(g, "Put on your apron. The neighbourhood is hungry and thirsty.", 640, 524, SCRIPT, SOFT_INK);
     for (const button of this.titleButtons) this.drawButton(g, button);
+    this.drawMyBarista(g);
     if (this.progress.isFresh()) {
       centered(g, "Take orders  ·  follow the recipes  ·  hire staff  ·  decorate your café", 640, 650, BODY, SOFT_INK);
     }
-    centered(g, "Drinks 1-4 / Q-R / A-F / Z-V  ·  Desserts 5-8 / T-I / G-K  ·  Space serves  ·  Esc menu",
+    centered(g, "Drinks 1-4 / Q-R / A-F / Z-V  ·  Desserts 5-8 / T-I / G-K  ·  Space serves  ·  Esc menu  ·  M music",
       640, 742, TINY, SOFT_INK);
   }
 
@@ -1140,8 +1280,9 @@ export class Game {
   private drawHud(g: G, open: boolean): void {
     fillRect(g, 0, 0, W, 56, WOOD_DARK);
     fillRect(g, 0, 52, W, 4, rgb(110, 78, 54));
-    text(g, `Day ${this.progress.day}`, 24, 36, H2, CREAM);
-    text(g, "Mallow & Mint Café", 120, 35, SCRIPT, rgb(226, 204, 170));
+    this.drawHudBarista(g);
+    text(g, `Day ${this.progress.day}`, 66, 36, H2, CREAM);
+    text(g, "Mallow & Mint Café", 162, 35, SCRIPT, rgb(226, 204, 170));
 
     const left = Math.max(0, DAY_LENGTH - this.dayTime);
     const secs = Math.floor(left);
@@ -1588,7 +1729,7 @@ export class Game {
   }
 
   private drawButton(g: G, b: Button): void {
-    if (!b.visible) return;
+    if (!b.visible || b.custom) return;
     const lift = b.enabled ? b.hover * 2 : 0;
     const base = b.enabled ? mix(b.color, WHITE, b.hover * 0.12) : rgb(196, 184, 168);
     const arc = Math.min(b.h, 26);
@@ -1649,14 +1790,16 @@ export class Game {
 
   private drawPause(g: G): void {
     fillRect(g, 0, 0, W, H, rgb(40, 28, 20, 150));
-    card(g, 440, 236, 400, 384, 28, PAPER, LINE);
-    centered(g, "Taking a break", 640, 288, H1, INK);
-    centered(g, "Progress also saves automatically after every guest.", 640, 314, SMALL, SOFT_INK);
+    card(g, 440, 200, 400, 460, 28, PAPER, LINE);
+    centered(g, "Taking a break", 640, 252, H1, INK);
+    centered(g, "Progress also saves automatically after every guest.", 640, 278, SMALL, SOFT_INK);
     for (const button of this.pauseButtons) this.drawButton(g, button);
     if (this.pauseNoteTime > 0) {
-      centered(g, this.pauseNote, 640, 600, BOLD_13, alpha(GREEN, Math.min(1, this.pauseNoteTime * 2)));
+      centered(g, this.pauseNote, 640, 628, BOLD_13, alpha(GREEN, Math.min(1, this.pauseNoteTime * 2)));
     } else if (this.confirmClose) {
-      centered(g, "Waiting guests will head home and the day ends.", 640, 600, SMALL, SOFT_INK);
+      centered(g, "Waiting guests will head home and the day ends.", 640, 628, SMALL, SOFT_INK);
+    } else {
+      centered(g, "M turns the music on or off any time", 640, 628, SMALL, SOFT_INK);
     }
   }
 
@@ -1674,21 +1817,93 @@ export class Game {
       case "upgrades": this.drawUpgradesTab(g); break;
       case "staff": this.drawStaffTab(g); break;
       case "decor": this.drawDecorTab(g); break;
+      case "barista": this.drawBaristaTab(g); break;
     }
     for (const button of this.summaryButtons) this.drawButton(g, button);
-    if (this.shopNoteTime > 0 && this.shopNote) {
-      const a = Math.min(1, this.shopNoteTime * 2);
-      const pop = easeOutBack(Math.min(1, (4 - this.shopNoteTime) / 0.3));
-      const f = fit(g, this.shopNote, BOLD_15, 680);
-      const w = textWidth(g, this.shopNote, f) + 48;
-      const ny = 752 + (1 - pop) * 20;
-      fillRRect(g, 870 - w / 2, ny, w, 36, 36, alpha(GREEN, a));
-      centered(g, this.shopNote, 870, ny + 24, f, alpha(WHITE, a));
+    this.drawShopNote(g, 870, 752);
+  }
+
+  private drawShopNote(g: G, cx: number, y: number): void {
+    if (this.shopNoteTime <= 0 || !this.shopNote) return;
+    const a = Math.min(1, this.shopNoteTime * 2);
+    const pop = easeOutBack(Math.min(1, (4 - this.shopNoteTime) / 0.3));
+    const f = fit(g, this.shopNote, BOLD_15, 680);
+    const w = textWidth(g, this.shopNote, f) + 48;
+    const ny = y + (1 - pop) * 20;
+    fillRRect(g, cx - w / 2, ny, w, 36, 36, alpha(GREEN, a));
+    centered(g, this.shopNote, cx, ny + 24, f, alpha(WHITE, a));
+  }
+
+  private drawBaristaTab(g: G): void {
+    const [ox, oy] = this.customizerOrigin()!;
+    this.customizer.draw(g, ox, oy, this.progress, this.time, this.mouseX, this.mouseY);
+    const lines = [
+      "Your barista shows up in the corner of the café while you work.",
+      "Basic looks are free. Fancy hair colours, hats and glasses cost coins.",
+    ];
+    lines.forEach((l, i) => centered(g, l, 870, 560 + i * 22, BODY, SOFT_INK));
+  }
+
+  // ---------------------------------------------------------------- your barista
+
+  private baristaLook() {
+    return resolve(this.progress.barista);
+  }
+
+  private drawBaristaScene(g: G): void {
+    gradientRect(g, 0, 0, W, H, 0, rgb(250, 240, 222), H, rgb(232, 212, 182));
+    setFill(g, rgb(236, 220, 194, 120));
+    for (let x = 0; x < W; x += 48) g.fillRect(x, 0, 24, H);
+    const fresh = this.baristaMode === "new";
+    centered(g, fresh ? "Make your barista" : "Your barista", 640, 70, H1, INK);
+    centered(g, fresh ? "This is you behind the counter. You can change it any time from the title or after a shift."
+      : "Try things on. Pieces you've bought stay in your wardrobe.", 640, 100, BODY, SOFT_INK);
+    card(g, 250, 125, 780, 400, 28, PAPER, LINE);
+    const [ox, oy] = this.customizerOrigin()!;
+    this.customizer.draw(g, ox, oy, this.progress, this.time, this.mouseX, this.mouseY);
+    for (const button of this.baristaButtons) this.drawButton(g, button);
+    this.drawShopNote(g, 640, 700);
+  }
+
+  /** The "My barista" chip on the title screen: a little portrait you can click. */
+  private drawMyBarista(g: G): void {
+    const b = this.myBaristaButton;
+    const lift = b.hover * 2;
+    fillRRect(g, b.x, b.y + 4, b.w, b.h, b.h, rgb(40, 28, 20, 110));
+    fillRRect(g, b.x, b.y - lift, b.w, b.h, b.h, mix(PAPER, WHITE, b.hover * 0.4));
+    setStroke(g, LINE, 1.5, false);
+    strokeRRect(g, b.x, b.y - lift, b.w, b.h, b.h);
+    drawPortrait(g, b.x + 28, b.y + 28 - lift, 22, this.baristaLook(), {
+      time: this.time, seed: 5, apron: true, mood: b.hover > 0.5 ? "delighted" : "normal", ring: GREEN,
+    });
+    text(g, "My barista", b.x + 58, b.y + 26 - lift, BOLD_15, INK);
+    text(g, "Change your look", b.x + 58, b.y + 43 - lift, SMALL, SOFT_INK);
+  }
+
+  /** Your barista in the top bar: hops on a good order, sweats on a wrong one. */
+  private drawHudBarista(g: G): void {
+    const hop = Math.sin(Math.PI * this.baristaHop) * 6;
+    drawPortrait(g, 32, 28 - hop, 22, this.baristaLook(), {
+      time: this.time, seed: 5, apron: true, mood: this.baristaMood, ring: rgb(236, 214, 180), bg: rgb(250, 240, 222),
+    });
+    if (this.baristaSweat > 0) {
+      const a = Math.min(1, this.baristaSweat);
+      const dy = (1.6 - this.baristaSweat) * 6;
+      setFill(g, rgb(120, 190, 236, Math.floor(255 * a)));
+      g.beginPath();
+      g.moveTo(50, 12 + dy);
+      g.quadraticCurveTo(56, 22 + dy, 50, 25 + dy);
+      g.quadraticCurveTo(44, 22 + dy, 50, 12 + dy);
+      g.fill();
     }
   }
 
   private drawResults(g: G): void {
     card(g, 40, 100, 430, 640, 28, PAPER, LINE);
+    drawPortrait(g, 86, 146, 30, this.baristaLook(), {
+      time: this.time, seed: 5, apron: true, ring: LINE,
+      mood: this.stars >= 4 ? "delighted" : this.stars <= 1 && this.served + this.walkouts > 0 ? "grumpy" : "normal",
+    });
     centered(g, "Today's shift", 255, 148, H2, INK);
     for (let i = 0; i < 5; i++) star(g, 175 + i * 40, 190, 16, i < this.stars);
     const rows: [string, string][] = [
@@ -1720,7 +1935,6 @@ export class Game {
 
   private drawUpgradesTab(g: G): void {
     const p = this.progress;
-    rightAligned(g, "New stations add new recipes", 1212, 138, SMALL, SOFT_INK);
     let rowY = 164;
     for (const upgrade of UPGRADES) {
       if (p.has(upgrade)) fillRRect(g, 516, rowY, 708, 42, 14, rgb(236, 244, 230));

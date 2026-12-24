@@ -1,3 +1,4 @@
+import { Choice, DEFAULT_BARISTA, OPTIONS, Part, option } from "./character";
 import {
   Decor, Ingredient, Look, MAX_COZINESS, Recipe, RECIPES, Upgrade, decorById, defaultLook, isStarter, upgradeById,
 } from "./data";
@@ -20,6 +21,10 @@ export class Progress {
   /** Decorations bought (free ones are always owned) and the one shown in each category. */
   readonly decor = new Set<Decor>();
   look: Look = defaultLook();
+  /** How the player's barista looks, one option id per part. */
+  barista: Choice = { ...DEFAULT_BARISTA };
+  /** Paid outfit pieces the player owns, as "part:id". */
+  readonly wardrobe = new Set<string>();
 
   /** A shift that was saved part-way through, so Continue can pick it back up. */
   inShift = false;
@@ -54,6 +59,11 @@ export class Progress {
     return RECIPES.filter((r) => this.canMake(r));
   }
 
+  ownsOption(part: Part, id: string): boolean {
+    const o = option(part, id);
+    return o !== undefined && (o.cost === 0 || this.wardrobe.has(`${part}:${id}`));
+  }
+
   ownsDecor(d: Decor): boolean {
     return d.cost === 0 || this.decor.has(d);
   }
@@ -66,7 +76,7 @@ export class Progress {
 
   isFresh(): boolean {
     return this.day <= 1 && this.totalServed === 0 && this.coins === 0 && this.owned.size === 0
-      && !this.inShift && !this.waitress && this.decor.size === 0;
+      && !this.inShift && !this.waitress && this.decor.size === 0 && this.wardrobe.size === 0;
   }
 
   save(): void {
@@ -79,6 +89,8 @@ export class Progress {
       waitress: this.waitress,
       decor: [...this.decor].map((d) => d.id),
       look: Object.values(this.look).map((d) => d.id),
+      barista: this.barista,
+      wardrobe: [...this.wardrobe],
       inShift: this.inShift,
       shift: this.inShift ? {
         time: this.shiftTime,
@@ -128,6 +140,15 @@ export class Progress {
       for (const id of data.look ?? []) {
         const d = decorById(id);
         if (d && progress.ownsDecor(d)) progress.look[d.category] = d;
+      }
+      for (const key of data.wardrobe ?? []) {
+        const [part, id] = String(key).split(":");
+        if (part in OPTIONS && option(part as Part, id)) progress.wardrobe.add(`${part}:${id}`);
+      }
+      // saves from before the barista existed simply keep the default look
+      for (const part of Object.keys(OPTIONS) as Part[]) {
+        const id = data.barista?.[part];
+        if (typeof id === "string" && progress.ownsOption(part, id)) progress.barista[part] = id;
       }
       if (data.inShift && data.shift) {
         progress.inShift = true;
